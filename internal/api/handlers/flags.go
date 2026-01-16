@@ -8,18 +8,22 @@ import (
 	"github.com/google/uuid"
 	"github.com/litegate/lite-gate/internal/api/response"
 	"github.com/litegate/lite-gate/internal/domain"
+	"github.com/litegate/lite-gate/internal/evaluation"
 	"github.com/litegate/lite-gate/internal/repository"
+	"github.com/litegate/lite-gate/internal/service"
 )
 
 type FlagHandler struct {
-	flagRepo repository.FlagRepository
-	ruleRepo repository.RuleRepository
+	flagRepo    repository.FlagRepository
+	ruleRepo    repository.RuleRepository
+	evalService service.IEvaluationService
 }
 
-func NewFlagHandler(flagRepo repository.FlagRepository, ruleRepo repository.RuleRepository) *FlagHandler {
+func NewFlagHandler(flagRepo repository.FlagRepository, ruleRepo repository.RuleRepository, evalService service.IEvaluationService) *FlagHandler {
 	return &FlagHandler{
-		flagRepo: flagRepo,
-		ruleRepo: ruleRepo,
+		flagRepo:    flagRepo,
+		ruleRepo:    ruleRepo,
+		evalService: evalService,
 	}
 }
 
@@ -420,4 +424,39 @@ func (h *FlagHandler) DeleteVariation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.JSON(w, http.StatusNoContent, nil)
+}
+
+// Evaluate evaluates a flag against a context
+func (h *FlagHandler) Evaluate(w http.ResponseWriter, r *http.Request) {
+	flagID, ok := GetUUIDParam(w, r, "id")
+	if !ok {
+		return
+	}
+
+	envID, err := uuid.Parse(chi.URLParam(r, "envId"))
+	if err != nil {
+		response.ValidationError(w, "Invalid environment ID")
+		return
+	}
+
+	var evalCtx evaluation.EvaluationContext
+	if err := response.DecodeJSON(r, &evalCtx); err != nil {
+		response.ValidationError(w, "Invalid request body")
+		return
+	}
+
+	// Fetch flag to get its key
+	flag, err := h.flagRepo.GetByID(r.Context(), flagID)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	eval, err := h.evalService.EvaluateFlag(r.Context(), envID, flag.Key, &evalCtx)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusOK, eval)
 }

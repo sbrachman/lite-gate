@@ -9,6 +9,7 @@ import {
   Cog6ToothIcon,
   HomeIcon,
   BellAlertIcon,
+  BeakerIcon,
 } from '@heroicons/react/24/outline';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -22,6 +23,7 @@ const navigation = [
   { name: 'Dashboard', href: '/', icon: HomeIcon },
   { name: 'Feature Flags', href: '/flags', icon: FlagIcon },
   { name: 'Segments', href: '/segments', icon: UsersIcon },
+  { name: 'Playground', href: '/playground', icon: BeakerIcon },
   { name: 'Webhooks', href: '/webhooks', icon: BellAlertIcon },
   { name: 'Settings', href: '/settings', icon: Cog6ToothIcon },
 ];

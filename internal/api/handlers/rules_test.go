@@ -47,7 +47,7 @@ func TestRuleHandler_Create(t *testing.T) {
 		req, _ := http.NewRequest("POST", "/rules", bytes.NewBuffer(body))
 
 		rctx := chi.NewRouteContext()
-		rctx.URLParams.Add("flagId", flagID.String())
+		rctx.URLParams.Add("id", flagID.String())
 		rctx.URLParams.Add("envId", envID.String())
 		req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 
@@ -71,7 +71,7 @@ func TestRuleHandler_Create(t *testing.T) {
 		req, _ := http.NewRequest("POST", "/rules", bytes.NewBuffer(body))
 
 		rctx := chi.NewRouteContext()
-		rctx.URLParams.Add("flagId", flagID.String())
+		rctx.URLParams.Add("id", flagID.String())
 		rctx.URLParams.Add("envId", envID.String())
 		req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 
@@ -91,7 +91,7 @@ func TestRuleHandler_Create(t *testing.T) {
 		req, _ := http.NewRequest("POST", "/rules", bytes.NewBuffer(body))
 
 		rctx := chi.NewRouteContext()
-		rctx.URLParams.Add("flagId", "invalid-uuid")
+		rctx.URLParams.Add("id", "invalid-uuid")
 		rctx.URLParams.Add("envId", envID.String())
 		req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 
@@ -112,7 +112,7 @@ func TestRuleHandler_Create(t *testing.T) {
 		req, _ := http.NewRequest("POST", "/rules", bytes.NewBuffer(body))
 
 		rctx := chi.NewRouteContext()
-		rctx.URLParams.Add("flagId", flagID.String())
+		rctx.URLParams.Add("id", flagID.String())
 		rctx.URLParams.Add("envId", envID.String())
 		req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 
@@ -328,7 +328,7 @@ func TestRuleHandler_ListByFlagAndEnv(t *testing.T) {
 		req, _ := http.NewRequest("GET", "/rules", nil)
 
 		rctx := chi.NewRouteContext()
-		rctx.URLParams.Add("flagId", flagID.String())
+		rctx.URLParams.Add("id", flagID.String())
 		rctx.URLParams.Add("envId", envID.String())
 		req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 
@@ -349,7 +349,7 @@ func TestRuleHandler_ListByFlagAndEnv(t *testing.T) {
 		req, _ := http.NewRequest("GET", "/rules", nil)
 
 		rctx := chi.NewRouteContext()
-		rctx.URLParams.Add("flagId", flagID.String())
+		rctx.URLParams.Add("id", flagID.String())
 		rctx.URLParams.Add("envId", envID.String())
 		req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 
@@ -385,7 +385,7 @@ func TestRuleHandler_Reorder(t *testing.T) {
 		req, _ := http.NewRequest("POST", "/rules/reorder", bytes.NewBuffer(body))
 
 		rctx := chi.NewRouteContext()
-		rctx.URLParams.Add("flagId", flagID.String())
+		rctx.URLParams.Add("id", flagID.String())
 		rctx.URLParams.Add("envId", envID.String())
 		req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 

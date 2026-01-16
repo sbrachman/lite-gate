@@ -14,6 +14,7 @@ import (
 type IEvaluationService interface {
 	EvaluateFlag(ctx context.Context, envID uuid.UUID, flagKey string, evalCtx *evaluation.EvaluationContext) (*domain.FlagEvaluation, error)
 	EvaluateAllFlags(ctx context.Context, envID uuid.UUID, evalCtx *evaluation.EvaluationContext) (map[string]*domain.FlagEvaluation, error)
+	EvaluateSegmentByID(ctx context.Context, segmentID uuid.UUID, evalCtx *evaluation.EvaluationContext) (bool, error)
 	GetDefinitions(ctx context.Context, envID uuid.UUID) (interface{}, error)
 }
 
@@ -175,7 +176,29 @@ func (s *EvaluationService) evaluateFlagInternal(
 	return result, nil
 }
 
-// EvaluateSegment implements evaluation.SegmentEvaluator
+// EvaluateSegmentByID evaluates a context against a single segment (for Playground)
+func (s *EvaluationService) EvaluateSegmentByID(ctx context.Context, segmentID uuid.UUID, evalCtx *evaluation.EvaluationContext) (bool, error) {
+	segment, err := s.segmentRepo.GetByID(ctx, segmentID)
+	if err != nil {
+		return false, err
+	}
+
+	attributes := s.evaluator.BuildAttributes(evalCtx)
+
+	for _, rule := range segment.Rules {
+		match, err := s.evaluator.EvaluateCondition(rule.Condition, attributes)
+		if err != nil {
+			continue
+		}
+		if match {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}
+
+// EvaluateSegment implements evaluation.SegmentEvaluator for rule-based membership checks
 func (s *EvaluationService) EvaluateSegment(ctx context.Context, segmentIDs []uuid.UUID, attributes map[string]interface{}) (bool, error) {
 	segments, err := s.segmentRepo.GetByIDs(ctx, segmentIDs)
 	if err != nil {

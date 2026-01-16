@@ -3,8 +3,6 @@ package handlers
 import (
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 	"github.com/litegate/lite-gate/internal/api/response"
 	"github.com/litegate/lite-gate/internal/domain"
 	"github.com/litegate/lite-gate/internal/repository"
@@ -19,9 +17,8 @@ func NewEnvironmentHandler(envRepo repository.EnvironmentRepository) *Environmen
 }
 
 func (h *EnvironmentHandler) ListByProject(w http.ResponseWriter, r *http.Request) {
-	projectID, err := uuid.Parse(chi.URLParam(r, "projectId"))
-	if err != nil {
-		response.ValidationError(w, "Invalid project ID")
+	projectID, ok := GetUUIDParam(w, r, "projectId")
+	if !ok {
 		return
 	}
 
@@ -35,9 +32,8 @@ func (h *EnvironmentHandler) ListByProject(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *EnvironmentHandler) Create(w http.ResponseWriter, r *http.Request) {
-	projectID, err := uuid.Parse(chi.URLParam(r, "projectId"))
-	if err != nil {
-		response.ValidationError(w, "Invalid project ID")
+	projectID, ok := GetUUIDParam(w, r, "projectId")
+	if !ok {
 		return
 	}
 
@@ -64,9 +60,8 @@ func (h *EnvironmentHandler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *EnvironmentHandler) Get(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.ValidationError(w, "Invalid environment ID")
+	id, ok := GetUUIDParam(w, r, "id")
+	if !ok {
 		return
 	}
 
@@ -80,9 +75,8 @@ func (h *EnvironmentHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *EnvironmentHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.ValidationError(w, "Invalid environment ID")
+	id, ok := GetUUIDParam(w, r, "id")
+	if !ok {
 		return
 	}
 
@@ -102,9 +96,8 @@ func (h *EnvironmentHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *EnvironmentHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.ValidationError(w, "Invalid environment ID")
+	id, ok := GetUUIDParam(w, r, "id")
+	if !ok {
 		return
 	}
 
@@ -117,9 +110,8 @@ func (h *EnvironmentHandler) Delete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *EnvironmentHandler) RotateSDKKey(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.ValidationError(w, "Invalid environment ID")
+	id, ok := GetUUIDParam(w, r, "id")
+	if !ok {
 		return
 	}
 

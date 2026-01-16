@@ -18,7 +18,7 @@ import (
 func TestFlagHandler_Create(t *testing.T) {
 	mockFlagRepo := &mocks.MockFlagRepository{}
 	mockRuleRepo := &mocks.MockRuleRepository{}
-	h := NewFlagHandler(mockFlagRepo, mockRuleRepo)
+	h := NewFlagHandler(mockFlagRepo, mockRuleRepo, nil)
 
 	projectID := uuid.New()
 
@@ -80,7 +80,7 @@ func TestFlagHandler_Create(t *testing.T) {
 
 func TestFlagHandler_Get(t *testing.T) {
 	mockFlagRepo := &mocks.MockFlagRepository{}
-	h := NewFlagHandler(mockFlagRepo, nil)
+	h := NewFlagHandler(mockFlagRepo, nil, nil)
 
 	flagID := uuid.New()
 

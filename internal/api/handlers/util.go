@@ -14,12 +14,19 @@ import (
 func GetUUIDParam(w http.ResponseWriter, r *http.Request, key string) (uuid.UUID, bool) {
 	val := chi.URLParam(r, key)
 	if val == "" {
-		// Fallback to "id" if specific key is missing
-		val = chi.URLParam(r, "id")
-	}
-	if val == "" {
-		// Try to fallback to "projectId" if "id" is missing in some contexts?
-		// Actually, standardizing on "id" as the primary fallback is safer.
+		// Fallback logic
+		if key == "projectId" {
+			val = chi.URLParam(r, "id")
+		} else if key == "orgId" {
+			val = chi.URLParam(r, "id")
+		} else if key == "id" {
+			// Try other common keys if "id" is requested but missing
+			if pid := chi.URLParam(r, "projectId"); pid != "" {
+				val = pid
+			} else if oid := chi.URLParam(r, "orgId"); oid != "" {
+				val = oid
+			}
+		}
 	}
 
 	id, err := uuid.Parse(val)

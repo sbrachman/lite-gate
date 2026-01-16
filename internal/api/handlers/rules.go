@@ -24,7 +24,7 @@ func NewRuleHandler(ruleRepo repository.RuleRepository) *RuleHandler {
 }
 
 func (h *RuleHandler) ListByFlagAndEnv(w http.ResponseWriter, r *http.Request) {
-	flagID, err := uuid.Parse(chi.URLParam(r, "flagId"))
+	flagID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.ValidationError(w, "Invalid flag ID")
 		return
@@ -46,7 +46,7 @@ func (h *RuleHandler) ListByFlagAndEnv(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *RuleHandler) Create(w http.ResponseWriter, r *http.Request) {
-	flagID, err := uuid.Parse(chi.URLParam(r, "flagId"))
+	flagID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.ValidationError(w, "Invalid flag ID")
 		return
@@ -149,7 +149,7 @@ func (h *RuleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *RuleHandler) Reorder(w http.ResponseWriter, r *http.Request) {
-	flagID, err := uuid.Parse(chi.URLParam(r, "flagId"))
+	flagID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.ValidationError(w, "Invalid flag ID")
 		return

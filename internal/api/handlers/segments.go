@@ -3,30 +3,31 @@ package handlers
 import (
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 	"github.com/litegate/lite-gate/internal/api/response"
 	"github.com/litegate/lite-gate/internal/domain"
 	"github.com/litegate/lite-gate/internal/engine"
+	"github.com/litegate/lite-gate/internal/evaluation"
 	"github.com/litegate/lite-gate/internal/repository"
+	"github.com/litegate/lite-gate/internal/service"
 )
 
 type SegmentHandler struct {
 	segmentRepo repository.SegmentRepository
+	evalService service.IEvaluationService
 	engine      *engine.Engine
 }
 
-func NewSegmentHandler(segmentRepo repository.SegmentRepository) *SegmentHandler {
+func NewSegmentHandler(segmentRepo repository.SegmentRepository, evalService service.IEvaluationService) *SegmentHandler {
 	return &SegmentHandler{
 		segmentRepo: segmentRepo,
+		evalService: evalService,
 		engine:      engine.New(),
 	}
 }
 
 func (h *SegmentHandler) ListByProject(w http.ResponseWriter, r *http.Request) {
-	projectID, err := uuid.Parse(chi.URLParam(r, "projectId"))
-	if err != nil {
-		response.ValidationError(w, "Invalid project ID")
+	projectID, ok := GetUUIDParam(w, r, "projectId")
+	if !ok {
 		return
 	}
 
@@ -40,9 +41,8 @@ func (h *SegmentHandler) ListByProject(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *SegmentHandler) Create(w http.ResponseWriter, r *http.Request) {
-	projectID, err := uuid.Parse(chi.URLParam(r, "projectId"))
-	if err != nil {
-		response.ValidationError(w, "Invalid project ID")
+	projectID, ok := GetUUIDParam(w, r, "projectId")
+	if !ok {
 		return
 	}
 
@@ -77,9 +77,8 @@ func (h *SegmentHandler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *SegmentHandler) Get(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.ValidationError(w, "Invalid segment ID")
+	id, ok := GetUUIDParam(w, r, "id")
+	if !ok {
 		return
 	}
 
@@ -93,9 +92,8 @@ func (h *SegmentHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *SegmentHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.ValidationError(w, "Invalid segment ID")
+	id, ok := GetUUIDParam(w, r, "id")
+	if !ok {
 		return
 	}
 
@@ -125,9 +123,8 @@ func (h *SegmentHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *SegmentHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.ValidationError(w, "Invalid segment ID")
+	id, ok := GetUUIDParam(w, r, "id")
+	if !ok {
 		return
 	}
 
@@ -137,4 +134,26 @@ func (h *SegmentHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.JSON(w, http.StatusNoContent, nil)
+}
+
+// Evaluate evaluates a context against a segment
+func (h *SegmentHandler) Evaluate(w http.ResponseWriter, r *http.Request) {
+	id, ok := GetUUIDParam(w, r, "id")
+	if !ok {
+		return
+	}
+
+	var evalCtx evaluation.EvaluationContext
+	if err := response.DecodeJSON(r, &evalCtx); err != nil {
+		response.ValidationError(w, "Invalid request body")
+		return
+	}
+
+	match, err := h.evalService.EvaluateSegmentByID(r.Context(), id, &evalCtx)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusOK, map[string]bool{"match": match})
 }

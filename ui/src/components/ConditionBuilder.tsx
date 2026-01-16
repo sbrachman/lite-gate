@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import clsx from 'clsx';
+import type { Segment } from '../types';
 
 // Predefined attributes that users can select from
 const COMMON_ATTRIBUTES = [
@@ -16,6 +17,7 @@ const COMMON_ATTRIBUTES = [
   { value: 'device.browser', label: 'Browser', type: 'string' },
   { value: 'context.environment', label: 'Environment', type: 'string' },
   { value: 'context.version', label: 'App Version', type: 'string' },
+  { value: 'segment', label: 'Segment Membership', type: 'segment' },
   { value: 'custom', label: 'Custom Attribute...', type: 'custom' },
 ];
 
@@ -44,6 +46,10 @@ const OPERATORS = {
     { value: '<', label: 'before' },
     { value: '<=', label: 'on or before' },
   ],
+  segment: [
+    { value: 'in', label: 'is in' },
+    { value: 'not_in', label: 'is not in' },
+  ],
   custom: [
     { value: '==', label: 'equals' },
     { value: '!=', label: 'does not equal' },
@@ -62,7 +68,7 @@ export interface Condition {
   customAttribute?: string;
   operator: string;
   value: string;
-  valueType: 'string' | 'number' | 'boolean' | 'list';
+  valueType: 'string' | 'number' | 'boolean' | 'list' | 'segment';
 }
 
 export interface ConditionGroup {
@@ -72,8 +78,9 @@ export interface ConditionGroup {
 }
 
 interface ConditionBuilderProps {
-  onChange: (celExpression: string, groups: ConditionGroup[]) => void;
+  onChange: (celExpression: string, groups: ConditionGroup[], segmentIds?: string[]) => void;
   initialGroups?: ConditionGroup[];
+  segments?: Segment[];
   className?: string;
 }
 
@@ -86,14 +93,26 @@ function getAttributeType(attribute: string): string {
   return attr?.type || 'custom';
 }
 
-// Convert groups to CEL expression
-function groupsToCEL(groups: ConditionGroup[]): string {
-  if (groups.length === 0) return '';
+// Convert groups to CEL expression and extract segment IDs
+function groupsToCEL(groups: ConditionGroup[]): { cel: string; segmentIds: string[] } {
+  if (groups.length === 0) return { cel: '', segmentIds: [] };
+
+  const allSegmentIds: string[] = [];
 
   const groupExpressions = groups.map((group) => {
     if (group.conditions.length === 0) return '';
 
     const conditionExpressions = group.conditions.map((cond) => {
+      if (cond.attribute === 'segment') {
+        if (cond.value) {
+          allSegmentIds.push(cond.value);
+        }
+        // Segment membership is handled via segmentIds array in our backend, 
+        // for evaluation it's often a separate check, but we can emit a placeholder 
+        // if we want CEL to be complete. Currently evaluator.go checks segmentIds first.
+        return '';
+      }
+
       const attr = cond.attribute === 'custom' ? cond.customAttribute : cond.attribute;
       if (!attr) return '';
 
@@ -102,6 +121,7 @@ function groupsToCEL(groups: ConditionGroup[]): string {
       const isList = cond.valueType === 'list' || cond.operator === 'in';
 
       let value: string;
+      // ... (rest should match)
       if (isList) {
         // Parse comma-separated values
         const values = cond.value.split(',').map((v) => v.trim());
@@ -140,14 +160,15 @@ function groupsToCEL(groups: ConditionGroup[]): string {
   });
 
   const validGroups = groupExpressions.filter(Boolean);
-  if (validGroups.length === 0) return '';
-  if (validGroups.length === 1) return validGroups[0];
-  return validGroups.join(' AND ');
+  const cel = validGroups.length === 0 ? '' : (validGroups.length === 1 ? validGroups[0] : validGroups.join(' AND '));
+
+  return { cel, segmentIds: Array.from(new Set(allSegmentIds)) };
 }
 
 export default function ConditionBuilder({
   onChange,
   initialGroups,
+  segments,
   className,
 }: ConditionBuilderProps) {
   const [groups, setGroups] = useState<ConditionGroup[]>(
@@ -170,9 +191,11 @@ export default function ConditionBuilder({
 
   // Notify parent of changes
   useEffect(() => {
-    const cel = groupsToCEL(groups);
-    onChange(cel, groups);
+    const { cel, segmentIds } = groupsToCEL(groups);
+    onChange(cel, groups, segmentIds);
   }, [groups, onChange]);
+
+  // ... (rest of helper functions)
 
   const addGroup = () => {
     setGroups([
@@ -254,8 +277,9 @@ export default function ConditionBuilder({
                 ...c,
                 ...updates,
                 operator: operators[0].value,
-                valueType: attrType === 'number' ? 'number' : 'string',
+                valueType: attrType === 'number' ? 'number' : (attrType === 'segment' ? 'segment' : 'string'),
                 customAttribute: updates.attribute === 'custom' ? '' : undefined,
+                value: attrType === 'segment' ? (segments?.[0]?.id || '') : '',
               };
             }
 
@@ -322,6 +346,7 @@ export default function ConditionBuilder({
                   showLogic={condIndex > 0}
                   logicOperator={group.logicOperator}
                   canDelete={group.conditions.length > 1}
+                  segments={segments}
                   onUpdate={(updates) =>
                     updateCondition(group.id, condition.id, updates)
                   }
@@ -359,6 +384,7 @@ interface ConditionRowProps {
   showLogic: boolean;
   logicOperator: 'AND' | 'OR';
   canDelete: boolean;
+  segments?: Segment[];
   onUpdate: (updates: Partial<Condition>) => void;
   onDelete: () => void;
 }
@@ -368,6 +394,7 @@ function ConditionRow({
   showLogic,
   logicOperator,
   canDelete,
+  segments,
   onUpdate,
   onDelete,
 }: ConditionRowProps) {
@@ -421,7 +448,23 @@ function ConditionRow({
       </select>
 
       {/* Value input */}
-      {condition.operator === 'in' ? (
+      {condition.attribute === 'segment' ? (
+        <select
+          value={condition.value}
+          onChange={(e) => onUpdate({ value: e.target.value })}
+          className="text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500 flex-1 min-w-0"
+        >
+          {segments && segments.length > 0 ? (
+            segments.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))
+          ) : (
+            <option value="">No segments available</option>
+          )}
+        </select>
+      ) : condition.operator === 'in' ? (
         <input
           type="text"
           placeholder="value1, value2, value3"

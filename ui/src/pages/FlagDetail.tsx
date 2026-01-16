@@ -1,9 +1,9 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeftIcon, PlusIcon, TrashIcon, CodeBracketIcon, Squares2X2Icon, ClockIcon, CalendarIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PlusIcon, TrashIcon, CodeBracketIcon, Squares2X2Icon, ClockIcon, CalendarIcon, XMarkIcon, BeakerIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
-import { flags, environments, rules, auditLogs, scheduledChanges, flagRollout } from '../services/api';
-import type { FlagWithEnv, Environment, Rule, Flag, AuditLog, ScheduledChange, ScheduledChangeType } from '../types';
+import { flags, environments, rules, auditLogs, scheduledChanges, flagRollout, segments } from '../services/api';
+import type { FlagWithEnv, Environment, Rule, Flag, AuditLog, ScheduledChange, ScheduledChangeType, Segment } from '../types';
 import { clsx } from 'clsx';
 import ConditionBuilder, { ConditionGroup } from '../components/ConditionBuilder';
 import { Card } from '../components/ui/Card';
@@ -11,6 +11,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button, buttonVariants } from '../components/ui/Button';
 import { Toggle } from '../components/ui/Toggle';
 import { twMerge } from 'tailwind-merge';
+import EvaluationModal from '../components/EvaluationModal';
 
 function cn(...inputs: any[]) {
   return twMerge(clsx(inputs));
@@ -33,6 +34,8 @@ export default function FlagDetail() {
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [rolloutValue, setRolloutValue] = useState<number>(100);
   const [rolloutSaving, setRolloutSaving] = useState(false);
+  const [projectSegments, setProjectSegments] = useState<Segment[]>([]);
+  const [showEvaluationModal, setShowEvaluationModal] = useState(false);
 
   // Load environments first
   useEffect(() => {
@@ -98,13 +101,19 @@ export default function FlagDetail() {
         ]);
         setActivityLogs(logs || []);
         setSchedules(scheds || []);
+
+        // Also fetch segments for the project
+        if (flag?.projectId) {
+          const segs = await segments.list(flag.projectId);
+          setProjectSegments(segs || []);
+        }
       } catch (err) {
         console.error('Failed to load extras:', err);
       }
     };
 
     loadExtras();
-  }, [id]);
+  }, [id, flag?.projectId]);
 
   const handleToggle = async (checked: boolean) => {
     if (!flag || !selectedEnv) return;
@@ -355,6 +364,19 @@ export default function FlagDetail() {
                             {rule.condition}
                           </code>
                         </div>
+                        {rule.segmentIds && rule.segmentIds.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mb-2">
+                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider w-12 pt-1">With</span>
+                            {rule.segmentIds.map(sid => {
+                              const seg = projectSegments.find(s => s.id === sid);
+                              return (
+                                <Badge key={sid} variant="neutral" className="text-[10px]">
+                                  In Segment: {seg?.name || 'Unknown'}
+                                </Badge>
+                              );
+                            })}
+                          </div>
+                        )}
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold text-gray-500 uppercase tracking-wider w-12">Then</span>
                           <span className="text-sm text-gray-900">
@@ -391,33 +413,47 @@ export default function FlagDetail() {
           </p>
         </div>
         <div className="p-6">
-          <div className="flex items-center gap-4">
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={rolloutValue}
-              onChange={(e) => setRolloutValue(parseInt(e.target.value))}
-              className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary-600"
-            />
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min="0"
-                max="100"
-                value={rolloutValue}
-                onChange={(e) => setRolloutValue(Math.min(100, Math.max(0, parseInt(e.target.value) || 0)))}
-                className="w-16 rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm text-center"
-              />
-              <span className="text-sm text-gray-500">%</span>
-            </div>
+          <div className="flex flex-wrap items-center gap-3">
             <Button
-              size="sm"
-              onClick={handleRolloutSave}
-              disabled={rolloutSaving || rolloutValue === (flag?.rolloutPercentage ?? 100)}
+              variant="secondary"
+              onClick={() => setShowEvaluationModal(true)}
+              className="gap-2"
             >
-              {rolloutSaving ? 'Saving...' : 'Save'}
+              <BeakerIcon className="h-4 w-4" />
+              Test Targeting
             </Button>
+            {flag.enabled ? (
+              <>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={rolloutValue}
+                  onChange={(e) => setRolloutValue(parseInt(e.target.value))}
+                  className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary-600"
+                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={rolloutValue}
+                    onChange={(e) => setRolloutValue(Math.min(100, Math.max(0, parseInt(e.target.value) || 0)))}
+                    className="w-16 rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm text-center"
+                  />
+                  <span className="text-sm text-gray-500">%</span>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={handleRolloutSave}
+                  disabled={rolloutSaving || rolloutValue === (flag?.rolloutPercentage ?? 100)}
+                >
+                  {rolloutSaving ? 'Saving...' : 'Save'}
+                </Button>
+              </>
+            ) : (
+              <p className="text-sm text-gray-500">Flag is disabled, rollout percentage is not applicable.</p>
+            )}
           </div>
           {rolloutValue < 100 && (
             <p className="mt-3 text-sm text-amber-600">
@@ -533,6 +569,7 @@ export default function FlagDetail() {
         <AddRuleModal
           flag={flag}
           envId={selectedEnv}
+          availableSegments={projectSegments}
           onClose={() => setShowRuleModal(false)}
           onCreated={(rule) => {
             setFlag({ ...flag, rules: [...flagRules, rule] });
@@ -573,6 +610,19 @@ export default function FlagDetail() {
           }}
         />
       )}
+
+      {showEvaluationModal && flag && selectedEnv && (
+        <EvaluationModal
+          isOpen={showEvaluationModal}
+          onClose={() => setShowEvaluationModal(false)}
+          target={{
+            type: 'flag',
+            id: flag.id,
+            name: flag.name,
+            envId: selectedEnv
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -580,11 +630,13 @@ export default function FlagDetail() {
 function AddRuleModal({
   flag,
   envId,
+  availableSegments,
   onClose,
   onCreated,
 }: {
   flag: FlagWithEnv;
   envId: string;
+  availableSegments: Segment[];
   onClose: () => void;
   onCreated: (rule: Rule) => void;
 }) {
@@ -592,6 +644,7 @@ function AddRuleModal({
   const [name, setName] = useState('');
   const [condition, setCondition] = useState('');
   const [conditionGroups, setConditionGroups] = useState<ConditionGroup[]>([]);
+  const [segmentIds, setSegmentIds] = useState<string[]>([]);
   const [variationId, setVariationId] = useState(variations[0]?.id || '');
   const [rolloutPercent, setRolloutPercent] = useState<number | undefined>(undefined);
   const [loading, setLoading] = useState(false);
@@ -601,9 +654,10 @@ function AddRuleModal({
     error?: string;
   } | null>(null);
 
-  const handleConditionChange = useCallback((celExpression: string, groups: ConditionGroup[]) => {
+  const handleConditionChange = useCallback((celExpression: string, groups: ConditionGroup[], segIds?: string[]) => {
     setCondition(celExpression);
     setConditionGroups(groups);
+    setSegmentIds(segIds || []);
     setValidationResult(null);
   }, []);
 
@@ -636,6 +690,7 @@ function AddRuleModal({
         condition,
         variationId,
         rolloutPercent,
+        segmentIds,
       });
       onCreated(rule);
     } catch (err) {
@@ -709,6 +764,7 @@ function AddRuleModal({
                       <ConditionBuilder
                         onChange={handleConditionChange}
                         initialGroups={conditionGroups.length > 0 ? conditionGroups : undefined}
+                        segments={availableSegments}
                       />
                       {condition && (
                         <div className="mt-3 p-2 bg-gray-50 rounded-md">

@@ -72,17 +72,17 @@ Makes the platform actually useful for real rollouts.
 - [x] UI slider for percentage (0-100%) (FlagDetail.tsx)
 - [ ] Show current rollout status in flag list (future)
 
-### 3.2 User Targeting UI
-- [ ] Visual rule builder in UI (not just raw expressions)
-- [ ] Common templates: "Email contains", "User ID in list", "Country equals"
-- [ ] Segment picker in rule creation
-- [ ] Test targeting with sample user context
+### 3.2 User Targeting UI (COMPLETED)
+- [x] Visual rule builder in UI (not just raw expressions)
+- [x] Common templates: "Email contains", "User ID in list", "Country equals"
+- [x] Segment picker in rule creation
+- [ ] Test targeting with sample user context (Next)
 
-### 3.3 Segments Enhancement
-- [ ] UI for creating/editing segments
+### 3.3 Segments Enhancement (COMPLETED)
+- [x] UI for creating/editing segments
 - [ ] Segment membership preview (test if user matches)
-- [ ] Reusable segments across flags
-- [ ] Segment sync status indicator
+- [x] Reusable segments across flags
+- [ ] Segment sync status indicator (future)
 
 ---
 

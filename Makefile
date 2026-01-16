@@ -1,4 +1,4 @@
-.PHONY: build run test clean dev migrate-up migrate-down docker-up docker-down
+.PHONY: build run test clean dev migrate-up migrate-down docker-up docker-down ui-build ui-dev ui-test ui-e2e ui-e2e-headed ui-e2e-ui test-all
 
 # Build variables
 BINARY_NAME=litegate
@@ -81,6 +81,21 @@ mocks:
 ui-build:
 	cd ui && npm install && npm run build
 
-# Run UI in development
-ui-dev:
-	cd ui && npm run dev
+# Run UI unit tests
+ui-test:
+	cd ui && npm run test
+
+# Run UI E2E tests
+ui-e2e:
+	cd ui && npm run test:e2e
+
+# Run UI E2E tests in headed mode (visible browser)
+ui-e2e-headed:
+	cd ui && npm run test:e2e:headed
+
+# Run UI E2E tests with Playwright UI runner
+ui-e2e-ui:
+	cd ui && npm run test:e2e:ui
+
+# Run all tests (backend and frontend)
+test-all: test ui-test ui-e2e

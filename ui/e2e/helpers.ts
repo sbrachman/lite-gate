@@ -65,6 +65,15 @@ export async function navigateToWebhooks(page: Page): Promise<void> {
 }
 
 /**
+ * Navigate to Playground page using sidebar.
+ */
+export async function navigateToPlayground(page: Page): Promise<void> {
+    await page.locator('nav a[href="/playground"]').click();
+    await expect(page.locator('h1')).toContainText('Evaluation Playground', { timeout: 10000 });
+    await page.waitForTimeout(1000);
+}
+
+/**
  * Create a new project from the Settings page.
  * Must be on Settings page before calling.
  */
@@ -82,8 +91,14 @@ export async function createProject(page: Page, projectName: string): Promise<vo
 
     await page.getByLabel('Project Name').fill(projectName);
 
-    // Press Enter to submit form (more reliable than button click)
-    await page.getByLabel('Project Name').press('Enter');
+    // Click Create Project button
+    await page.waitForTimeout(500);
+    const responsePromise = page.waitForResponse(resp => resp.url().includes('/projects') && resp.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Create Project' }).click();
+    const response = await responsePromise;
+    if (!response.ok()) {
+        console.log(`CREATE PROJECT FAILED: ${response.status()} ${await response.text()}`);
+    }
 
     // Wait for modal to close (success indicator)
     await expect(page.locator('h3:has-text("Create New Project")')).not.toBeVisible({ timeout: 15000 });
@@ -124,4 +139,30 @@ export async function createFlag(page: Page, flagName: string, flagKey: string):
     await page.getByRole('button', { name: 'Create Flag' }).click();
 
     await expect(page.locator(`text=${flagName}`)).toBeVisible({ timeout: 15000 });
+}
+
+/**
+ * Create a new environment from the Settings page.
+ * Must be on Settings page before calling.
+ */
+export async function createEnvironment(page: Page, envName: string, envKey: string): Promise<void> {
+    const manageEnvsBtn = page.getByRole('button', { name: /manage envs/i }).first();
+    await expect(manageEnvsBtn).toBeVisible({ timeout: 10000 });
+    await manageEnvsBtn.click();
+
+    await expect(page.locator('h3:has-text("Manage Environments")')).toBeVisible({ timeout: 10000 });
+
+    await page.getByLabel('Environment Name').fill(envName);
+    await page.getByLabel('Environment Key').fill(envKey);
+
+    await page.getByRole('button', { name: 'Create Environment' }).click();
+
+    // Wait for success toast
+    await expect(page.locator('text=Environment created successfully')).toBeVisible({ timeout: 10000 });
+
+    // Wait for modal to hide
+    await expect(page.locator('h3:has-text("Manage Environments")')).not.toBeVisible({ timeout: 10000 });
+
+    // Verify it appeared in the list
+    await expect(page.locator('text=' + envName).first()).toBeVisible({ timeout: 10000 });
 }

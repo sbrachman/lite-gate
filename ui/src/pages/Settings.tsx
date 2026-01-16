@@ -16,6 +16,7 @@ export default function Settings() {
   const [envList, setEnvList] = useState<Environment[]>([]);
   const [loading, setLoading] = useState(true);
   const [showProjectModal, setShowProjectModal] = useState(false);
+  const [showEnvModal, setShowEnvModal] = useState(false);
 
   useEffect(() => {
     const loadData = async () => {
@@ -177,7 +178,7 @@ export default function Settings() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-bold text-gray-400 uppercase tracking-widest">Environments</h2>
-                  <Button size="sm" variant="ghost">Manage Envs</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setShowEnvModal(true)}>Manage Envs</Button>
                 </div>
 
                 <div className="grid gap-4">
@@ -247,6 +248,114 @@ export default function Settings() {
           onCreate={handleCreateProject}
         />
       )}
+
+      {showEnvModal && selectedProject && (
+        <EnvironmentModal
+          projectId={selectedProject}
+          onClose={() => setShowEnvModal(false)}
+          onCreated={(env) => {
+            setEnvList([...envList, env]);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function EnvironmentModal({
+  projectId,
+  onClose,
+  onCreated,
+}: {
+  projectId: string;
+  onClose: () => void;
+  onCreated: (env: Environment) => void;
+}) {
+  const [name, setName] = useState('');
+  const [key, setKey] = useState('');
+  const [color, setColor] = useState('#6366f1');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      const env = await environments.create(projectId, {
+        name,
+        key: key || name.toLowerCase().replace(/\s+/g, '-'),
+        color,
+      });
+      onCreated(env);
+      toast.success('Environment created successfully');
+      onClose();
+    } catch (error) {
+      toast.error('Failed to create environment');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto">
+      <div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+        <div className="fixed inset-0 bg-gray-500 bg-opacity-75" onClick={onClose} />
+        <div className="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+          <form onSubmit={handleSubmit}>
+            <div className="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+              <h3 className="text-lg font-bold leading-6 text-gray-900 mb-6">
+                Manage Environments
+              </h3>
+              <div className="space-y-4">
+                <Input
+                  label="Environment Name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  placeholder="e.g. Production"
+                />
+                <Input
+                  label="Environment Key"
+                  value={key}
+                  onChange={(e) => setKey(e.target.value)}
+                  placeholder={name.toLowerCase().replace(/\s+/g, '-')}
+                />
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Brand Color
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="color"
+                      value={color}
+                      onChange={(e) => setColor(e.target.value)}
+                      className="h-10 w-20 p-1 rounded-md border border-gray-300 cursor-pointer"
+                    />
+                    <code className="text-sm text-gray-500 font-mono">{color.toUpperCase()}</code>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+              <Button
+                type="submit"
+                isLoading={loading}
+                className="w-full sm:ml-3 sm:w-auto"
+              >
+                Create Environment
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onClose}
+                className="mt-3 w-full sm:mt-0 sm:w-auto"
+              >
+                Close
+              </Button>
+            </div>
+          </form>
+        </div>
+      </div>
     </div>
   );
 }

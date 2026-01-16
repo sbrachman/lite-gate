@@ -8,6 +8,7 @@ import FlagDetail from './pages/FlagDetail';
 import Segments from './pages/Segments';
 import Webhooks from './pages/Webhooks';
 import Settings from './pages/Settings';
+import Playground from './pages/Playground';
 
 function App() {
   const { user, loading, logout, checkAuth } = useAuth();
@@ -32,6 +33,7 @@ function App() {
         <Route path="/flags/:id" element={<FlagDetail />} />
         <Route path="/segments" element={<Segments />} />
         <Route path="/webhooks" element={<Webhooks />} />
+        <Route path="/playground" element={<Playground />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

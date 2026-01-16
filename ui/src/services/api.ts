@@ -181,6 +181,11 @@ export const flags = {
     request<void>(`${API_BASE}/flags/${flagId}/variations/${variationId}`, {
       method: 'DELETE',
     }),
+  evaluate: (id: string, envId: string, context: any) =>
+    request<any>(`${API_BASE}/flags/${id}/evaluate/${envId}`, {
+      method: 'POST',
+      body: JSON.stringify(context),
+    }),
 };
 
 // Rules
@@ -250,6 +255,11 @@ export const segments = {
     }),
   delete: (id: string) =>
     request<void>(`${API_BASE}/segments/${id}`, { method: 'DELETE' }),
+  evaluate: (id: string, context: any) =>
+    request<{ match: boolean }>(`${API_BASE}/segments/${id}/evaluate`, {
+      method: 'POST',
+      body: JSON.stringify(context),
+    }),
 };
 
 // Audit Logs

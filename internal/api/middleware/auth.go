@@ -154,7 +154,9 @@ func RequireOrganizationAccess(permRepo repository.PermissionRepository) func(ht
 			// Extract org ID from URL parameter
 			orgIDStr := chi.URLParam(r, "orgId")
 			if orgIDStr == "" {
-				// Also try "organizationId" param
+				orgIDStr = chi.URLParam(r, "id")
+			}
+			if orgIDStr == "" {
 				orgIDStr = chi.URLParam(r, "organizationId")
 			}
 			if orgIDStr == "" {
@@ -201,6 +203,9 @@ func RequireProjectAccess(permRepo repository.PermissionRepository, minRole *dom
 			projectIDStr := chi.URLParam(r, "projectId")
 			if projectIDStr == "" {
 				projectIDStr = chi.URLParam(r, "id")
+			}
+			if projectIDStr == "" {
+				projectIDStr = chi.URLParam(r, "projectId") // redundant but safe
 			}
 			if projectIDStr == "" {
 				http.Error(w, "Project ID required", http.StatusBadRequest)

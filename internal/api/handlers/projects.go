@@ -3,8 +3,6 @@ package handlers
 import (
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 	"github.com/litegate/lite-gate/internal/api/middleware"
 	"github.com/litegate/lite-gate/internal/api/response"
 	"github.com/litegate/lite-gate/internal/domain"
@@ -69,9 +67,8 @@ func (h *ProjectHandler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProjectHandler) Get(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.ValidationError(w, "Invalid project ID")
+	id, ok := GetUUIDParam(w, r, "projectId")
+	if !ok {
 		return
 	}
 
@@ -85,9 +82,8 @@ func (h *ProjectHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProjectHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.ValidationError(w, "Invalid project ID")
+	id, ok := GetUUIDParam(w, r, "projectId")
+	if !ok {
 		return
 	}
 
@@ -107,9 +103,8 @@ func (h *ProjectHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProjectHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.ValidationError(w, "Invalid project ID")
+	id, ok := GetUUIDParam(w, r, "projectId")
+	if !ok {
 		return
 	}
 

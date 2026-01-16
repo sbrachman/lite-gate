@@ -49,6 +49,14 @@ func NewRouter(cfg *config.Config, repos *postgres.Repositories) *chi.Mux {
 	)
 
 	// Handlers
+	// Services
+	evalService := service.NewEvaluationService(repos.Flags, repos.Rules, repos.Segments)
+	auditService := service.NewAuditService(repos.AuditLogs)
+	flagVersionService := service.NewFlagVersionService(repos.FlagVersions, repos.Flags, auditService)
+	schedulerService := service.NewSchedulerService(repos.ScheduledChanges, repos.Flags, auditService)
+	webhookService := service.NewWebhookService(repos.Webhooks)
+
+	// Handlers
 	authHandler := handlers.NewAuthHandler(
 		googleProvider,
 		githubProvider,
@@ -60,17 +68,10 @@ func NewRouter(cfg *config.Config, repos *postgres.Repositories) *chi.Mux {
 	orgHandler := handlers.NewOrganizationHandler(repos.Organizations, repos.Permissions)
 	projectHandler := handlers.NewProjectHandler(repos.Projects, repos.Environments)
 	envHandler := handlers.NewEnvironmentHandler(repos.Environments)
-	flagHandler := handlers.NewFlagHandler(repos.Flags, repos.Rules)
+	flagHandler := handlers.NewFlagHandler(repos.Flags, repos.Rules, evalService)
 	ruleHandler := handlers.NewRuleHandler(repos.Rules)
-	segmentHandler := handlers.NewSegmentHandler(repos.Segments)
+	segmentHandler := handlers.NewSegmentHandler(repos.Segments, evalService)
 	auditHandler := handlers.NewAuditHandler(repos.AuditLogs)
-
-	// Services
-	evalService := service.NewEvaluationService(repos.Flags, repos.Rules, repos.Segments)
-	auditService := service.NewAuditService(repos.AuditLogs)
-	flagVersionService := service.NewFlagVersionService(repos.FlagVersions, repos.Flags, auditService)
-	schedulerService := service.NewSchedulerService(repos.ScheduledChanges, repos.Flags, auditService)
-	webhookService := service.NewWebhookService(repos.Webhooks)
 
 	sdkHandler := handlers.NewSDKHandler(evalService)
 	flagVersionHandler := handlers.NewFlagVersionHandler(flagVersionService)
@@ -115,7 +116,7 @@ func NewRouter(cfg *config.Config, repos *postgres.Repositories) *chi.Mux {
 			r.Post("/", orgHandler.Create)
 
 			// Organization-specific routes
-			r.Route("/{id}", func(r chi.Router) {
+			r.Route("/{orgId}", func(r chi.Router) {
 				r.Use(middleware.RequireOrganizationAccess(repos.Permissions))
 
 				r.Get("/", orgHandler.Get)
@@ -136,7 +137,8 @@ func NewRouter(cfg *config.Config, repos *postgres.Repositories) *chi.Mux {
 			r.Post("/", projectHandler.Create)
 
 			// Project-specific routes
-			r.Route("/{id}", func(r chi.Router) {
+			// Project-specific routes
+			r.Route("/{projectId}", func(r chi.Router) {
 				r.Use(middleware.RequireProjectAccess(repos.Permissions, nil))
 
 				r.Get("/", projectHandler.Get)
@@ -210,6 +212,9 @@ func NewRouter(cfg *config.Config, repos *postgres.Repositories) *chi.Mux {
 
 				// Audit logs for flag
 				r.Get("/audit", auditHandler.ListByFlag)
+
+				// Evaluate flag (Playground)
+				r.Post("/evaluate/{envId}", flagHandler.Evaluate)
 			})
 		})
 
@@ -232,6 +237,9 @@ func NewRouter(cfg *config.Config, repos *postgres.Repositories) *chi.Mux {
 				r.Put("/", segmentHandler.Update)
 				r.Delete("/", segmentHandler.Delete)
 				r.Get("/audit", auditHandler.ListBySegment)
+
+				// Evaluate segment (Playground)
+				r.Post("/evaluate", segmentHandler.Evaluate)
 			})
 		})
 

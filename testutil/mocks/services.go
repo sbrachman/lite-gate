@@ -33,3 +33,8 @@ func (m *MockEvaluationService) GetDefinitions(ctx context.Context, envID uuid.U
 	args := m.Called(ctx, envID)
 	return args.Get(0), args.Error(1)
 }
+
+func (m *MockEvaluationService) EvaluateSegmentByID(ctx context.Context, segmentID uuid.UUID, evalCtx *evaluation.EvaluationContext) (bool, error) {
+	args := m.Called(ctx, segmentID, evalCtx)
+	return args.Bool(0), args.Error(1)
+}
