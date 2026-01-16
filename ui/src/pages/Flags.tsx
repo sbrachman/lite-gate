@@ -1,12 +1,11 @@
-import { useEffect, useState, Fragment } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { PlusIcon, MagnifyingGlassIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { Dialog, Transition } from '@headlessui/react';
 import toast from 'react-hot-toast';
 import { projects, flags, environments } from '../services/api';
 import type { Project, Flag, Environment } from '../types';
 import { clsx } from 'clsx';
-import { Button, buttonVariants, buttonSizes } from '../components/ui/Button';
+import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -17,7 +16,6 @@ function cn(...inputs: any[]) {
 }
 
 export default function Flags() {
-  const navigate = useNavigate();
   const [projectList, setProjectList] = useState<Project[]>([]);
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
   const [envList, setEnvList] = useState<Environment[]>([]);
@@ -75,15 +73,7 @@ export default function Flags() {
     loadFlags();
   }, [selectedProject]);
 
-  const handleToggle = async (flag: Flag, enabled: boolean) => {
-    if (!selectedEnv) return;
-    try {
-      await flags.toggle(flag.id, selectedEnv, enabled);
-      toast.success(`Flag ${enabled ? 'enabled' : 'disabled'}`);
-    } catch (error) {
-      toast.error('Failed to toggle flag');
-    }
-  };
+
 
   const filteredFlags = flagList.filter(
     (flag) =>

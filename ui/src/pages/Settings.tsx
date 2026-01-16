@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import { ClipboardIcon, ArrowPathIcon, PlusIcon, FolderIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
-import { projects, environments } from '../services/api';
-import type { Project, Environment } from '../types';
+import { projects, environments, organizations } from '../services/api';
+import type { Project, Environment, Organization } from '../types';
 import { Card } from '../components/ui/Card';
-import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { clsx } from 'clsx';
 
+
 export default function Settings() {
+  const [organizationList, setOrganizationList] = useState<Organization[]>([]);
   const [projectList, setProjectList] = useState<Project[]>([]);
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
   const [envList, setEnvList] = useState<Environment[]>([]);
@@ -17,21 +18,51 @@ export default function Settings() {
   const [showProjectModal, setShowProjectModal] = useState(false);
 
   useEffect(() => {
-    const loadProjects = async () => {
+    const loadData = async () => {
       try {
-        const data = await projects.list();
-        setProjectList(data || []);
-        if (data && data.length > 0) {
-          setSelectedProject(data[0].id);
+        const [orgs, projs] = await Promise.all([
+          organizations.list(),
+          projects.list(),
+        ]);
+        setOrganizationList(orgs || []);
+        setProjectList(projs || []);
+        if (projs && projs.length > 0) {
+          setSelectedProject(projs[0].id);
         }
       } catch (error) {
-        console.error('Failed to load projects:', error);
+        console.error('Failed to load data:', error);
       } finally {
         setLoading(false);
       }
     };
-    loadProjects();
+    loadData();
   }, []);
+
+  // ... (existing code)
+
+  // Pass organizationId to modal or handle it here
+  const handleCreateProject = async (name: string, key: string) => {
+    if (organizationList.length === 0) {
+      toast.error('No organization found');
+      return;
+    }
+    // Default to first organization for now
+    const orgId = organizationList[0].id;
+
+    try {
+      const project = await projects.create({
+        name,
+        key: key || name.toLowerCase().replace(/\s+/g, '-'),
+        organizationId: orgId,
+      });
+      setProjectList([project, ...projectList]);
+      setSelectedProject(project.id);
+      setShowProjectModal(false);
+      toast.success('Project created successfully');
+    } catch (error) {
+      toast.error('Failed to create project');
+    }
+  };
 
   useEffect(() => {
     if (!selectedProject) return;
@@ -213,12 +244,7 @@ export default function Settings() {
       {showProjectModal && (
         <CreateProjectModal
           onClose={() => setShowProjectModal(false)}
-          onCreated={(project) => {
-            setProjectList([project, ...projectList]);
-            setSelectedProject(project.id);
-            setShowProjectModal(false);
-            toast.success('Project created successfully');
-          }}
+          onCreate={handleCreateProject}
         />
       )}
     </div>
@@ -227,10 +253,10 @@ export default function Settings() {
 
 function CreateProjectModal({
   onClose,
-  onCreated,
+  onCreate,
 }: {
   onClose: () => void;
-  onCreated: (project: Project) => void;
+  onCreate: (name: string, key: string) => Promise<void>;
 }) {
   const [name, setName] = useState('');
   const [key, setKey] = useState('');
@@ -241,13 +267,7 @@ function CreateProjectModal({
     setLoading(true);
 
     try {
-      const project = await projects.create({
-        name,
-        key: key || name.toLowerCase().replace(/\s+/g, '-'),
-      });
-      onCreated(project);
-    } catch (error) {
-      toast.error('Failed to create project');
+      await onCreate(name, key);
     } finally {
       setLoading(false);
     }

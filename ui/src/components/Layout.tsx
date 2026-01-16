@@ -8,7 +8,6 @@ import {
   UsersIcon,
   Cog6ToothIcon,
   HomeIcon,
-  ChevronDownIcon,
   BellAlertIcon,
 } from '@heroicons/react/24/outline';
 import { clsx, type ClassValue } from 'clsx';

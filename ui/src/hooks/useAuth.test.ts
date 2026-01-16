@@ -16,6 +16,7 @@ describe('useAuth', () => {
     id: '1',
     email: 'test@example.com',
     name: 'Test User',
+    avatarUrl: '',
     createdAt: '2024-01-01',
     updatedAt: '2024-01-01',
   };

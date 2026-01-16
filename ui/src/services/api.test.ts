@@ -3,7 +3,7 @@ import { auth, projects, flags, webhooks, scheduledChanges } from './api';
 
 // Mock fetch
 const mockFetch = vi.fn();
-global.fetch = mockFetch;
+vi.stubGlobal('fetch', mockFetch);
 
 describe('API Service', () => {
   beforeEach(() => {
