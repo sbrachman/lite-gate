@@ -1,0 +1,262 @@
+package api
+
+import (
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	chimiddleware "github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
+	"github.com/litegate/lite-gate/internal/api/handlers"
+	"github.com/litegate/lite-gate/internal/api/middleware"
+	"github.com/litegate/lite-gate/internal/api/response"
+	"github.com/litegate/lite-gate/internal/auth"
+	"github.com/litegate/lite-gate/internal/config"
+	"github.com/litegate/lite-gate/internal/repository/postgres"
+	"github.com/litegate/lite-gate/internal/service"
+)
+
+// NewRouter creates and configures the HTTP router
+func NewRouter(cfg *config.Config, repos *postgres.Repositories) *chi.Mux {
+	r := chi.NewRouter()
+
+	// Rate limiters
+	apiRateLimiter := middleware.NewRateLimiter(100, time.Minute)  // 100 req/min for API
+	sdkRateLimiter := middleware.NewRateLimiter(1000, time.Minute) // 1000 req/min for SDK
+
+	// Global middleware
+	r.Use(chimiddleware.RealIP)
+	r.Use(chimiddleware.RequestID)
+	r.Use(middleware.RequestLogger)
+	r.Use(chimiddleware.Recoverer)
+	r.Use(chimiddleware.Timeout(60 * time.Second))
+	r.Use(cors.Handler(middleware.CORSOptions(cfg.FrontendURL)))
+	r.Use(middleware.MaxBodySize(1 << 20)) // 1MB max body size
+
+	// JWT Manager
+	jwtManager := auth.NewJWTManager(cfg.JWTSecret, 7*24*time.Hour)
+
+	// OAuth Providers
+	googleProvider := auth.NewGoogleProvider(
+		cfg.Google.ClientID,
+		cfg.Google.ClientSecret,
+		cfg.Google.RedirectURL,
+	)
+	githubProvider := auth.NewGitHubProvider(
+		cfg.GitHub.ClientID,
+		cfg.GitHub.ClientSecret,
+		cfg.GitHub.RedirectURL,
+	)
+
+	// Handlers
+	authHandler := handlers.NewAuthHandler(
+		googleProvider,
+		githubProvider,
+		jwtManager,
+		repos.Users,
+		repos.Organizations,
+		cfg.FrontendURL,
+	)
+	orgHandler := handlers.NewOrganizationHandler(repos.Organizations, repos.Permissions)
+	projectHandler := handlers.NewProjectHandler(repos.Projects, repos.Environments)
+	envHandler := handlers.NewEnvironmentHandler(repos.Environments)
+	flagHandler := handlers.NewFlagHandler(repos.Flags, repos.Rules)
+	ruleHandler := handlers.NewRuleHandler(repos.Rules)
+	segmentHandler := handlers.NewSegmentHandler(repos.Segments)
+	auditHandler := handlers.NewAuditHandler(repos.AuditLogs)
+
+	// Services
+	evalService := service.NewEvaluationService(repos.Flags, repos.Rules, repos.Segments)
+	auditService := service.NewAuditService(repos.AuditLogs)
+	flagVersionService := service.NewFlagVersionService(repos.FlagVersions, repos.Flags, auditService)
+	schedulerService := service.NewSchedulerService(repos.ScheduledChanges, repos.Flags, auditService)
+	webhookService := service.NewWebhookService(repos.Webhooks)
+
+	sdkHandler := handlers.NewSDKHandler(evalService)
+	flagVersionHandler := handlers.NewFlagVersionHandler(flagVersionService)
+	scheduleHandler := handlers.NewScheduleHandler(schedulerService)
+	webhookHandler := handlers.NewWebhookHandler(webhookService)
+
+	// Health check
+	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+		response.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+
+	// Auth routes (public)
+	r.Route("/auth", func(r chi.Router) {
+		// Email/password auth
+		r.Post("/register", authHandler.Register)
+		r.Post("/login", authHandler.Login)
+
+		// OAuth
+		r.Get("/google", authHandler.GoogleLogin)
+		r.Get("/google/callback", authHandler.GoogleCallback)
+		r.Get("/github", authHandler.GitHubLogin)
+		r.Get("/github/callback", authHandler.GitHubCallback)
+		r.Post("/logout", authHandler.Logout)
+
+		// Protected auth routes
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.AuthMiddleware(jwtManager))
+			r.Get("/me", authHandler.Me)
+			r.Post("/refresh", authHandler.RefreshToken)
+		})
+	})
+
+	// API routes (protected)
+	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(middleware.AuthMiddleware(jwtManager))
+		r.Use(middleware.RequireJSON)
+		r.Use(middleware.RateLimitMiddleware(apiRateLimiter))
+
+		// Organizations
+		r.Route("/organizations", func(r chi.Router) {
+			r.Get("/", orgHandler.List)
+			r.Post("/", orgHandler.Create)
+
+			// Organization-specific routes
+			r.Route("/{id}", func(r chi.Router) {
+				r.Use(middleware.RequireOrganizationAccess(repos.Permissions))
+
+				r.Get("/", orgHandler.Get)
+				r.Put("/", orgHandler.Update)
+				r.Delete("/", orgHandler.Delete)
+
+				// Member management
+				r.Get("/members", orgHandler.ListMembers)
+				r.Post("/members", orgHandler.AddMember)
+				r.Put("/members/{memberId}", orgHandler.UpdateMemberRole)
+				r.Delete("/members/{memberId}", orgHandler.RemoveMember)
+			})
+		})
+
+		// Projects
+		r.Route("/projects", func(r chi.Router) {
+			r.Get("/", projectHandler.List)
+			r.Post("/", projectHandler.Create)
+
+			// Project-specific routes
+			r.Route("/{id}", func(r chi.Router) {
+				r.Use(middleware.RequireProjectAccess(repos.Permissions, nil))
+
+				r.Get("/", projectHandler.Get)
+				r.Put("/", projectHandler.Update)
+				r.Delete("/", projectHandler.Delete)
+
+				// Environments under project
+				r.Get("/environments", envHandler.ListByProject)
+				r.Post("/environments", envHandler.Create)
+
+				// Flags under project
+				r.Get("/flags", flagHandler.ListByProject)
+				r.Post("/flags", flagHandler.Create)
+
+				// Segments under project
+				r.Get("/segments", segmentHandler.ListByProject)
+				r.Post("/segments", segmentHandler.Create)
+
+				// Audit logs for project
+				r.Get("/audit", auditHandler.ListByProject)
+
+				// Webhooks under project
+				r.Get("/webhooks", webhookHandler.ListWebhooks)
+				r.Post("/webhooks", webhookHandler.CreateWebhook)
+			})
+		})
+
+		// Environments
+		r.Route("/environments", func(r chi.Router) {
+			r.Route("/{id}", func(r chi.Router) {
+				r.Use(middleware.RequireEnvironmentAccess(repos.Permissions, repos.Environments))
+				r.Get("/", envHandler.Get)
+				r.Put("/", envHandler.Update)
+				r.Delete("/", envHandler.Delete)
+				r.Post("/rotate-key", envHandler.RotateSDKKey)
+			})
+		})
+
+		// Flags
+		r.Route("/flags", func(r chi.Router) {
+			r.Route("/{id}", func(r chi.Router) {
+				r.Use(middleware.RequireFlagAccess(repos.Permissions, repos.Flags))
+				r.Get("/", flagHandler.Get)
+				r.Put("/", flagHandler.Update)
+				r.Delete("/", flagHandler.Delete)
+				r.Post("/toggle/{envId}", flagHandler.Toggle)
+				r.Put("/rollout/{envId}", flagHandler.SetRollout)
+				r.Get("/environments/{envId}", flagHandler.GetFlagWithRules)
+
+				// Variations under flag
+				r.Post("/variations", flagHandler.AddVariation)
+				r.Put("/variations/{variationId}", flagHandler.UpdateVariation)
+				r.Delete("/variations/{variationId}", flagHandler.DeleteVariation)
+
+				// Rules under flag/environment
+				r.Get("/environments/{envId}/rules", ruleHandler.ListByFlagAndEnv)
+				r.Post("/environments/{envId}/rules", ruleHandler.Create)
+				r.Put("/environments/{envId}/rules/reorder", ruleHandler.Reorder)
+
+				// Flag versions
+				r.Get("/versions", flagVersionHandler.ListVersions)
+				r.Post("/versions", flagVersionHandler.CreateVersion)
+				r.Get("/versions/{version}", flagVersionHandler.GetVersion)
+				r.Post("/versions/restore", flagVersionHandler.RestoreVersion)
+
+				// Scheduled changes
+				r.Get("/schedule", scheduleHandler.ListScheduledChanges)
+				r.Post("/schedule", scheduleHandler.CreateScheduledChange)
+				r.Get("/schedule/{changeId}", scheduleHandler.GetScheduledChange)
+				r.Delete("/schedule/{changeId}", scheduleHandler.CancelScheduledChange)
+
+				// Audit logs for flag
+				r.Get("/audit", auditHandler.ListByFlag)
+			})
+		})
+
+		// Rules
+		r.Route("/rules", func(r chi.Router) {
+			r.Route("/{id}", func(r chi.Router) {
+				r.Get("/", ruleHandler.Get)
+				r.Put("/", ruleHandler.Update)
+				r.Delete("/", ruleHandler.Delete)
+				r.Get("/audit", auditHandler.ListByRule)
+			})
+			r.Post("/validate", ruleHandler.ValidateCondition)
+		})
+
+		// Segments
+		r.Route("/segments", func(r chi.Router) {
+			r.Route("/{id}", func(r chi.Router) {
+				r.Use(middleware.RequireSegmentAccess(repos.Permissions, repos.Segments))
+				r.Get("/", segmentHandler.Get)
+				r.Put("/", segmentHandler.Update)
+				r.Delete("/", segmentHandler.Delete)
+				r.Get("/audit", auditHandler.ListBySegment)
+			})
+		})
+
+		// Webhooks
+		r.Route("/webhooks", func(r chi.Router) {
+			r.Get("/events", webhookHandler.ListEventTypes)
+			r.Route("/{webhookId}", func(r chi.Router) {
+				r.Get("/", webhookHandler.GetWebhook)
+				r.Put("/", webhookHandler.UpdateWebhook)
+				r.Delete("/", webhookHandler.DeleteWebhook)
+				r.Get("/deliveries", webhookHandler.ListDeliveries)
+			})
+		})
+	})
+
+	// SDK routes (authenticated with SDK key)
+	r.Route("/sdk/v1", func(r chi.Router) {
+		r.Use(middleware.SDKAuthMiddleware(repos.Environments))
+		r.Use(middleware.SDKRateLimitMiddleware(sdkRateLimiter))
+
+		r.Get("/definitions", sdkHandler.GetDefinitions)
+		r.Post("/flags", sdkHandler.GetAllFlags)
+		r.Post("/evaluate", sdkHandler.EvaluateFlag)
+		r.Post("/evaluate/batch", sdkHandler.EvaluateBatch)
+	})
+
+	return r
+}

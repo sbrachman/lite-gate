@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(go mod tidy:*)",
+      "Bash(go build:*)",
+      "Bash(curl:*)",
+      "Bash(npm test:*)",
+      "Bash(grep:*)",
+      "Bash(wc:*)",
+      "Bash(go test:*)",
+      "Bash(head:*)",
+      "Bash(ls:*)",
+      "Bash(npm run build:*)",
+      "Bash(find:*)",
+      "Bash(npm run test:*)"
+    ]
+  }
+}

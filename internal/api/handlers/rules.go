@@ -1,0 +1,201 @@
+package handlers
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/litegate/lite-gate/internal/api/response"
+	"github.com/litegate/lite-gate/internal/domain"
+	"github.com/litegate/lite-gate/internal/engine"
+	"github.com/litegate/lite-gate/internal/repository"
+)
+
+type RuleHandler struct {
+	ruleRepo repository.RuleRepository
+	engine   *engine.Engine
+}
+
+func NewRuleHandler(ruleRepo repository.RuleRepository) *RuleHandler {
+	return &RuleHandler{
+		ruleRepo: ruleRepo,
+		engine:   engine.New(),
+	}
+}
+
+func (h *RuleHandler) ListByFlagAndEnv(w http.ResponseWriter, r *http.Request) {
+	flagID, err := uuid.Parse(chi.URLParam(r, "flagId"))
+	if err != nil {
+		response.ValidationError(w, "Invalid flag ID")
+		return
+	}
+
+	envID, err := uuid.Parse(chi.URLParam(r, "envId"))
+	if err != nil {
+		response.ValidationError(w, "Invalid environment ID")
+		return
+	}
+
+	rules, err := h.ruleRepo.ListByFlagAndEnv(r.Context(), flagID, envID)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusOK, rules)
+}
+
+func (h *RuleHandler) Create(w http.ResponseWriter, r *http.Request) {
+	flagID, err := uuid.Parse(chi.URLParam(r, "flagId"))
+	if err != nil {
+		response.ValidationError(w, "Invalid flag ID")
+		return
+	}
+
+	envID, err := uuid.Parse(chi.URLParam(r, "envId"))
+	if err != nil {
+		response.ValidationError(w, "Invalid environment ID")
+		return
+	}
+
+	var input domain.CreateRuleInput
+	if err := response.DecodeJSON(r, &input); err != nil {
+		response.ValidationError(w, "Invalid request body")
+		return
+	}
+
+	input.FlagID = flagID
+	input.EnvironmentID = envID
+
+	if err := input.Validate(); err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	// Validate the condition expression
+	if _, err := h.engine.Parse(input.Condition); err != nil {
+		response.ValidationError(w, "Invalid condition expression: "+err.Error())
+		return
+	}
+
+	rule, err := h.ruleRepo.Create(r.Context(), input)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusCreated, rule)
+}
+
+func (h *RuleHandler) Get(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.ValidationError(w, "Invalid rule ID")
+		return
+	}
+
+	rule, err := h.ruleRepo.GetByID(r.Context(), id)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusOK, rule)
+}
+
+func (h *RuleHandler) Update(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.ValidationError(w, "Invalid rule ID")
+		return
+	}
+
+	var input domain.UpdateRuleInput
+	if err := response.DecodeJSON(r, &input); err != nil {
+		response.ValidationError(w, "Invalid request body")
+		return
+	}
+
+	// Validate the condition expression if provided
+	if input.Condition != nil {
+		if _, err := h.engine.Parse(*input.Condition); err != nil {
+			response.ValidationError(w, "Invalid condition expression: "+err.Error())
+			return
+		}
+	}
+
+	rule, err := h.ruleRepo.Update(r.Context(), id, input)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusOK, rule)
+}
+
+func (h *RuleHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.ValidationError(w, "Invalid rule ID")
+		return
+	}
+
+	if err := h.ruleRepo.Delete(r.Context(), id); err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusNoContent, nil)
+}
+
+func (h *RuleHandler) Reorder(w http.ResponseWriter, r *http.Request) {
+	flagID, err := uuid.Parse(chi.URLParam(r, "flagId"))
+	if err != nil {
+		response.ValidationError(w, "Invalid flag ID")
+		return
+	}
+
+	envID, err := uuid.Parse(chi.URLParam(r, "envId"))
+	if err != nil {
+		response.ValidationError(w, "Invalid environment ID")
+		return
+	}
+
+	var input domain.ReorderRulesInput
+	if err := response.DecodeJSON(r, &input); err != nil {
+		response.ValidationError(w, "Invalid request body")
+		return
+	}
+
+	if err := h.ruleRepo.Reorder(r.Context(), flagID, envID, input.RuleIDs); err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusOK, map[string]string{"message": "Rules reordered"})
+}
+
+// ValidateCondition validates a condition expression without saving
+func (h *RuleHandler) ValidateCondition(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Condition string `json:"condition"`
+	}
+	if err := response.DecodeJSON(r, &input); err != nil {
+		response.ValidationError(w, "Invalid request body")
+		return
+	}
+
+	ast, err := h.engine.Parse(input.Condition)
+	if err != nil {
+		response.JSON(w, http.StatusOK, map[string]interface{}{
+			"valid": false,
+			"error": err.Error(),
+		})
+		return
+	}
+
+	response.JSON(w, http.StatusOK, map[string]interface{}{
+		"valid":  true,
+		"parsed": ast.String(),
+	})
+}
