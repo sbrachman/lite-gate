@@ -21,10 +21,22 @@ export default defineConfig({
   ],
 
   // Run local dev server before starting the tests
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000,
-  },
+  webServer: [
+    {
+      command: 'npm run dev',
+      url: 'http://localhost:5173',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120 * 1000,
+    },
+    {
+      command: 'cd .. && go run cmd/server/main.go',
+      // We assume the backend listens on port 8080.
+      // If your backend endpoint is /api/health or similar, we can check that, 
+      // but checking root is usually fine if it responds, or wait for port.
+      url: 'http://localhost:8080/api/v1/projects',
+      ignoreHTTPSErrors: true,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120 * 1000,
+    },
+  ],
 });
