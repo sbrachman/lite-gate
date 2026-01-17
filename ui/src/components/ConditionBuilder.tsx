@@ -235,6 +235,7 @@ export default function ConditionBuilder({
                 </span>
                 <select
                   value={group.logicOperator}
+                  name="groupLogic"
                   onChange={(e) =>
                     updateGroupLogic(group.id, e.target.value as 'AND' | 'OR')
                   }
@@ -331,6 +332,7 @@ function ConditionRow({
       {/* Attribute selector */}
       <select
         value={condition.attribute}
+        name="attribute"
         onChange={(e) => onUpdate({ attribute: e.target.value })}
         className="text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500 flex-1 min-w-0"
       >
@@ -355,6 +357,7 @@ function ConditionRow({
       {/* Operator selector */}
       <select
         value={condition.operator}
+        name="operator"
         onChange={(e) => onUpdate({ operator: e.target.value })}
         className="text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500"
       >

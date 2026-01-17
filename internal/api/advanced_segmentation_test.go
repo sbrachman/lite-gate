@@ -132,16 +132,10 @@ func TestAdvancedSegmentationIntegration(t *testing.T) {
 	http.DefaultClient.Do(reqToggle)
 
 	// Add Rule: If in Segment "Beta Testers" -> Serve True
-	trueVarID := uuid.Nil
-	for _, v := range flag.Variations {
-		if v.Value == true {
-			trueVarID = v.ID
-		}
-	}
 	ruleBody, _ := json.Marshal(map[string]interface{}{
-		"condition":   "true", // Use dummy condition, segment enrollment handles the rest
-		"variationId": trueVarID,
-		"segmentIds":  []uuid.UUID{segment.ID},
+		"condition":  "true", // Use dummy condition, segment enrollment handles the rest
+		"serveValue": true,
+		"segmentIds": []uuid.UUID{segment.ID},
 	})
 	reqRule, _ := http.NewRequest("POST", server.URL+"/api/v1/flags/"+flag.ID.String()+"/environments/"+devEnv.ID.String()+"/rules", bytes.NewReader(ruleBody))
 	authHeaders(reqRule)

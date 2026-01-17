@@ -130,11 +130,9 @@ func (c *LocalClient) evaluate(ctx context.Context, flagKey string, evalCtx *Eva
 	}
 
 	if matchedRule != nil {
-		// Find variation
-		for _, v := range def.Variations {
-			if v.ID == matchedRule.VariationID {
-				return v.Value, nil
-			}
+		// Use ServeValue directly
+		if matchedRule.ServeValue != nil {
+			return matchedRule.ServeValue, nil
 		}
 	}
 

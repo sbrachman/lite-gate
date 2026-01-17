@@ -17,18 +17,14 @@ func TestLocalClient_Evaluation(t *testing.T) {
 	// Setup mock server
 	envID := uuid.New()
 	flagID := uuid.New()
-	variationID := uuid.New()
 
 	mockResponse := []FlagDefinition{
 		{
 			FlagWithEnvironment: domain.FlagWithEnvironment{
 				Flag: domain.Flag{
-					ID:           flagID,
-					Key:          "test-local-flag",
-					DefaultValue: false,
-					Variations: []domain.Variation{
-						{ID: variationID, Value: true},
-					},
+					ID:               flagID,
+					Key:              "test-local-flag",
+					DefaultValue:     false,
 					HashingAttribute: "email",
 				},
 				Environments: map[string]domain.FlagEnvironment{
@@ -37,11 +33,11 @@ func TestLocalClient_Evaluation(t *testing.T) {
 			},
 			Rules: []domain.Rule{
 				{
-					ID:          uuid.New(),
-					FlagID:      flagID,
-					Condition:   `user.email endswith "@example.com"`,
-					VariationID: variationID,
-					Priority:    1,
+					ID:         uuid.New(),
+					FlagID:     flagID,
+					Condition:  `user.email endswith "@example.com"`,
+					ServeValue: true,
+					Priority:   1,
 				},
 			},
 		},

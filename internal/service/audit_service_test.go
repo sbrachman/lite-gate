@@ -183,15 +183,13 @@ func TestAuditService_LogRuleCreate(t *testing.T) {
 
 	userID := uuid.New()
 	projectID := uuid.New()
-	rollout := 100
 	rule := &domain.Rule{
-		ID:             uuid.New(),
-		FlagID:         uuid.New(),
-		EnvironmentID:  uuid.New(),
-		Name:           "Test Rule",
-		Condition:      "user.plan == 'premium'",
-		RolloutPercent: &rollout,
-		Priority:       1,
+		ID:            uuid.New(),
+		FlagID:        uuid.New(),
+		EnvironmentID: uuid.New(),
+		Name:          "Test Rule",
+		Condition:     "user.plan == 'premium'",
+		Priority:      1,
 	}
 
 	service.LogRuleCreate(context.Background(), userID, projectID, rule)
@@ -233,24 +231,20 @@ func TestAuditService_LogRuleUpdate(t *testing.T) {
 	flagID := uuid.New()
 	envID := uuid.New()
 
-	rolloutBefore := 50
-	rolloutAfter := 100
 	before := &domain.Rule{
-		ID:             ruleID,
-		FlagID:         flagID,
-		EnvironmentID:  envID,
-		Name:           "Old Name",
-		Condition:      "user.plan == 'free'",
-		RolloutPercent: &rolloutBefore,
+		ID:            ruleID,
+		FlagID:        flagID,
+		EnvironmentID: envID,
+		Name:          "Old Name",
+		Condition:     "user.plan == 'free'",
 	}
 
 	after := &domain.Rule{
-		ID:             ruleID,
-		FlagID:         flagID,
-		EnvironmentID:  envID,
-		Name:           "New Name",
-		Condition:      "user.plan == 'premium'",
-		RolloutPercent: &rolloutAfter,
+		ID:            ruleID,
+		FlagID:        flagID,
+		EnvironmentID: envID,
+		Name:          "New Name",
+		Condition:     "user.plan == 'premium'",
 	}
 
 	service.LogRuleUpdate(context.Background(), userID, projectID, before, after)
@@ -260,7 +254,7 @@ func TestAuditService_LogRuleUpdate(t *testing.T) {
 
 	changes, ok := repo.lastInput.Changes.(domain.AuditChanges)
 	assert.True(t, ok)
-	assert.Len(t, changes, 3) // name, condition, rolloutPercentage
+	assert.Len(t, changes, 2) // name, condition (rollout removed)
 }
 
 func TestAuditService_LogSegmentCreate(t *testing.T) {
@@ -328,30 +322,23 @@ func TestDiffFlags(t *testing.T) {
 func TestDiffRules(t *testing.T) {
 	service := &AuditService{}
 
-	varID1 := uuid.New()
-	varID2 := uuid.New()
-	rolloutBefore := 50
-	rolloutAfter := 100
-
 	before := &domain.Rule{
-		Name:           "Rule 1",
-		Condition:      "user.plan == 'free'",
-		RolloutPercent: &rolloutBefore,
-		VariationID:    varID1,
-		Priority:       1,
+		Name:       "Rule 1",
+		Condition:  "user.plan == 'free'",
+		ServeValue: "free-value",
+		Priority:   1,
 	}
 
 	after := &domain.Rule{
-		Name:           "Rule 1", // unchanged
-		Condition:      "user.plan == 'premium'",
-		RolloutPercent: &rolloutAfter,
-		VariationID:    varID2,
-		Priority:       1, // unchanged
+		Name:       "Rule 1", // unchanged
+		Condition:  "user.plan == 'premium'",
+		ServeValue: "premium-value",
+		Priority:   1, // unchanged
 	}
 
 	changes := service.diffRules(before, after)
 
-	assert.Len(t, changes, 3) // condition, rolloutPercent, variationId
+	assert.Len(t, changes, 2) // condition, serveValue (no more rollout, no more variationId)
 }
 
 func TestDiffRules_SegmentIDs(t *testing.T) {

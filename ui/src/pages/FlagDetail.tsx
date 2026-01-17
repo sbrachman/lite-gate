@@ -18,6 +18,15 @@ function cn(...inputs: any[]) {
   return twMerge(clsx(inputs));
 }
 
+// Format serve value for display based on flag type
+function formatServeValue(value: unknown, _flagType?: string): string {
+  if (value === null || value === undefined) return 'Unknown';
+  if (typeof value === 'boolean') return value ? 'True' : 'False';
+  if (typeof value === 'number') return value.toString();
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
 export default function FlagDetail() {
   const { id } = useParams<{ id: string }>();
   const [flag, setFlag] = useState<FlagWithEnv | null>(null);
@@ -26,8 +35,6 @@ export default function FlagDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showRuleModal, setShowRuleModal] = useState(false);
-  const [showVariationModal, setShowVariationModal] = useState(false);
-  const [editingVariation, setEditingVariation] = useState<{ id: string; name: string; value: unknown } | null>(null);
 
   // New feature states
   const [activityLogs, setActivityLogs] = useState<AuditLog[]>([]);
@@ -37,6 +44,7 @@ export default function FlagDetail() {
   const [rolloutSaving, setRolloutSaving] = useState(false);
   const [projectSegments, setProjectSegments] = useState<Segment[]>([]);
   const [showEvaluationModal, setShowEvaluationModal] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
 
   // Load environments first
   useEffect(() => {
@@ -160,6 +168,37 @@ export default function FlagDetail() {
     }
   };
 
+  const handleUpdateFlag = async (data: Partial<{ name: string; description: string; defaultValue: unknown }>) => {
+    if (!flag) return;
+    setIsUpdating(true);
+    try {
+      const updated = await flags.update(flag.id, data);
+      setFlag({ ...flag, ...updated });
+      toast.success('Flag updated');
+    } catch (err) {
+      toast.error('Failed to update flag');
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const parseValue = (value: string, type: string): unknown => {
+    switch (type) {
+      case 'boolean':
+        return value === 'true';
+      case 'number':
+        return parseFloat(value);
+      case 'json':
+        try {
+          return JSON.parse(value);
+        } catch {
+          return value;
+        }
+      default:
+        return value;
+    }
+  };
+
   const handleCancelSchedule = async (scheduleId: string) => {
     if (!flag) return;
     try {
@@ -190,7 +229,6 @@ export default function FlagDetail() {
     );
   }
 
-  const variations = flag.variations || [];
   const flagRules = flag.rules || [];
 
   return (
@@ -212,9 +250,11 @@ export default function FlagDetail() {
               <p className="mt-2 text-gray-600 max-w-2xl">{flag.description}</p>
             )}
           </div>
-          <div className="flex items-center gap-4 bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <span className="text-sm font-medium text-gray-700 mr-2">Status</span>
-            <Toggle checked={flag.enabled} onChange={handleToggle} />
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4 bg-white p-3 rounded-lg shadow-sm border border-gray-100">
+              <span className="text-sm font-medium text-gray-700 mr-2">Status</span>
+              <Toggle checked={flag.enabled} onChange={handleToggle} />
+            </div>
           </div>
         </div>
       </div>
@@ -245,79 +285,112 @@ export default function FlagDetail() {
         </div>
       )}
 
-      {/* Variations */}
+      {/* General Settings */}
       <Card>
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-gray-900">Variations</h2>
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingVariation(null);
-              setShowVariationModal(true);
-            }}
-          >
-            <PlusIcon className="-ml-0.5 mr-1.5 h-4 w-4" />
-            Add Variation
-          </Button>
+          <h2 className="text-lg font-semibold text-gray-900">General Settings</h2>
         </div>
-        <div className="p-6">
-          {variations.length === 0 ? (
-            <p className="text-gray-500 text-sm">No variations defined. Add at least 2 variations to use targeting rules.</p>
-          ) : (
-            <div className="space-y-3">
-              {variations.map((variation, index) => (
-                <div
-                  key={variation.id}
-                  className="flex items-center justify-between p-3 bg-gray-50/50 rounded-md border border-gray-100"
-                >
-                  <div className="flex items-center gap-3">
-                    <Badge variant="neutral" className="text-xs">
-                      {index === 0 ? 'Default' : `#${index + 1}`}
-                    </Badge>
-                    <div>
-                      <span className="font-medium text-gray-900">{variation.name}</span>
-                      <code className="ml-2 text-xs text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200">
-                        {JSON.stringify(variation.value)}
-                      </code>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setEditingVariation(variation);
-                        setShowVariationModal(true);
-                      }}
+        <div className="p-6 space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Name
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    name="name"
+                    defaultValue={flag.name}
+                    onBlur={(e) => {
+                      if (e.target.value !== flag.name) {
+                        handleUpdateFlag({ name: e.target.value });
+                      }
+                    }}
+                    className="flex-1 rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Description
+                </label>
+                <textarea
+                  name="description"
+                  defaultValue={flag.description}
+                  onBlur={(e) => {
+                    if (e.target.value !== flag.description) {
+                      handleUpdateFlag({ description: e.target.value });
+                    }
+                  }}
+                  rows={2}
+                  className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Flag Type
+                </label>
+                <Badge variant="neutral" className="px-3 py-1 text-sm">{flag.type}</Badge>
+                <p className="mt-1 text-xs text-gray-500">Flag type cannot be changed after creation.</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Default Value
+                </label>
+                <div className="flex flex-col gap-2">
+                  {flag.type === 'boolean' ? (
+                    <select
+                      name="defaultValue"
+                      value={String(flag.defaultValue)}
+                      onChange={(e) => handleUpdateFlag({ defaultValue: parseValue(e.target.value, flag.type) })}
+                      disabled={isUpdating}
+                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
                     >
-                      Edit
-                    </Button>
-                    {variations.length > 2 && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                        onClick={async () => {
-                          if (!confirm('Delete this variation?')) return;
+                      <option value="true">True</option>
+                      <option value="false">False</option>
+                    </select>
+                  ) : flag.type === 'json' ? (
+                    <div className="space-y-2">
+                      <textarea
+                        name="defaultValue"
+                        defaultValue={JSON.stringify(flag.defaultValue, null, 2)}
+                        onBlur={(e) => {
                           try {
-                            await flags.deleteVariation(flag.id, variation.id);
-                            // Reload flag
-                            const updated = await flags.getWithEnv(flag.id, selectedEnv!);
-                            setFlag(updated);
-                            toast.success('Variation deleted');
-                          } catch {
-                            toast.error('Failed to delete variation');
+                            const val = JSON.parse(e.target.value);
+                            if (JSON.stringify(val) !== JSON.stringify(flag.defaultValue)) {
+                              handleUpdateFlag({ defaultValue: val });
+                            }
+                          } catch (err) {
+                            toast.error('Invalid JSON');
                           }
                         }}
-                      >
-                        <TrashIcon className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
+                        rows={4}
+                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono text-xs"
+                      />
+                    </div>
+                  ) : (
+                    <input
+                      type={flag.type === 'number' ? 'number' : 'text'}
+                      name="defaultValue"
+                      defaultValue={String(flag.defaultValue)}
+                      onBlur={(e) => {
+                        const val = parseValue(e.target.value, flag.type);
+                        if (val !== flag.defaultValue) {
+                          handleUpdateFlag({ defaultValue: val });
+                        }
+                      }}
+                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                    />
+                  )}
+                  <p className="text-xs text-gray-500">Value served when no targeting rules match.</p>
                 </div>
-              ))}
+              </div>
             </div>
-          )}
+          </div>
         </div>
       </Card>
 
@@ -338,7 +411,7 @@ export default function FlagDetail() {
             <div className="text-center py-6">
               <p className="text-gray-500 font-medium">No targeting rules configured</p>
               <p className="text-sm text-gray-400 mt-1">
-                All users will receive the <strong>Default</strong> variation.
+                All users will receive the <strong>Flag Default</strong> value.
               </p>
             </div>
           ) : (
@@ -381,10 +454,9 @@ export default function FlagDetail() {
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold text-gray-500 uppercase tracking-wider w-12">Then</span>
                           <span className="text-sm text-gray-900">
-                            Serve <strong className="font-semibold text-primary-600">{variations.find((v) => v.id === rule.variationId)?.name || 'Unknown'}</strong>
-                            {rule.rolloutPercent !== undefined && (
-                              <span className="ml-1 text-gray-500">(to {rule.rolloutPercent}% of users)</span>
-                            )}
+                            Serve <strong className="font-semibold text-primary-600">
+                              {formatServeValue(rule.serveValue, flag.type)}
+                            </strong>
                           </span>
                         </div>
                       </div>
@@ -580,23 +652,6 @@ export default function FlagDetail() {
         />
       )}
 
-      {/* Variation Modal */}
-      {showVariationModal && (
-        <VariationModal
-          flag={flag}
-          variation={editingVariation}
-          onClose={() => {
-            setShowVariationModal(false);
-            setEditingVariation(null);
-          }}
-          onSaved={async () => {
-            const updated = await flags.getWithEnv(flag.id, selectedEnv!);
-            setFlag(updated);
-            setShowVariationModal(false);
-            setEditingVariation(null);
-          }}
-        />
-      )}
 
       {/* Schedule Modal */}
       {showScheduleModal && selectedEnv && (
@@ -624,6 +679,7 @@ export default function FlagDetail() {
           }}
         />
       )}
+
     </div>
   );
 }
@@ -646,7 +702,6 @@ function AddRuleModal({
   const [conditionGroups, setConditionGroups] = useState<ConditionGroup[]>([]);
   const [segmentIds, setSegmentIds] = useState<string[]>([]);
   const [serveValue, setServeValue] = useState(flag.type === 'boolean' ? 'false' : '');
-  const [rolloutPercent, setRolloutPercent] = useState<number | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<'visual' | 'advanced'>('visual');
   const [validationResult, setValidationResult] = useState<{
@@ -721,7 +776,6 @@ function AddRuleModal({
         name,
         condition,
         serveValue: parseServeValue(serveValue, flag.type),
-        rolloutPercent,
         segmentIds,
       });
       onCreated(rule);
@@ -810,6 +864,7 @@ function AddRuleModal({
                   ) : (
                     <div>
                       <textarea
+                        name="condition"
                         value={condition}
                         onChange={(e) => {
                           setCondition(e.target.value);
@@ -858,6 +913,7 @@ function AddRuleModal({
                     ) : flag.type === 'number' ? (
                       <input
                         type="number"
+                        name="serveValue"
                         value={serveValue}
                         onChange={(e) => setServeValue(e.target.value)}
                         placeholder="Enter number value"
@@ -884,24 +940,6 @@ function AddRuleModal({
                       />
                     )}
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">
-                      Rollout % (optional)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      value={rolloutPercent ?? ''}
-                      onChange={(e) =>
-                        setRolloutPercent(
-                          e.target.value ? parseInt(e.target.value) : undefined
-                        )
-                      }
-                      placeholder="100"
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                    />
-                  </div>
                 </div>
               </div>
             </div>
@@ -912,149 +950,6 @@ function AddRuleModal({
                 className="w-full sm:ml-3 sm:w-auto"
               >
                 {loading ? 'Creating...' : 'Create Rule'}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={onClose}
-                className="mt-3 w-full sm:mt-0 sm:w-auto"
-              >
-                Cancel
-              </Button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function VariationModal({
-  flag,
-  variation,
-  onClose,
-  onSaved,
-}: {
-  flag: FlagWithEnv;
-  variation: { id: string; name: string; value: unknown } | null;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [name, setName] = useState(variation?.name || '');
-  const [value, setValue] = useState(
-    variation ? JSON.stringify(variation.value) : ''
-  );
-  const [loading, setLoading] = useState(false);
-
-  const parseValue = (val: string): unknown => {
-    if (flag.type === 'boolean') {
-      return val === 'true';
-    } else if (flag.type === 'number') {
-      return parseFloat(val) || 0;
-    } else if (flag.type === 'json') {
-      try {
-        return JSON.parse(val);
-      } catch {
-        return {};
-      }
-    }
-    return val;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-
-    try {
-      const parsedValue = parseValue(value);
-
-      if (variation) {
-        await flags.updateVariation(flag.id, variation.id, {
-          name,
-          value: parsedValue,
-        });
-        toast.success('Variation updated');
-      } else {
-        await flags.addVariation(flag.id, {
-          name,
-          value: parsedValue,
-        });
-        toast.success('Variation added');
-      }
-      onSaved();
-    } catch (err) {
-      toast.error(variation ? 'Failed to update variation' : 'Failed to add variation');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75" onClick={onClose} />
-        <div className="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md">
-          <form onSubmit={handleSubmit}>
-            <div className="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
-              <h3 className="text-lg font-semibold leading-6 text-gray-900 mb-4">
-                {variation ? 'Edit Variation' : 'Add Variation'}
-              </h3>
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Name
-                  </label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., Control, Treatment A, Treatment B"
-                    required
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Value ({flag.type})
-                  </label>
-                  {flag.type === 'boolean' ? (
-                    <select
-                      value={value}
-                      onChange={(e) => setValue(e.target.value)}
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                    >
-                      <option value="true">true</option>
-                      <option value="false">false</option>
-                    </select>
-                  ) : flag.type === 'json' ? (
-                    <textarea
-                      value={value}
-                      onChange={(e) => setValue(e.target.value)}
-                      placeholder='{"key": "value"}'
-                      rows={4}
-                      required
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono"
-                    />
-                  ) : (
-                    <input
-                      type={flag.type === 'number' ? 'number' : 'text'}
-                      value={value}
-                      onChange={(e) => setValue(e.target.value)}
-                      placeholder={flag.type === 'number' ? '0' : 'value'}
-                      required
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                    />
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
-              <Button
-                type="submit"
-                disabled={loading || !name.trim()}
-                className="w-full sm:ml-3 sm:w-auto"
-              >
-                {loading ? 'Saving...' : variation ? 'Update' : 'Add'}
               </Button>
               <Button
                 type="button"

@@ -47,9 +47,6 @@ type FlagRepository interface {
 	SetFlagEnabled(ctx context.Context, flagID, envID uuid.UUID, enabled bool) error
 	SetRolloutPercentage(ctx context.Context, flagID, envID uuid.UUID, percentage *int) error
 
-	// Variations
-	GetVariations(ctx context.Context, flagID uuid.UUID) ([]domain.Variation, error)
-
 	// For SDK - get all flags for an environment
 	ListByEnvironment(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error)
 }

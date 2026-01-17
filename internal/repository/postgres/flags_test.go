@@ -30,10 +30,6 @@ func TestFlagRepository_CRUD(t *testing.T) {
 			Key:          "new-feature-" + uuid.NewString()[:8],
 			Type:         domain.FlagTypeBoolean,
 			DefaultValue: json.RawMessage([]byte("false")),
-			Variations: []domain.VariationInput{
-				{Name: "Off", Value: json.RawMessage([]byte("false"))},
-				{Name: "On", Value: json.RawMessage([]byte("true"))},
-			},
 		}
 
 		created, err := repo.Create(ctx, input)
@@ -43,7 +39,6 @@ func TestFlagRepository_CRUD(t *testing.T) {
 		assert.Equal(t, input.Key, created.Key)
 		assert.Equal(t, input.Type, created.Type)
 		assert.Equal(t, false, created.DefaultValue)
-		assert.Len(t, created.Variations, 2)
 
 		found, err := repo.GetByID(ctx, created.ID)
 		require.NoError(t, err)

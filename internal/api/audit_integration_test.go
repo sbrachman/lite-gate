@@ -163,10 +163,6 @@ func TestAuditIntegration(t *testing.T) {
 			"key":          "reorder-flag",
 			"type":         "boolean",
 			"defaultValue": false,
-			"variations": []map[string]interface{}{
-				{"name": "True", "value": true},
-				{"name": "False", "value": false},
-			},
 		})
 		req, _ := http.NewRequest("POST", server.URL+"/api/v1/projects/"+project.ID.String()+"/flags", bytes.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -174,18 +170,13 @@ func TestAuditIntegration(t *testing.T) {
 		var flag domain.Flag
 		json.NewDecoder(resp.Body).Decode(&flag)
 
-		trueVarID := flag.Variations[0].ID
-		if flag.Variations[0].Value != true {
-			trueVarID = flag.Variations[1].ID
-		}
-
 		// 2. Add two rules
 		addRule := func(name, condition string) uuid.UUID {
 			rb, _ := json.Marshal(map[string]interface{}{
-				"name":        name,
-				"condition":   condition,
-				"variationId": trueVarID,
-				"priority":    100,
+				"name":       name,
+				"condition":  condition,
+				"serveValue": true,
+				"priority":   100,
 			})
 			rq, _ := http.NewRequest("POST", server.URL+"/api/v1/flags/"+flag.ID.String()+"/environments/"+productionEnv.ID.String()+"/rules", bytes.NewReader(rb))
 			rq.Header.Set("Authorization", "Bearer "+token)

@@ -29,7 +29,6 @@ type FlagSnapshot struct {
 	Type             FlagType    `json:"type"`
 	DefaultValue     interface{} `json:"defaultValue"`
 	HashingAttribute string      `json:"hashingAttribute"`
-	Variations       []Variation `json:"variations"`
 }
 
 // CreateFlagVersionInput contains fields for creating a flag version
@@ -49,6 +48,5 @@ func NewFlagSnapshot(flag *Flag) FlagSnapshot {
 		Type:             flag.Type,
 		DefaultValue:     flag.DefaultValue,
 		HashingAttribute: flag.HashingAttribute,
-		Variations:       flag.Variations,
 	}
 }
