@@ -148,14 +148,13 @@ export const flags = {
       description?: string;
       type: string;
       defaultValue: unknown;
-      variations?: { name: string; value: unknown }[];
     }
   ) =>
     request<Flag>(`${API_BASE}/projects/${projectId}/flags`, {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  update: (id: string, data: Partial<{ name: string; description: string; variations?: { id?: string; name: string; value: unknown }[] }>) =>
+  update: (id: string, data: Partial<{ name: string; description: string; defaultValue: unknown }>) =>
     request<Flag>(`${API_BASE}/flags/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
@@ -167,20 +166,8 @@ export const flags = {
       method: 'POST',
       body: JSON.stringify({ enabled }),
     }),
-  addVariation: (flagId: string, data: { name: string; value: unknown }) =>
-    request<{ id: string; name: string; value: unknown }>(`${API_BASE}/flags/${flagId}/variations`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-  updateVariation: (flagId: string, variationId: string, data: { name: string; value: unknown }) =>
-    request<{ id: string; name: string; value: unknown }>(`${API_BASE}/flags/${flagId}/variations/${variationId}`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    }),
-  deleteVariation: (flagId: string, variationId: string) =>
-    request<void>(`${API_BASE}/flags/${flagId}/variations/${variationId}`, {
-      method: 'DELETE',
-    }),
+  // NOTE: addVariation, updateVariation, deleteVariation removed.
+  // Variations are no longer supported. Use serveValue in rules instead.
   evaluate: (id: string, envId: string, context: any) =>
     request<any>(`${API_BASE}/flags/${id}/evaluate/${envId}`, {
       method: 'POST',
@@ -200,7 +187,6 @@ export const rules = {
       name?: string;
       condition: string;
       serveValue?: unknown;
-      variationId?: string;
       segmentIds?: string[];
     }
   ) =>

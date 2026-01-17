@@ -42,10 +42,10 @@ func (r *RuleRepository) Create(ctx context.Context, input domain.CreateRuleInpu
 
 	var rule domain.Rule
 	err = r.db.Pool.QueryRow(ctx, `
-		INSERT INTO rules (flag_id, environment_id, priority, name, condition, serve_value, variation_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-		RETURNING id, flag_id, environment_id, priority, name, condition, serve_value, variation_id, created_at
-	`, input.FlagID, input.EnvironmentID, maxPriority, input.Name, input.Condition, serveValueJSON, input.VariationID).Scan(
+		INSERT INTO rules (flag_id, environment_id, priority, name, condition, serve_value)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		RETURNING id, flag_id, environment_id, priority, name, condition, serve_value, created_at
+	`, input.FlagID, input.EnvironmentID, maxPriority, input.Name, input.Condition, serveValueJSON).Scan(
 		&rule.ID,
 		&rule.FlagID,
 		&rule.EnvironmentID,
@@ -53,7 +53,6 @@ func (r *RuleRepository) Create(ctx context.Context, input domain.CreateRuleInpu
 		&rule.Name,
 		&rule.Condition,
 		&rule.ServeValue,
-		&rule.VariationID,
 		&rule.CreatedAt,
 	)
 	if err != nil {
@@ -80,7 +79,7 @@ func (r *RuleRepository) Create(ctx context.Context, input domain.CreateRuleInpu
 func (r *RuleRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Rule, error) {
 	var rule domain.Rule
 	err := r.db.Pool.QueryRow(ctx, `
-		SELECT id, flag_id, environment_id, priority, name, condition, serve_value, variation_id, created_at
+		SELECT id, flag_id, environment_id, priority, name, condition, serve_value, created_at
 		FROM rules
 		WHERE id = $1
 	`, id).Scan(
@@ -91,7 +90,6 @@ func (r *RuleRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Rul
 		&rule.Name,
 		&rule.Condition,
 		&rule.ServeValue,
-		&rule.VariationID,
 		&rule.CreatedAt,
 	)
 	if err != nil {
@@ -113,7 +111,7 @@ func (r *RuleRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Rul
 
 func (r *RuleRepository) ListByFlagAndEnv(ctx context.Context, flagID, envID uuid.UUID) ([]domain.Rule, error) {
 	rows, err := r.db.Pool.Query(ctx, `
-		SELECT id, flag_id, environment_id, priority, name, condition, serve_value, variation_id, created_at
+		SELECT id, flag_id, environment_id, priority, name, condition, serve_value, created_at
 		FROM rules
 		WHERE flag_id = $1 AND environment_id = $2
 		ORDER BY priority ASC
@@ -134,7 +132,6 @@ func (r *RuleRepository) ListByFlagAndEnv(ctx context.Context, flagID, envID uui
 			&rule.Name,
 			&rule.Condition,
 			&rule.ServeValue,
-			&rule.VariationID,
 			&rule.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -176,11 +173,6 @@ func (r *RuleRepository) Update(ctx context.Context, id uuid.UUID, input domain.
 		}
 		query += fmt.Sprintf(", serve_value = $%d", argNum)
 		args = append(args, serveValueJSON)
-		argNum++
-	}
-	if input.VariationID != nil {
-		query += fmt.Sprintf(", variation_id = $%d", argNum)
-		args = append(args, *input.VariationID)
 		argNum++
 	}
 

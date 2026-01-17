@@ -188,11 +188,6 @@ func NewRouter(cfg *config.Config, repos *postgres.Repositories) *chi.Mux {
 				r.Put("/rollout/{envId}", flagHandler.SetRollout)
 				r.Get("/environments/{envId}", flagHandler.GetFlagWithRules)
 
-				// Variations under flag
-				r.Post("/variations", flagHandler.AddVariation)
-				r.Put("/variations/{variationId}", flagHandler.UpdateVariation)
-				r.Delete("/variations/{variationId}", flagHandler.DeleteVariation)
-
 				// Rules under flag/environment
 				r.Get("/environments/{envId}/rules", ruleHandler.ListByFlagAndEnv)
 				r.Post("/environments/{envId}/rules", ruleHandler.Create)

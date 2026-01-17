@@ -88,10 +88,6 @@ func TestFlagsIntegration(t *testing.T) {
 			"description":  "My cool feature",
 			"type":         "boolean",
 			"defaultValue": false,
-			"variations": []map[string]interface{}{
-				{"name": "True", "value": true},
-				{"name": "False", "value": false},
-			},
 		})
 		req, _ := http.NewRequest("POST", server.URL+"/api/v1/projects/"+project.ID.String()+"/flags", bytes.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -111,18 +107,10 @@ func TestFlagsIntegration(t *testing.T) {
 		assert.Equal(t, http.StatusOK, respToggle.StatusCode)
 
 		// 3. Add Targeting Rule (User Email contains "internal")
-		// Need variation ID (On/Off). Assuming Boolean flag has 2 variations created by default?
-		// Check created flag variations
-		assert.Len(t, flag.Variations, 2)
-		trueVariationID := flag.Variations[0].ID // Usually true/false order depends on impl, but let's assume 0 is true for now or check value
-		if flag.Variations[0].Value != true {
-			trueVariationID = flag.Variations[1].ID
-		}
-
 		ruleBody, _ := json.Marshal(map[string]interface{}{
-			"condition":   "user.email contains \"internal\"",
-			"variationId": trueVariationID,
-			"priority":    1,
+			"condition":  "user.email contains \"internal\"",
+			"serveValue": true,
+			"priority":   1,
 		})
 		reqRule, _ := http.NewRequest("POST", server.URL+"/api/v1/flags/"+flag.ID.String()+"/environments/"+stagingEnv.ID.String()+"/rules", bytes.NewReader(ruleBody))
 		reqRule.Header.Set("Authorization", "Bearer "+token)
@@ -186,11 +174,6 @@ func TestFlagsIntegration(t *testing.T) {
 			"description":  "Banner background color",
 			"type":         "string",
 			"defaultValue": "red", // Default is Red
-			"variations": []map[string]interface{}{
-				{"name": "Red", "value": "red"},
-				{"name": "Blue", "value": "blue"},
-				{"name": "Green", "value": "green"},
-			},
 		})
 		req, _ := http.NewRequest("POST", server.URL+"/api/v1/projects/"+project.ID.String()+"/flags", bytes.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -200,8 +183,6 @@ func TestFlagsIntegration(t *testing.T) {
 
 		var flag domain.Flag
 		json.NewDecoder(resp.Body).Decode(&flag)
-		assert.Len(t, flag.Variations, 3)
-
 		// 2. Enable in Staging
 		toggleBody, _ := json.Marshal(map[string]interface{}{"enabled": true})
 		reqToggle, _ := http.NewRequest("POST", server.URL+"/api/v1/flags/"+flag.ID.String()+"/toggle/"+stagingEnv.ID.String(), bytes.NewReader(toggleBody))
@@ -209,18 +190,10 @@ func TestFlagsIntegration(t *testing.T) {
 		http.DefaultClient.Do(reqToggle)
 
 		// 3. Add Rule: If email ends with @company.com -> Blue
-		var blueVarID uuid.UUID
-		for _, v := range flag.Variations {
-			if v.Value == "blue" {
-				blueVarID = v.ID
-				break
-			}
-		}
-
 		ruleBody, _ := json.Marshal(map[string]interface{}{
-			"condition":   "user.email endsWith \"@company.com\"",
-			"variationId": blueVarID,
-			"priority":    1,
+			"condition":  "user.email endsWith \"@company.com\"",
+			"serveValue": "blue",
+			"priority":   1,
 		})
 		reqRule, _ := http.NewRequest("POST", server.URL+"/api/v1/flags/"+flag.ID.String()+"/environments/"+stagingEnv.ID.String()+"/rules", bytes.NewReader(ruleBody))
 		reqRule.Header.Set("Authorization", "Bearer "+token)
@@ -282,11 +255,6 @@ func TestFlagsIntegration(t *testing.T) {
 			"key":          flagKey,
 			"type":         "number",
 			"defaultValue": 100, // Default 100ms
-			"variations": []map[string]interface{}{
-				{"name": "Standard", "value": 100},
-				{"name": "High", "value": 500},
-				{"name": "Critical", "value": 1000},
-			},
 		})
 		req, _ := http.NewRequest("POST", server.URL+"/api/v1/projects/"+project.ID.String()+"/flags", bytes.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -304,18 +272,10 @@ func TestFlagsIntegration(t *testing.T) {
 
 		// 3. Add Rule: If usage > 50 -> Critical (1000ms)
 		// Note: "usage" will be a custom attribute
-		var criticalVarID uuid.UUID
-		for _, v := range flag.Variations {
-			if val, ok := v.Value.(float64); ok && val == 1000 {
-				criticalVarID = v.ID
-				break
-			}
-		}
-
 		ruleBody, _ := json.Marshal(map[string]interface{}{
-			"condition":   "user.usage > 50",
-			"variationId": criticalVarID,
-			"priority":    1,
+			"condition":  "user.usage > 50",
+			"serveValue": 1000,
+			"priority":   1,
 		})
 		reqRule, _ := http.NewRequest("POST", server.URL+"/api/v1/flags/"+flag.ID.String()+"/environments/"+stagingEnv.ID.String()+"/rules", bytes.NewReader(ruleBody))
 		reqRule.Header.Set("Authorization", "Bearer "+token)

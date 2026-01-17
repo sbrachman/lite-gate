@@ -14,8 +14,7 @@ type Rule struct {
 	Priority      int         `json:"priority"`
 	Name          string      `json:"name"`
 	Condition     string      `json:"condition"`            // DSL expression
-	ServeValue    interface{} `json:"serveValue,omitempty"` // Inline value to serve when rule matches
-	VariationID   uuid.UUID   `json:"variationId,omitempty"`
+	ServeValue    interface{} `json:"serveValue,omitempty"` // Value to serve when rule matches
 	SegmentIDs    []uuid.UUID `json:"segmentIds,omitempty"`
 	CreatedAt     time.Time   `json:"createdAt"`
 }
@@ -27,17 +26,15 @@ type CreateRuleInput struct {
 	Name          string      `json:"name"`
 	Condition     string      `json:"condition"`
 	ServeValue    interface{} `json:"serveValue,omitempty"`
-	VariationID   uuid.UUID   `json:"variationId,omitempty"`
 	SegmentIDs    []uuid.UUID `json:"segmentIds,omitempty"`
 }
 
 // UpdateRuleInput represents input for updating a rule
 type UpdateRuleInput struct {
-	Name        *string     `json:"name,omitempty"`
-	Condition   *string     `json:"condition,omitempty"`
-	ServeValue  interface{} `json:"serveValue,omitempty"`
-	VariationID *uuid.UUID  `json:"variationId,omitempty"`
-	SegmentIDs  []uuid.UUID `json:"segmentIds,omitempty"`
+	Name       *string     `json:"name,omitempty"`
+	Condition  *string     `json:"condition,omitempty"`
+	ServeValue interface{} `json:"serveValue,omitempty"`
+	SegmentIDs []uuid.UUID `json:"segmentIds,omitempty"`
 }
 
 // ReorderRulesInput represents input for reordering rules

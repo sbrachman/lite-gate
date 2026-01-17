@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PlusIcon, MagnifyingGlassIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { PlusIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import { projects, flags, environments } from '../services/api';
 import type { Project, Flag, Environment } from '../types';
@@ -9,11 +9,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
-import { twMerge } from 'tailwind-merge';
 
-function cn(...inputs: any[]) {
-  return twMerge(clsx(inputs));
-}
 
 export default function Flags() {
   const [projectList, setProjectList] = useState<Project[]>([]);
@@ -228,10 +224,6 @@ export default function Flags() {
   );
 }
 
-interface VariationInput {
-  name: string;
-  value: string;
-}
 
 function CreateFlagModal({
   projectId,
@@ -246,53 +238,21 @@ function CreateFlagModal({
   const [key, setKey] = useState('');
   const [description, setDescription] = useState('');
   const [type, setType] = useState<'boolean' | 'string' | 'number' | 'json'>('boolean');
-  const [variations, setVariations] = useState<VariationInput[]>([
-    { name: 'Off', value: 'false' },
-    { name: 'On', value: 'true' },
-  ]);
+  const [defaultValue, setDefaultValue] = useState('false');
   const [loading, setLoading] = useState(false);
   const [errorStatus, setErrorStatus] = useState<string | null>(null);
 
-  // Update variations when type changes
   const handleTypeChange = (newType: typeof type) => {
     setType(newType);
     if (newType === 'boolean') {
-      setVariations([
-        { name: 'Off', value: 'false' },
-        { name: 'On', value: 'true' },
-      ]);
-    } else if (newType === 'string') {
-      setVariations([
-        { name: 'Variation A', value: 'value-a' },
-        { name: 'Variation B', value: 'value-b' },
-      ]);
+      setDefaultValue('false');
     } else if (newType === 'number') {
-      setVariations([
-        { name: 'Low', value: '10' },
-        { name: 'High', value: '100' },
-      ]);
+      setDefaultValue('0');
+    } else if (newType === 'json') {
+      setDefaultValue('{}');
     } else {
-      setVariations([
-        { name: 'Config A', value: '{"enabled": true}' },
-        { name: 'Config B', value: '{"enabled": false}' },
-      ]);
+      setDefaultValue('');
     }
-  };
-
-  const addVariation = () => {
-    setVariations([...variations, { name: '', value: '' }]);
-  };
-
-  const removeVariation = (index: number) => {
-    if (variations.length > 2) {
-      setVariations(variations.filter((_, i) => i !== index));
-    }
-  };
-
-  const updateVariation = (index: number, field: 'name' | 'value', value: string) => {
-    const newVariations = [...variations];
-    newVariations[index][field] = value;
-    setVariations(newVariations);
   };
 
   const parseValue = (value: string, flagType: typeof type): unknown => {
@@ -316,37 +276,21 @@ function CreateFlagModal({
     setLoading(true);
 
     try {
-      const validVariations = variations.filter(v => v.name.trim().length > 0);
-
-      if (validVariations.length < 2) {
-        setErrorStatus('Please provide at least 2 variations with names.');
-        setLoading(false);
-        return;
-      }
-
-      const parsedVariations = validVariations.map(v => ({
-        name: v.name,
-        value: parseValue(v.value, type),
-      }));
-
       const flag = await flags.create(projectId, {
         name,
         key: key || name.toLowerCase().replace(/\s+/g, '-'),
         description,
         type,
-        defaultValue: parsedVariations[0]?.value ?? (type === 'boolean' ? false : type === 'number' ? 0 : ''),
-        variations: parsedVariations,
+        defaultValue: parseValue(defaultValue, type),
       });
       onCreated(flag);
     } catch (error) {
       console.error('Flag creation error:', error);
-      setErrorStatus(error instanceof Error ? error.message : 'Failed to create flag. Check console for details.');
+      setErrorStatus(error instanceof Error ? error.message : 'Failed to create flag.');
     } finally {
       setLoading(false);
     }
   };
-
-  const variationCount = variations.filter(v => v.name.trim().length > 0).length;
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
@@ -354,7 +298,7 @@ function CreateFlagModal({
         <div className="fixed inset-0 bg-gray-500 bg-opacity-75" onClick={onClose} />
         <div className="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-xl">
           <form onSubmit={handleSubmit}>
-            <div className="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4 max-h-[80vh] overflow-y-auto">
+            <div className="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
               <h3 className="text-lg font-bold leading-6 text-gray-900 mb-6">
                 Create Feature Flag
               </h3>
@@ -400,89 +344,50 @@ function CreateFlagModal({
                   </select>
                 </div>
 
-                {/* Variations */}
-                <div className="mt-6">
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="block text-sm font-semibold text-gray-700">
-                      Variations
-                    </label>
-                    <button
-                      type="button"
-                      onClick={addVariation}
-                      className="text-xs font-bold text-primary-600 hover:text-primary-700 uppercase tracking-wider"
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700">
+                    Default Value
+                  </label>
+                  {type === 'boolean' ? (
+                    <select
+                      value={defaultValue}
+                      onChange={(e) => setDefaultValue(e.target.value)}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
                     >
-                      + Add variation
-                    </button>
-                  </div>
-                  <div className="space-y-2">
-                    {variations.map((variation, index) => (
-                      <div key={index} className="flex gap-2 items-start">
-                        <div className="flex-1">
-                          <input
-                            type="text"
-                            value={variation.name}
-                            onChange={(e) => updateVariation(index, 'name', e.target.value)}
-                            placeholder="Name"
-                            className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                          />
-                        </div>
-                        <div className="flex-1">
-                          {type === 'json' ? (
-                            <textarea
-                              value={variation.value}
-                              onChange={(e) => updateVariation(index, 'value', e.target.value)}
-                              placeholder='{"key": "value"}'
-                              rows={1}
-                              className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono text-xs"
-                            />
-                          ) : type === 'boolean' ? (
-                            <select
-                              value={variation.value}
-                              onChange={(e) => updateVariation(index, 'value', e.target.value)}
-                              className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                            >
-                              <option value="true">true</option>
-                              <option value="false">false</option>
-                            </select>
-                          ) : (
-                            <input
-                              type={type === 'number' ? 'number' : 'text'}
-                              value={variation.value}
-                              onChange={(e) => updateVariation(index, 'value', e.target.value)}
-                              placeholder="Value"
-                              className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                            />
-                          )}
-                        </div>
-                        {variations.length > 2 && (
-                          <button
-                            type="button"
-                            onClick={() => removeVariation(index)}
-                            className="text-gray-400 hover:text-red-500 p-2"
-                          >
-                            <TrashIcon className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  <p className={cn("mt-2 text-xs", variationCount < 2 ? "text-red-500 font-semibold" : "text-gray-500")}>
-                    At least 2 variations are required.
-                  </p>
+                      <option value="true">true</option>
+                      <option value="false">false</option>
+                    </select>
+                  ) : type === 'json' ? (
+                    <textarea
+                      value={defaultValue}
+                      onChange={(e) => setDefaultValue(e.target.value)}
+                      placeholder='{"key": "value"}'
+                      rows={4}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono"
+                    />
+                  ) : (
+                    <input
+                      type={type === 'number' ? 'number' : 'text'}
+                      value={defaultValue}
+                      onChange={(e) => setDefaultValue(e.target.value)}
+                      placeholder={type === 'number' ? '0' : 'value'}
+                      required
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                    />
+                  )}
                 </div>
-
-                {errorStatus && (
-                  <div className="p-3 bg-red-50 border border-red-100 rounded-md text-sm text-red-600">
-                    {errorStatus}
-                  </div>
-                )}
               </div>
+
+              {errorStatus && (
+                <div className="mt-4 p-3 bg-red-50 border border-red-100 rounded-md text-sm text-red-600">
+                  {errorStatus}
+                </div>
+              )}
             </div>
             <div className="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
               <Button
                 type="submit"
                 isLoading={loading}
-                disabled={variationCount < 2}
                 className="w-full sm:ml-3 sm:w-auto"
               >
                 Create Flag

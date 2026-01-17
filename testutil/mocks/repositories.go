@@ -20,7 +20,6 @@ type MockFlagRepository struct {
 	GetFlagEnvironmentFunc     func(ctx context.Context, flagID, envID uuid.UUID) (*domain.FlagEnvironment, error)
 	SetFlagEnabledFunc         func(ctx context.Context, flagID, envID uuid.UUID, enabled bool) error
 	SetRolloutPercentageFunc   func(ctx context.Context, flagID, envID uuid.UUID, percentage *int) error
-	GetVariationsFunc          func(ctx context.Context, flagID uuid.UUID) ([]domain.Variation, error)
 	ListByEnvironmentFunc      func(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error)
 }
 
@@ -92,13 +91,6 @@ func (m *MockFlagRepository) SetRolloutPercentage(ctx context.Context, flagID, e
 		return m.SetRolloutPercentageFunc(ctx, flagID, envID, percentage)
 	}
 	return nil
-}
-
-func (m *MockFlagRepository) GetVariations(ctx context.Context, flagID uuid.UUID) ([]domain.Variation, error) {
-	if m.GetVariationsFunc != nil {
-		return m.GetVariationsFunc(ctx, flagID)
-	}
-	return nil, nil
 }
 
 func (m *MockFlagRepository) ListByEnvironment(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error) {

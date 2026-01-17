@@ -37,7 +37,6 @@ func (s *AuditService) LogFlagCreate(ctx context.Context, userID uuid.UUID, flag
 			"type":             flag.Type,
 			"defaultValue":     flag.DefaultValue,
 			"hashingAttribute": flag.HashingAttribute,
-			"variations":       flag.Variations,
 		},
 	})
 }
@@ -105,10 +104,10 @@ func (s *AuditService) LogRuleCreate(ctx context.Context, userID uuid.UUID, proj
 		EntityID:   rule.ID,
 		EntityName: rule.Name,
 		Changes: map[string]interface{}{
-			"name":        rule.Name,
-			"condition":   rule.Condition,
-			"priority":    rule.Priority,
-			"variationId": rule.VariationID,
+			"name":       rule.Name,
+			"condition":  rule.Condition,
+			"priority":   rule.Priority,
+			"serveValue": rule.ServeValue,
 		},
 		Metadata: map[string]interface{}{
 			"flagId":        rule.FlagID.String(),
@@ -442,8 +441,8 @@ func (s *AuditService) diffRules(before, after *domain.Rule) domain.AuditChanges
 	if before.Condition != after.Condition {
 		changes = append(changes, domain.AuditChange{Field: "condition", OldValue: before.Condition, NewValue: after.Condition})
 	}
-	if before.VariationID != after.VariationID {
-		changes = append(changes, domain.AuditChange{Field: "variationId", OldValue: before.VariationID, NewValue: after.VariationID})
+	if !reflect.DeepEqual(before.ServeValue, after.ServeValue) {
+		changes = append(changes, domain.AuditChange{Field: "serveValue", OldValue: before.ServeValue, NewValue: after.ServeValue})
 	}
 	if before.Priority != after.Priority {
 		changes = append(changes, domain.AuditChange{Field: "priority", OldValue: before.Priority, NewValue: after.Priority})

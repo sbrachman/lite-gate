@@ -129,18 +129,10 @@ func TestFeatureLaunchLifecycleIntegration(t *testing.T) {
 	assert.False(t, flagProd.Enabled)
 
 	// 7. Add Targeting Rule in Staging: user.email contains "@internal.com" -> Serve True
-	trueVarID := uuid.Nil
-	for _, v := range flag.Variations {
-		if v.Value == true {
-			trueVarID = v.ID
-		}
-	}
-	require.NotEqual(t, uuid.Nil, trueVarID)
-
 	bodyRule, _ := json.Marshal(map[string]interface{}{
-		"name":        "Internal Testers",
-		"condition":   "user.email contains \"@internal.com\"",
-		"variationId": trueVarID,
+		"name":       "Internal Testers",
+		"condition":  "user.email contains \"@internal.com\"",
+		"serveValue": true,
 	})
 	reqRule, _ := http.NewRequest("POST", server.URL+"/api/v1/flags/"+flag.ID.String()+"/environments/"+stagingEnv.ID.String()+"/rules", bytes.NewReader(bodyRule))
 	authHeaders(reqRule)

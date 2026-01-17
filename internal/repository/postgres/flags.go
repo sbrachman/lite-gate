@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -52,24 +51,6 @@ func (r *FlagRepository) Create(ctx context.Context, input domain.CreateFlagInpu
 
 	if err := json.Unmarshal(defaultValueBytes, &flag.DefaultValue); err != nil {
 		return nil, err
-	}
-
-	// Create variations
-	for _, v := range input.Variations {
-		var variation domain.Variation
-		var valueBytes []byte
-		err = tx.QueryRow(ctx, `
-			INSERT INTO flag_variations (flag_id, name, value)
-			VALUES ($1, $2, $3)
-			RETURNING id, name, value
-		`, flag.ID, v.Name, v.Value).Scan(&variation.ID, &variation.Name, &valueBytes)
-		if err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal(valueBytes, &variation.Value); err != nil {
-			return nil, err
-		}
-		flag.Variations = append(flag.Variations, variation)
 	}
 
 	// Create flag_environments for all environments in the project
@@ -119,13 +100,6 @@ func (r *FlagRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Fla
 		return nil, err
 	}
 
-	// Get variations
-	variations, err := r.GetVariations(ctx, flag.ID)
-	if err != nil {
-		return nil, err
-	}
-	flag.Variations = variations
-
 	return &flag, nil
 }
 
@@ -160,100 +134,41 @@ func (r *FlagRepository) GetByKey(ctx context.Context, projectID uuid.UUID, key 
 		return nil, err
 	}
 
-	variations, err := r.GetVariations(ctx, flag.ID)
-	if err != nil {
-		return nil, err
-	}
-	flag.Variations = variations
-
 	return &flag, nil
 }
 
 func (r *FlagRepository) ListByProject(ctx context.Context, projectID uuid.UUID) ([]domain.Flag, error) {
-	// Single query with LEFT JOIN to get flags and variations together
 	rows, err := r.db.Pool.Query(ctx, `
-		SELECT
-			f.id, f.project_id, f.key, f.name, f.description, f.type, f.default_value, f.hashing_attribute, f.created_at, f.updated_at,
-			v.id, v.name, v.value
-		FROM flags f
-		LEFT JOIN flag_variations v ON f.id = v.flag_id
-		WHERE f.project_id = $1
-		ORDER BY f.created_at DESC, v.created_at ASC
+		SELECT id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at
+		FROM flags
+		WHERE project_id = $1
+		ORDER BY created_at DESC
 	`, projectID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	flagMap := make(map[uuid.UUID]*domain.Flag)
-	var flagOrder []uuid.UUID
-
+	var flags []domain.Flag
 	for rows.Next() {
-		var flagID, projectID uuid.UUID
-		var key, name, description string
-		var flagType domain.FlagType
+		var flag domain.Flag
 		var defaultValueBytes []byte
-		var hashingAttribute string
-		var createdAt, updatedAt time.Time
-		var varID *uuid.UUID
-		var varName *string
-		var varValueBytes []byte
 
 		if err := rows.Scan(
-			&flagID, &projectID, &key, &name, &description, &flagType, &defaultValueBytes, &hashingAttribute, &createdAt, &updatedAt,
-			&varID, &varName, &varValueBytes,
+			&flag.ID, &flag.ProjectID, &flag.Key, &flag.Name, &flag.Description,
+			&flag.Type, &defaultValueBytes, &flag.HashingAttribute, &flag.CreatedAt, &flag.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
 
-		flag, exists := flagMap[flagID]
-		if !exists {
-			var defaultValue interface{}
-			if err := json.Unmarshal(defaultValueBytes, &defaultValue); err != nil {
-				return nil, err
-			}
-			flag = &domain.Flag{
-				ID:               flagID,
-				ProjectID:        projectID,
-				Key:              key,
-				Name:             name,
-				Description:      description,
-				Type:             flagType,
-				DefaultValue:     defaultValue,
-				HashingAttribute: hashingAttribute,
-				CreatedAt:        createdAt,
-				UpdatedAt:        updatedAt,
-				Variations:       []domain.Variation{},
-			}
-			flagMap[flagID] = flag
-			flagOrder = append(flagOrder, flagID)
+		if err := json.Unmarshal(defaultValueBytes, &flag.DefaultValue); err != nil {
+			return nil, err
 		}
 
-		// Add variation if present
-		if varID != nil && varName != nil {
-			var varValue interface{}
-			if err := json.Unmarshal(varValueBytes, &varValue); err != nil {
-				return nil, err
-			}
-			flag.Variations = append(flag.Variations, domain.Variation{
-				ID:    *varID,
-				Name:  *varName,
-				Value: varValue,
-			})
-		}
+		flags = append(flags, flag)
 	}
 
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	// Build result slice in original order
-	flags := make([]domain.Flag, 0, len(flagOrder))
-	for _, id := range flagOrder {
-		flags = append(flags, *flagMap[id])
-	}
-
-	return flags, nil
+	return flags, rows.Err()
 }
 
 func (r *FlagRepository) ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput) (domain.PaginatedResult[domain.Flag], error) {
@@ -266,86 +181,40 @@ func (r *FlagRepository) ListByProjectPaginated(ctx context.Context, projectID u
 		return domain.PaginatedResult[domain.Flag]{}, err
 	}
 
-	// Get paginated flags with variations
+	// Get paginated flags
 	rows, err := r.db.Pool.Query(ctx, `
-		SELECT
-			f.id, f.project_id, f.key, f.name, f.description, f.type, f.default_value, f.hashing_attribute, f.created_at, f.updated_at,
-			v.id, v.name, v.value
-		FROM (
-			SELECT * FROM flags WHERE project_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3
-		) f
-		LEFT JOIN flag_variations v ON f.id = v.flag_id
-		ORDER BY f.created_at DESC, v.created_at ASC
+		SELECT id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at
+		FROM flags
+		WHERE project_id = $1
+		ORDER BY created_at DESC
+		LIMIT $2 OFFSET $3
 	`, projectID, pagination.Limit(), pagination.Offset())
 	if err != nil {
 		return domain.PaginatedResult[domain.Flag]{}, err
 	}
 	defer rows.Close()
 
-	flagMap := make(map[uuid.UUID]*domain.Flag)
-	var flagOrder []uuid.UUID
-
+	var flags []domain.Flag
 	for rows.Next() {
-		var flagID, projID uuid.UUID
-		var key, name, description string
-		var flagType domain.FlagType
+		var flag domain.Flag
 		var defaultValueBytes []byte
-		var hashingAttribute string
-		var createdAt, updatedAt time.Time
-		var varID *uuid.UUID
-		var varName *string
-		var varValueBytes []byte
 
 		if err := rows.Scan(
-			&flagID, &projID, &key, &name, &description, &flagType, &defaultValueBytes, &hashingAttribute, &createdAt, &updatedAt,
-			&varID, &varName, &varValueBytes,
+			&flag.ID, &flag.ProjectID, &flag.Key, &flag.Name, &flag.Description,
+			&flag.Type, &defaultValueBytes, &flag.HashingAttribute, &flag.CreatedAt, &flag.UpdatedAt,
 		); err != nil {
 			return domain.PaginatedResult[domain.Flag]{}, err
 		}
 
-		flag, exists := flagMap[flagID]
-		if !exists {
-			var defaultValue interface{}
-			if err := json.Unmarshal(defaultValueBytes, &defaultValue); err != nil {
-				return domain.PaginatedResult[domain.Flag]{}, err
-			}
-			flag = &domain.Flag{
-				ID:               flagID,
-				ProjectID:        projID,
-				Key:              key,
-				Name:             name,
-				Description:      description,
-				Type:             flagType,
-				DefaultValue:     defaultValue,
-				HashingAttribute: hashingAttribute,
-				CreatedAt:        createdAt,
-				UpdatedAt:        updatedAt,
-				Variations:       []domain.Variation{},
-			}
-			flagMap[flagID] = flag
-			flagOrder = append(flagOrder, flagID)
+		if err := json.Unmarshal(defaultValueBytes, &flag.DefaultValue); err != nil {
+			return domain.PaginatedResult[domain.Flag]{}, err
 		}
 
-		if varID != nil && varName != nil {
-			var varValue interface{}
-			if err := json.Unmarshal(varValueBytes, &varValue); err != nil {
-				return domain.PaginatedResult[domain.Flag]{}, err
-			}
-			flag.Variations = append(flag.Variations, domain.Variation{
-				ID:    *varID,
-				Name:  *varName,
-				Value: varValue,
-			})
-		}
+		flags = append(flags, flag)
 	}
 
 	if err := rows.Err(); err != nil {
 		return domain.PaginatedResult[domain.Flag]{}, err
-	}
-
-	flags := make([]domain.Flag, 0, len(flagOrder))
-	for _, id := range flagOrder {
-		flags = append(flags, *flagMap[id])
 	}
 
 	return domain.NewPaginatedResult(flags, pagination.Page, pagination.PageSize, totalCount), nil
@@ -369,6 +238,11 @@ func (r *FlagRepository) Update(ctx context.Context, id uuid.UUID, input domain.
 	if input.HashingAttribute != nil {
 		query += fmt.Sprintf(", hashing_attribute = $%d", argNum)
 		args = append(args, *input.HashingAttribute)
+		argNum++
+	}
+	if input.DefaultValue != nil {
+		query += fmt.Sprintf(", default_value = $%d", argNum)
+		args = append(args, *input.DefaultValue)
 		argNum++
 	}
 
@@ -428,135 +302,54 @@ func (r *FlagRepository) SetRolloutPercentage(ctx context.Context, flagID, envID
 	return err
 }
 
-func (r *FlagRepository) GetVariations(ctx context.Context, flagID uuid.UUID) ([]domain.Variation, error) {
-	rows, err := r.db.Pool.Query(ctx, `
-		SELECT id, name, value
-		FROM flag_variations
-		WHERE flag_id = $1
-		ORDER BY created_at ASC
-	`, flagID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var variations []domain.Variation
-	for rows.Next() {
-		var v domain.Variation
-		var valueBytes []byte
-		if err := rows.Scan(&v.ID, &v.Name, &valueBytes); err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal(valueBytes, &v.Value); err != nil {
-			return nil, err
-		}
-		variations = append(variations, v)
-	}
-
-	return variations, rows.Err()
-}
-
 func (r *FlagRepository) ListByEnvironment(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error) {
-	// Single query with LEFT JOIN to get flags, environment settings, and variations together
 	rows, err := r.db.Pool.Query(ctx, `
 		SELECT
 			f.id, f.project_id, f.key, f.name, f.description, f.type, f.default_value, f.hashing_attribute, f.created_at, f.updated_at,
-			fe.id, fe.enabled, fe.rollout_percentage,
-			v.id, v.name, v.value
+			fe.id, fe.enabled, fe.rollout_percentage
 		FROM flags f
 		JOIN flag_environments fe ON f.id = fe.flag_id
-		JOIN environments e ON fe.environment_id = e.id
-		LEFT JOIN flag_variations v ON f.id = v.flag_id
-		WHERE e.id = $1
-		ORDER BY f.created_at DESC, v.created_at ASC
+		WHERE fe.environment_id = $1
+		ORDER BY f.created_at DESC
 	`, envID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	flagMap := make(map[uuid.UUID]*domain.FlagWithEnvironment)
-	var flagOrder []uuid.UUID
-
+	var flags []domain.FlagWithEnvironment
 	for rows.Next() {
-		var flagID, projectID uuid.UUID
-		var key, name, description string
-		var flagType domain.FlagType
+		var flag domain.Flag
 		var defaultValueBytes []byte
-		var hashingAttribute string
-		var createdAt, updatedAt time.Time
 		var feID uuid.UUID
 		var enabled bool
 		var rolloutPercentage *int
-		var varID *uuid.UUID
-		var varName *string
-		var varValueBytes []byte
 
 		if err := rows.Scan(
-			&flagID, &projectID, &key, &name, &description, &flagType, &defaultValueBytes, &hashingAttribute, &createdAt, &updatedAt,
+			&flag.ID, &flag.ProjectID, &flag.Key, &flag.Name, &flag.Description,
+			&flag.Type, &defaultValueBytes, &flag.HashingAttribute, &flag.CreatedAt, &flag.UpdatedAt,
 			&feID, &enabled, &rolloutPercentage,
-			&varID, &varName, &varValueBytes,
 		); err != nil {
 			return nil, err
 		}
 
-		flag, exists := flagMap[flagID]
-		if !exists {
-			var defaultValue interface{}
-			if err := json.Unmarshal(defaultValueBytes, &defaultValue); err != nil {
-				return nil, err
-			}
-			flag = &domain.FlagWithEnvironment{
-				Flag: domain.Flag{
-					ID:               flagID,
-					ProjectID:        projectID,
-					Key:              key,
-					Name:             name,
-					Description:      description,
-					Type:             flagType,
-					DefaultValue:     defaultValue,
-					HashingAttribute: hashingAttribute,
-					CreatedAt:        createdAt,
-					UpdatedAt:        updatedAt,
-					Variations:       []domain.Variation{},
-				},
-				Environments: map[string]domain.FlagEnvironment{
-					envID.String(): {
-						ID:                feID,
-						FlagID:            flagID,
-						EnvironmentID:     envID,
-						Enabled:           enabled,
-						RolloutPercentage: rolloutPercentage,
-					},
-				},
-			}
-			flagMap[flagID] = flag
-			flagOrder = append(flagOrder, flagID)
+		if err := json.Unmarshal(defaultValueBytes, &flag.DefaultValue); err != nil {
+			return nil, err
 		}
 
-		// Add variation if present
-		if varID != nil && varName != nil {
-			var varValue interface{}
-			if err := json.Unmarshal(varValueBytes, &varValue); err != nil {
-				return nil, err
-			}
-			flag.Variations = append(flag.Variations, domain.Variation{
-				ID:    *varID,
-				Name:  *varName,
-				Value: varValue,
-			})
-		}
+		flags = append(flags, domain.FlagWithEnvironment{
+			Flag: flag,
+			Environments: map[string]domain.FlagEnvironment{
+				envID.String(): {
+					ID:                feID,
+					FlagID:            flag.ID,
+					EnvironmentID:     envID,
+					Enabled:           enabled,
+					RolloutPercentage: rolloutPercentage,
+				},
+			},
+		})
 	}
 
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	// Build result slice in original order
-	flags := make([]domain.FlagWithEnvironment, 0, len(flagOrder))
-	for _, id := range flagOrder {
-		flags = append(flags, *flagMap[id])
-	}
-
-	return flags, nil
+	return flags, rows.Err()
 }

@@ -123,7 +123,6 @@ func GetTestDB(t *testing.T) *postgres.Repositories {
 		"segment_rules",
 		"rules",
 		"flag_environments",
-		"flag_variations",
 		"flags",
 		"project_members",
 		"organization_members",

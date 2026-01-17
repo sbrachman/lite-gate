@@ -47,12 +47,6 @@ export interface Environment {
 
 export type FlagType = 'boolean' | 'string' | 'number' | 'json';
 
-export interface Variation {
-  id: string;
-  name: string;
-  value: unknown;
-}
-
 export interface Flag {
   id: string;
   projectId: string;
@@ -61,7 +55,6 @@ export interface Flag {
   description: string;
   type: FlagType;
   defaultValue: unknown;
-  variations: Variation[];
   createdAt: string;
   updatedAt: string;
 }
@@ -80,7 +73,6 @@ export interface Rule {
   name: string;
   condition: string;
   serveValue?: unknown;
-  variationId?: string;
   segmentIds?: string[];
   createdAt: string;
 }

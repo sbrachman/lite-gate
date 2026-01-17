@@ -279,24 +279,21 @@ func TestDiffFlags(t *testing.T) {
 func TestDiffRules(t *testing.T) {
 	service := &AuditService{}
 
-	varID1 := uuid.New()
-	varID2 := uuid.New()
-
 	before := &domain.Rule{
-		Name:        "Rule 1",
-		Condition:   "user.plan == 'free'",
-		VariationID: varID1,
-		Priority:    1,
+		Name:       "Rule 1",
+		Condition:  "user.plan == 'free'",
+		ServeValue: "free-value",
+		Priority:   1,
 	}
 
 	after := &domain.Rule{
-		Name:        "Rule 1", // unchanged
-		Condition:   "user.plan == 'premium'",
-		VariationID: varID2,
-		Priority:    1, // unchanged
+		Name:       "Rule 1", // unchanged
+		Condition:  "user.plan == 'premium'",
+		ServeValue: "premium-value",
+		Priority:   1, // unchanged
 	}
 
 	changes := service.diffRules(before, after)
 
-	assert.Len(t, changes, 2) // condition, variationId (no more rollout)
+	assert.Len(t, changes, 2) // condition, serveValue (no more rollout, no more variationId)
 }

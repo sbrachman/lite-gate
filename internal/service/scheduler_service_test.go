@@ -13,12 +13,12 @@ import (
 )
 
 type mockScheduledChangeRepo struct {
-	changes       []domain.ScheduledChange
-	createErr     error
-	cancelErr     error
-	executedIDs   []uuid.UUID
-	failedIDs     []uuid.UUID
-	failedErrors  map[uuid.UUID]string
+	changes      []domain.ScheduledChange
+	createErr    error
+	cancelErr    error
+	executedIDs  []uuid.UUID
+	failedIDs    []uuid.UUID
+	failedErrors map[uuid.UUID]string
 }
 
 func (m *mockScheduledChangeRepo) Create(ctx context.Context, input domain.CreateScheduledChangeInput) (*domain.ScheduledChange, error) {
@@ -113,7 +113,7 @@ func (m *mockScheduledChangeRepo) MarkFailed(ctx context.Context, id uuid.UUID, 
 	for i, c := range m.changes {
 		if c.ID == id {
 			m.changes[i].Status = domain.ScheduledStatusFailed
-			m.changes[i].ErrorMessage = errorMsg
+			m.changes[i].ErrorMessage = &errorMsg
 			return nil
 		}
 	}
@@ -170,9 +170,6 @@ func (m *mockFlagRepoForScheduler) SetRolloutPercentage(ctx context.Context, fla
 	key := flagID.String() + ":" + envID.String()
 	m.rolloutPercents[key] = percentage
 	return nil
-}
-func (m *mockFlagRepoForScheduler) GetVariations(ctx context.Context, flagID uuid.UUID) ([]domain.Variation, error) {
-	return nil, nil
 }
 func (m *mockFlagRepoForScheduler) ListByEnvironment(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error) {
 	return nil, nil

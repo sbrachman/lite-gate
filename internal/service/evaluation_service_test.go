@@ -44,9 +44,6 @@ func (m *mockFlagRepo) SetFlagEnabled(ctx context.Context, flagID, envID uuid.UU
 func (m *mockFlagRepo) SetRolloutPercentage(ctx context.Context, flagID, envID uuid.UUID, percentage *int) error {
 	return nil
 }
-func (m *mockFlagRepo) GetVariations(ctx context.Context, flagID uuid.UUID) ([]domain.Variation, error) {
-	return nil, nil
-}
 func (m *mockFlagRepo) ListByEnvironment(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error) {
 	args := m.Called(ctx, envID)
 	return args.Get(0).([]domain.FlagWithEnvironment), args.Error(1)
@@ -130,18 +127,11 @@ func TestEvaluateFlagInternal(t *testing.T) {
 	envID := uuid.New()
 	flagID := uuid.New()
 
-	variationAID := uuid.New()
-	variationBID := uuid.New()
-
-	variationA := domain.Variation{ID: variationAID, Value: true}
-	variationB := domain.Variation{ID: variationBID, Value: false}
-
 	flag := &domain.FlagWithEnvironment{
 		Flag: domain.Flag{
 			ID:               flagID,
 			Key:              "test-flag",
 			HashingAttribute: "key",
-			Variations:       []domain.Variation{variationA, variationB},
 			DefaultValue:     false,
 		},
 		Environments: map[string]domain.FlagEnvironment{
@@ -169,9 +159,9 @@ func TestEvaluateFlagInternal(t *testing.T) {
 	t.Run("Rule Match", func(t *testing.T) {
 		rules := []domain.Rule{
 			{
-				ID:          uuid.New(),
-				Condition:   "user.country == 'US'",
-				VariationID: variationAID,
+				ID:         uuid.New(),
+				Condition:  "user.country == 'US'",
+				ServeValue: true,
 			},
 		}
 
@@ -190,9 +180,9 @@ func TestEvaluateFlagInternal(t *testing.T) {
 		_ = 100 // percent removed with rule rollout
 		rules := []domain.Rule{
 			{
-				ID:          uuid.New(),
-				Condition:   "true",
-				VariationID: variationAID,
+				ID:         uuid.New(),
+				Condition:  "true",
+				ServeValue: true,
 			},
 		}
 
@@ -213,10 +203,10 @@ func TestEvaluateFlagInternal(t *testing.T) {
 		segmentID := uuid.New()
 		rules := []domain.Rule{
 			{
-				ID:          uuid.New(),
-				Condition:   "true",
-				VariationID: variationAID,
-				SegmentIDs:  []uuid.UUID{segmentID},
+				ID:         uuid.New(),
+				Condition:  "true",
+				ServeValue: true,
+				SegmentIDs: []uuid.UUID{segmentID},
 			},
 		}
 
@@ -248,9 +238,9 @@ func TestEvaluateFlagInternal(t *testing.T) {
 		_ = 100 // percent removed with rule rollout
 		rules := []domain.Rule{
 			{
-				ID:          uuid.New(),
-				Condition:   "true",
-				VariationID: variationAID,
+				ID:         uuid.New(),
+				Condition:  "true",
+				ServeValue: true,
 			},
 		}
 
@@ -267,16 +257,16 @@ func TestEvaluateFlagInternal(t *testing.T) {
 	t.Run("Multiple Rules Priority", func(t *testing.T) {
 		rules := []domain.Rule{
 			{
-				ID:          uuid.New(),
-				Condition:   "user.is_vip == true",
-				VariationID: variationAID,
-				Priority:    1,
+				ID:         uuid.New(),
+				Condition:  "user.is_vip == true",
+				ServeValue: true,
+				Priority:   1,
 			},
 			{
-				ID:          uuid.New(),
-				Condition:   "true",
-				VariationID: variationBID,
-				Priority:    2,
+				ID:         uuid.New(),
+				Condition:  "true",
+				ServeValue: false,
+				Priority:   2,
 			},
 		}
 
@@ -339,9 +329,9 @@ func TestEvaluateFlagInternal(t *testing.T) {
 
 		rules := []domain.Rule{
 			{
-				ID:          uuid.New(),
-				Condition:   "true",
-				VariationID: variationAID,
+				ID:         uuid.New(),
+				Condition:  "true",
+				ServeValue: true,
 			},
 		}
 
@@ -453,10 +443,10 @@ func TestEvaluateFlagInternal(t *testing.T) {
 		ruleID := uuid.New()
 		rules := []domain.Rule{
 			{
-				ID:          ruleID,
-				Name:        "Premium US Users",
-				Condition:   "user.country == 'US'",
-				VariationID: variationAID,
+				ID:         ruleID,
+				Name:       "Premium US Users",
+				Condition:  "user.country == 'US'",
+				ServeValue: true,
 			},
 		}
 
@@ -478,10 +468,10 @@ func TestEvaluateFlagInternal(t *testing.T) {
 		ruleID := uuid.New()
 		rules := []domain.Rule{
 			{
-				ID:          ruleID,
-				Name:        "", // Empty name
-				Condition:   "true",
-				VariationID: variationAID,
+				ID:         ruleID,
+				Name:       "", // Empty name
+				Condition:  "true",
+				ServeValue: true,
 			},
 		}
 
@@ -497,28 +487,5 @@ func TestEvaluateFlagInternal(t *testing.T) {
 		ruleRepo.AssertExpectations(t)
 	})
 
-	t.Run("ServeValue Preferred Over VariationID", func(t *testing.T) {
-		// When both ServeValue and VariationID are set, ServeValue should take precedence
-		ruleID := uuid.New()
-		rules := []domain.Rule{
-			{
-				ID:          ruleID,
-				Condition:   "true",
-				ServeValue:  "inline-value",
-				VariationID: variationAID, // This would return 'true' if used
-			},
-		}
-
-		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
-
-		evalCtx := createUserCtx("user-1", nil)
-
-		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
-		assert.NoError(t, err)
-		assert.Equal(t, "inline-value", result.Value, "ServeValue should take precedence over VariationID")
-		assert.Equal(t, "rule_match", result.Reason)
-		// VariationID/Name should not be set when using ServeValue
-		assert.Nil(t, result.VariationID, "VariationID should not be set when using ServeValue")
-		ruleRepo.AssertExpectations(t)
-	})
+	// Note: ServeValue Preferred Over VariationID test removed because VariationID is gone.
 }

@@ -38,7 +38,7 @@ type ScheduledChange struct {
 	Status        ScheduledChangeStatus `json:"status"`
 	CreatedBy     *uuid.UUID            `json:"createdBy,omitempty"`
 	CreatedAt     time.Time             `json:"createdAt"`
-	ErrorMessage  string                `json:"errorMessage,omitempty"`
+	ErrorMessage  *string               `json:"errorMessage,omitempty"`
 
 	// Populated when fetched with details
 	User        *User        `json:"user,omitempty"`
