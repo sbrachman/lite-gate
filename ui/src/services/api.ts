@@ -199,7 +199,8 @@ export const rules = {
     data: {
       name?: string;
       condition: string;
-      variationId: string;
+      serveValue?: unknown;
+      variationId?: string;
       rolloutPercent?: number;
       segmentIds?: string[];
     }

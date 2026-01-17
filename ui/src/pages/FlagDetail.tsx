@@ -641,12 +641,11 @@ function AddRuleModal({
   onClose: () => void;
   onCreated: (rule: Rule) => void;
 }) {
-  const variations = flag.variations || [];
   const [name, setName] = useState('');
   const [condition, setCondition] = useState('');
   const [conditionGroups, setConditionGroups] = useState<ConditionGroup[]>([]);
   const [segmentIds, setSegmentIds] = useState<string[]>([]);
-  const [variationId, setVariationId] = useState(variations[0]?.id || '');
+  const [serveValue, setServeValue] = useState(flag.type === 'boolean' ? 'false' : '');
   const [rolloutPercent, setRolloutPercent] = useState<number | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<'visual' | 'advanced'>('visual');
@@ -654,6 +653,24 @@ function AddRuleModal({
     valid: boolean;
     error?: string;
   } | null>(null);
+
+  // Parse serve value based on flag type
+  const parseServeValue = (value: string, type: string): unknown => {
+    switch (type) {
+      case 'boolean':
+        return value === 'true';
+      case 'number':
+        return parseFloat(value);
+      case 'json':
+        try {
+          return JSON.parse(value);
+        } catch {
+          return value;
+        }
+      default:
+        return value;
+    }
+  };
 
   const handleConditionChange = useCallback((celExpression: string, groups: ConditionGroup[], segIds?: string[]) => {
     setCondition(celExpression);
@@ -703,7 +720,7 @@ function AddRuleModal({
       const rule = await rules.create(flag.id, envId, {
         name,
         condition,
-        variationId,
+        serveValue: parseServeValue(serveValue, flag.type),
         rolloutPercent,
         segmentIds,
       });
@@ -823,20 +840,49 @@ function AddRuleModal({
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700">
-                      Serve Variation
+                      Serve Value
                     </label>
-                    <select
-                      value={variationId}
-                      onChange={(e) => setVariationId(e.target.value)}
-                      required
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                    >
-                      {variations.map((variation) => (
-                        <option key={variation.id} value={variation.id}>
-                          {variation.name} ({JSON.stringify(variation.value)})
-                        </option>
-                      ))}
-                    </select>
+                    {flag.type === 'boolean' ? (
+                      <div className="mt-2 flex items-center gap-3">
+                        <input
+                          type="checkbox"
+                          id="serveValue"
+                          checked={serveValue === 'true'}
+                          onChange={(e) => setServeValue(e.target.checked ? 'true' : 'false')}
+                          className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                        />
+                        <label htmlFor="serveValue" className="text-sm text-gray-700">
+                          {serveValue === 'true' ? 'True' : 'False'}
+                        </label>
+                      </div>
+                    ) : flag.type === 'number' ? (
+                      <input
+                        type="number"
+                        value={serveValue}
+                        onChange={(e) => setServeValue(e.target.value)}
+                        placeholder="Enter number value"
+                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                        required
+                      />
+                    ) : flag.type === 'json' ? (
+                      <textarea
+                        value={serveValue}
+                        onChange={(e) => setServeValue(e.target.value)}
+                        placeholder='{"key": "value"}'
+                        rows={3}
+                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono"
+                        required
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        value={serveValue}
+                        onChange={(e) => setServeValue(e.target.value)}
+                        placeholder="Enter value (e.g., welcome-us)"
+                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                        required
+                      />
+                    )}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700">

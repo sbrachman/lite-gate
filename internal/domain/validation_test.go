@@ -296,3 +296,140 @@ func futureTime() time.Time {
 func pastTime() time.Time {
 	return time.Now().Add(-time.Hour)
 }
+
+func TestCreateOrganizationInput_Validate(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   CreateOrganizationInput
+		wantErr bool
+	}{
+		{
+			name: "valid input",
+			input: CreateOrganizationInput{
+				Name: "Test Org",
+				Slug: "test-org",
+			},
+			wantErr: false,
+		},
+		{
+			name: "missing name",
+			input: CreateOrganizationInput{
+				Slug: "test-org",
+			},
+			wantErr: true,
+		},
+		{
+			name: "invalid slug",
+			input: CreateOrganizationInput{
+				Name: "Test Org",
+				Slug: "Test Org",
+			},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.input.Validate()
+			if tt.wantErr {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
+
+func TestCreateProjectInput_Validate(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   CreateProjectInput
+		wantErr error
+	}{
+		{
+			name: "valid input",
+			input: CreateProjectInput{
+				Name: "Test Project",
+				Key:  "test-proj",
+			},
+			wantErr: nil,
+		},
+		{
+			name: "missing key",
+			input: CreateProjectInput{
+				Name: "Test Project",
+			},
+			wantErr: ErrKeyRequired,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.input.Validate()
+			assert.Equal(t, tt.wantErr, err)
+		})
+	}
+}
+
+func TestCreateEnvironmentInput_Validate(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   CreateEnvironmentInput
+		wantErr error
+	}{
+		{
+			name: "valid input",
+			input: CreateEnvironmentInput{
+				Name: "Production",
+				Key:  "prod",
+			},
+			wantErr: nil,
+		},
+		{
+			name: "missing key",
+			input: CreateEnvironmentInput{
+				Name: "Production",
+			},
+			wantErr: ErrKeyRequired,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.input.Validate()
+			assert.Equal(t, tt.wantErr, err)
+		})
+	}
+}
+
+func TestCreateSegmentInput_Validate(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   CreateSegmentInput
+		wantErr error
+	}{
+		{
+			name: "valid input",
+			input: CreateSegmentInput{
+				Name: "Beta Users",
+				Key:  "beta-users",
+			},
+			wantErr: nil,
+		},
+		{
+			name: "invalid key",
+			input: CreateSegmentInput{
+				Name: "Beta Users",
+				Key:  "Beta Users",
+			},
+			wantErr: ErrInvalidKey,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.input.Validate()
+			assert.Equal(t, tt.wantErr, err)
+		})
+	}
+}

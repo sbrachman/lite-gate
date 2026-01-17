@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -30,18 +31,28 @@ func (r *RuleRepository) Create(ctx context.Context, input domain.CreateRuleInpu
 		return nil, err
 	}
 
+	// Encode ServeValue to JSON for JSONB column
+	var serveValueJSON []byte
+	if input.ServeValue != nil {
+		serveValueJSON, err = json.Marshal(input.ServeValue)
+		if err != nil {
+			return nil, fmt.Errorf("failed to encode serve_value: %w", err)
+		}
+	}
+
 	var rule domain.Rule
 	err = r.db.Pool.QueryRow(ctx, `
-		INSERT INTO rules (flag_id, environment_id, priority, name, condition, variation_id, rollout_percentage)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-		RETURNING id, flag_id, environment_id, priority, name, condition, variation_id, rollout_percentage, created_at
-	`, input.FlagID, input.EnvironmentID, maxPriority, input.Name, input.Condition, input.VariationID, input.RolloutPercent).Scan(
+		INSERT INTO rules (flag_id, environment_id, priority, name, condition, serve_value, variation_id, rollout_percentage)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		RETURNING id, flag_id, environment_id, priority, name, condition, serve_value, variation_id, rollout_percentage, created_at
+	`, input.FlagID, input.EnvironmentID, maxPriority, input.Name, input.Condition, serveValueJSON, input.VariationID, input.RolloutPercent).Scan(
 		&rule.ID,
 		&rule.FlagID,
 		&rule.EnvironmentID,
 		&rule.Priority,
 		&rule.Name,
 		&rule.Condition,
+		&rule.ServeValue,
 		&rule.VariationID,
 		&rule.RolloutPercent,
 		&rule.CreatedAt,
@@ -70,7 +81,7 @@ func (r *RuleRepository) Create(ctx context.Context, input domain.CreateRuleInpu
 func (r *RuleRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Rule, error) {
 	var rule domain.Rule
 	err := r.db.Pool.QueryRow(ctx, `
-		SELECT id, flag_id, environment_id, priority, name, condition, variation_id, rollout_percentage, created_at
+		SELECT id, flag_id, environment_id, priority, name, condition, serve_value, variation_id, rollout_percentage, created_at
 		FROM rules
 		WHERE id = $1
 	`, id).Scan(
@@ -80,6 +91,7 @@ func (r *RuleRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Rul
 		&rule.Priority,
 		&rule.Name,
 		&rule.Condition,
+		&rule.ServeValue,
 		&rule.VariationID,
 		&rule.RolloutPercent,
 		&rule.CreatedAt,
@@ -103,7 +115,7 @@ func (r *RuleRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Rul
 
 func (r *RuleRepository) ListByFlagAndEnv(ctx context.Context, flagID, envID uuid.UUID) ([]domain.Rule, error) {
 	rows, err := r.db.Pool.Query(ctx, `
-		SELECT id, flag_id, environment_id, priority, name, condition, variation_id, rollout_percentage, created_at
+		SELECT id, flag_id, environment_id, priority, name, condition, serve_value, variation_id, rollout_percentage, created_at
 		FROM rules
 		WHERE flag_id = $1 AND environment_id = $2
 		ORDER BY priority ASC
@@ -123,6 +135,7 @@ func (r *RuleRepository) ListByFlagAndEnv(ctx context.Context, flagID, envID uui
 			&rule.Priority,
 			&rule.Name,
 			&rule.Condition,
+			&rule.ServeValue,
 			&rule.VariationID,
 			&rule.RolloutPercent,
 			&rule.CreatedAt,
@@ -157,6 +170,15 @@ func (r *RuleRepository) Update(ctx context.Context, id uuid.UUID, input domain.
 	if input.Condition != nil {
 		query += fmt.Sprintf(", condition = $%d", argNum)
 		args = append(args, *input.Condition)
+		argNum++
+	}
+	if input.ServeValue != nil {
+		serveValueJSON, err := json.Marshal(input.ServeValue)
+		if err != nil {
+			return nil, fmt.Errorf("failed to encode serve_value: %w", err)
+		}
+		query += fmt.Sprintf(", serve_value = $%d", argNum)
+		args = append(args, serveValueJSON)
 		argNum++
 	}
 	if input.VariationID != nil {
@@ -208,6 +230,20 @@ func (r *RuleRepository) Reorder(ctx context.Context, flagID, envID uuid.UUID, r
 	}
 	defer tx.Rollback(ctx)
 
+	// First pass: Set all priorities to negative temporary values to avoid unique constraint violations
+	// This is necessary because swapping priorities (e.g., 0↔1) would otherwise violate the unique constraint
+	for i, ruleID := range ruleIDs {
+		_, err = tx.Exec(ctx, `
+			UPDATE rules
+			SET priority = $1
+			WHERE id = $2 AND flag_id = $3 AND environment_id = $4
+		`, -(i + 1), ruleID, flagID, envID) // Use negative values: -1, -2, -3, etc.
+		if err != nil {
+			return err
+		}
+	}
+
+	// Second pass: Set final positive priorities
 	for i, ruleID := range ruleIDs {
 		_, err = tx.Exec(ctx, `
 			UPDATE rules

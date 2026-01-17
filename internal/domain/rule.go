@@ -13,8 +13,9 @@ type Rule struct {
 	EnvironmentID  uuid.UUID   `json:"environmentId"`
 	Priority       int         `json:"priority"`
 	Name           string      `json:"name"`
-	Condition      string      `json:"condition"` // DSL expression
-	VariationID    uuid.UUID   `json:"variationId"`
+	Condition      string      `json:"condition"`                // DSL expression
+	ServeValue     interface{} `json:"serveValue,omitempty"`     // Inline value to serve when rule matches
+	VariationID    uuid.UUID   `json:"variationId,omitempty"`    // Deprecated: use ServeValue
 	RolloutPercent *int        `json:"rolloutPercent,omitempty"` // 0-100
 	SegmentIDs     []uuid.UUID `json:"segmentIds,omitempty"`
 	CreatedAt      time.Time   `json:"createdAt"`
@@ -26,7 +27,8 @@ type CreateRuleInput struct {
 	EnvironmentID  uuid.UUID   `json:"-"`
 	Name           string      `json:"name"`
 	Condition      string      `json:"condition"`
-	VariationID    uuid.UUID   `json:"variationId"`
+	ServeValue     interface{} `json:"serveValue,omitempty"`
+	VariationID    uuid.UUID   `json:"variationId,omitempty"` // Deprecated
 	RolloutPercent *int        `json:"rolloutPercent,omitempty"`
 	SegmentIDs     []uuid.UUID `json:"segmentIds,omitempty"`
 }
@@ -35,7 +37,8 @@ type CreateRuleInput struct {
 type UpdateRuleInput struct {
 	Name           *string     `json:"name,omitempty"`
 	Condition      *string     `json:"condition,omitempty"`
-	VariationID    *uuid.UUID  `json:"variationId,omitempty"`
+	ServeValue     interface{} `json:"serveValue,omitempty"`
+	VariationID    *uuid.UUID  `json:"variationId,omitempty"` // Deprecated
 	RolloutPercent *int        `json:"rolloutPercent,omitempty"`
 	SegmentIDs     []uuid.UUID `json:"segmentIds,omitempty"`
 }

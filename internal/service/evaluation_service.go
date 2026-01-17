@@ -161,15 +161,21 @@ func (s *EvaluationService) evaluateFlagInternal(
 	}
 
 	if matchedRule != nil {
-		// Find variation
+		result.RuleID = &matchedRule.ID
+		result.Reason = "rule_match"
+
+		// Prefer ServeValue (inline value) over VariationID lookup
+		if matchedRule.ServeValue != nil {
+			result.Value = matchedRule.ServeValue
+			return result, nil
+		}
+
+		// Fallback: Find variation by ID (deprecated path)
 		for _, v := range flag.Variations {
 			if v.ID == matchedRule.VariationID {
 				result.Value = v.Value
 				result.VariationID = &v.ID
 				result.VariationName = &v.Name
-				result.RuleID = &matchedRule.ID
-				result.Reason = "rule_match"
-
 				return result, nil
 			}
 		}

@@ -38,7 +38,7 @@ func TestMain(m *testing.M) {
 		testcontainers.WithWaitStrategy(
 			wait.ForLog("database system is ready to accept connections").
 				WithOccurrence(2).
-				WithStartupTimeout(5*time.Second)),
+				WithStartupTimeout(60*time.Second)),
 	)
 	if err != nil {
 		log.Fatalf("failed to start postgres container: %v", err)
@@ -50,7 +50,28 @@ func TestMain(m *testing.M) {
 		log.Fatalf("failed to get connection string: %v", err)
 	}
 
-	// 3. Run Migrations
+	// 3. Wait for DB to be truly ready (sometimes log message is early)
+	config, err := pgxpool.ParseConfig(connStr)
+	if err != nil {
+		log.Fatalf("failed to parse config: %v", err)
+	}
+
+	var pool *pgxpool.Pool
+	for i := 0; i < 10; i++ {
+		pool, err = pgxpool.NewWithConfig(ctx, config)
+		if err == nil {
+			if err = pool.Ping(ctx); err == nil {
+				break
+			}
+		}
+		time.Sleep(1 * time.Second)
+	}
+	if err != nil {
+		log.Fatalf("failed to connect to db after retries: %v", err)
+	}
+	pool.Close()
+
+	// 4. Run Migrations
 	// Assuming running from internal/api, migrations are at ../../migrations
 	wd, _ := os.Getwd()
 	migrationsPath := filepath.Join(wd, "../../migrations")
@@ -68,8 +89,8 @@ func TestMain(m *testing.M) {
 		log.Fatalf("failed to run migrations: %v", err)
 	}
 
-	// 4. Initialize PGX Pool
-	config, err := pgxpool.ParseConfig(connStr)
+	// 5. Initialize PGX Pool
+	config, err = pgxpool.ParseConfig(connStr)
 	if err != nil {
 		log.Fatalf("failed to parse config: %v", err)
 	}

@@ -687,3 +687,39 @@ func (m *MockScheduledChangeRepository) MarkFailed(ctx context.Context, id uuid.
 	}
 	return nil
 }
+
+// MockAuditLogRepository implements repository.AuditLogRepository for testing
+type MockAuditLogRepository struct {
+	CreateFunc        func(ctx context.Context, input domain.CreateAuditLogInput) (*domain.AuditLog, error)
+	ListByEntityFunc  func(ctx context.Context, entityType domain.AuditEntityType, entityID uuid.UUID, limit int) ([]domain.AuditLog, error)
+	ListByProjectFunc func(ctx context.Context, projectID uuid.UUID, limit int) ([]domain.AuditLog, error)
+	ListRecentFunc    func(ctx context.Context, limit int) ([]domain.AuditLog, error)
+}
+
+func (m *MockAuditLogRepository) Create(ctx context.Context, input domain.CreateAuditLogInput) (*domain.AuditLog, error) {
+	if m.CreateFunc != nil {
+		return m.CreateFunc(ctx, input)
+	}
+	return &domain.AuditLog{ID: uuid.New()}, nil
+}
+
+func (m *MockAuditLogRepository) ListByEntity(ctx context.Context, entityType domain.AuditEntityType, entityID uuid.UUID, limit int) ([]domain.AuditLog, error) {
+	if m.ListByEntityFunc != nil {
+		return m.ListByEntityFunc(ctx, entityType, entityID, limit)
+	}
+	return []domain.AuditLog{}, nil
+}
+
+func (m *MockAuditLogRepository) ListByProject(ctx context.Context, projectID uuid.UUID, limit int) ([]domain.AuditLog, error) {
+	if m.ListByProjectFunc != nil {
+		return m.ListByProjectFunc(ctx, projectID, limit)
+	}
+	return []domain.AuditLog{}, nil
+}
+
+func (m *MockAuditLogRepository) ListRecent(ctx context.Context, limit int) ([]domain.AuditLog, error) {
+	if m.ListRecentFunc != nil {
+		return m.ListRecentFunc(ctx, limit)
+	}
+	return []domain.AuditLog{}, nil
+}

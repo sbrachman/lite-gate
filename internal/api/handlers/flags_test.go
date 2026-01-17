@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/litegate/lite-gate/internal/domain"
+	"github.com/litegate/lite-gate/internal/service"
 	"github.com/litegate/lite-gate/testutil/mocks"
 	"github.com/stretchr/testify/assert"
 )
@@ -18,7 +19,10 @@ import (
 func TestFlagHandler_Create(t *testing.T) {
 	mockFlagRepo := &mocks.MockFlagRepository{}
 	mockRuleRepo := &mocks.MockRuleRepository{}
-	h := NewFlagHandler(mockFlagRepo, mockRuleRepo, nil)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	mockEvalService := &mocks.MockEvaluationService{}
+	h := NewFlagHandler(mockFlagRepo, mockRuleRepo, auditService, mockEvalService)
 
 	projectID := uuid.New()
 
@@ -80,7 +84,10 @@ func TestFlagHandler_Create(t *testing.T) {
 
 func TestFlagHandler_Get(t *testing.T) {
 	mockFlagRepo := &mocks.MockFlagRepository{}
-	h := NewFlagHandler(mockFlagRepo, nil, nil)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	mockEvalService := &mocks.MockEvaluationService{}
+	h := NewFlagHandler(mockFlagRepo, nil, auditService, mockEvalService)
 
 	flagID := uuid.New()
 

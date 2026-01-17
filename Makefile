@@ -1,4 +1,8 @@
-.PHONY: build run test clean dev migrate-up migrate-down docker-up docker-down ui-build ui-dev ui-test ui-e2e ui-e2e-headed ui-e2e-ui test-all
+.PHONY: build run test clean dev migrate-up migrate-down docker-up docker-down ui-build ui-dev ui-test ui-e2e ui-e2e-headed ui-e2e-ui test-all up down
+
+# Load environment variables from .env file
+-include .env
+export
 
 # Build variables
 BINARY_NAME=litegate
@@ -99,3 +103,25 @@ ui-e2e-ui:
 
 # Run all tests (backend and frontend)
 test-all: test ui-test ui-e2e
+
+# ========================================
+# Quick start/stop commands
+# ========================================
+
+# Start everything (docker + backend + frontend)
+up: docker-up
+	@echo "Waiting for PostgreSQL to be ready..."
+	@sleep 2
+	@make migrate-up
+	@echo "Starting backend and frontend..."
+	@cd ui && npm run dev &
+	@go run ./cmd/server
+	
+# Stop everything (kill servers + stop docker)
+down:
+	@echo "Stopping all services..."
+	@-pkill -f "go run ./cmd/server" 2>/dev/null || true
+	@-pkill -f "vite" 2>/dev/null || true
+	@-pkill -f "air" 2>/dev/null || true
+	@make docker-down
+	@echo "All services stopped."

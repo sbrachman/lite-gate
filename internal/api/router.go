@@ -68,7 +68,7 @@ func NewRouter(cfg *config.Config, repos *postgres.Repositories) *chi.Mux {
 	orgHandler := handlers.NewOrganizationHandler(repos.Organizations, repos.Permissions)
 	projectHandler := handlers.NewProjectHandler(repos.Projects, repos.Environments)
 	envHandler := handlers.NewEnvironmentHandler(repos.Environments)
-	flagHandler := handlers.NewFlagHandler(repos.Flags, repos.Rules, evalService)
+	flagHandler := handlers.NewFlagHandler(repos.Flags, repos.Rules, auditService, evalService)
 	ruleHandler := handlers.NewRuleHandler(repos.Rules)
 	segmentHandler := handlers.NewSegmentHandler(repos.Segments, evalService)
 	auditHandler := handlers.NewAuditHandler(repos.AuditLogs)
