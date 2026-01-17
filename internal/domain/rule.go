@@ -8,16 +8,16 @@ import (
 
 // Rule represents a targeting rule for a flag
 type Rule struct {
-	ID               uuid.UUID   `json:"id"`
-	FlagID           uuid.UUID   `json:"flagId"`
-	EnvironmentID    uuid.UUID   `json:"environmentId"`
-	Priority         int         `json:"priority"`
-	Name             string      `json:"name"`
-	Condition        string      `json:"condition"` // DSL expression
-	VariationID      uuid.UUID   `json:"variationId"`
-	RolloutPercent   *int        `json:"rolloutPercent,omitempty"` // 0-100
-	SegmentIDs       []uuid.UUID `json:"segmentIds,omitempty"`
-	CreatedAt        time.Time   `json:"createdAt"`
+	ID             uuid.UUID   `json:"id"`
+	FlagID         uuid.UUID   `json:"flagId"`
+	EnvironmentID  uuid.UUID   `json:"environmentId"`
+	Priority       int         `json:"priority"`
+	Name           string      `json:"name"`
+	Condition      string      `json:"condition"` // DSL expression
+	VariationID    uuid.UUID   `json:"variationId"`
+	RolloutPercent *int        `json:"rolloutPercent,omitempty"` // 0-100
+	SegmentIDs     []uuid.UUID `json:"segmentIds,omitempty"`
+	CreatedAt      time.Time   `json:"createdAt"`
 }
 
 // CreateRuleInput represents input for creating a rule
@@ -47,7 +47,8 @@ type ReorderRulesInput struct {
 
 // Validate validates the create input
 func (c CreateRuleInput) Validate() error {
-	if c.Condition == "" {
+	// Allow empty condition if segments are provided (segment-only targeting)
+	if c.Condition == "" && len(c.SegmentIDs) == 0 {
 		return ErrConditionRequired
 	}
 	if c.RolloutPercent != nil && (*c.RolloutPercent < 0 || *c.RolloutPercent > 100) {

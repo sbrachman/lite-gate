@@ -246,6 +246,49 @@ func TestParser_FunctionCalls(t *testing.T) {
 	// The parser correctly handles no-argument functions.
 }
 
+func TestParser_MethodCalls(t *testing.T) {
+	t.Run("endsWith method call", func(t *testing.T) {
+		expr := parse(t, `user.email.endsWith("@example.com")`)
+		binExpr, ok := expr.(*ast.BinaryExpr)
+		require.True(t, ok)
+		assert.Equal(t, ast.ENDSWITH, binExpr.Operator)
+
+		ident, ok := binExpr.Left.(*ast.Identifier)
+		require.True(t, ok)
+		assert.Equal(t, []string{"user", "email"}, ident.Path)
+
+		str, ok := binExpr.Right.(*ast.StringLiteral)
+		require.True(t, ok)
+		assert.Equal(t, "@example.com", str.Value)
+	})
+
+	t.Run("startsWith method call", func(t *testing.T) {
+		expr := parse(t, `user.name.startsWith("John")`)
+		binExpr, ok := expr.(*ast.BinaryExpr)
+		require.True(t, ok)
+		assert.Equal(t, ast.STARTSWITH, binExpr.Operator)
+	})
+
+	t.Run("contains method call", func(t *testing.T) {
+		expr := parse(t, `user.email.contains("@gmail")`)
+		binExpr, ok := expr.(*ast.BinaryExpr)
+		require.True(t, ok)
+		assert.Equal(t, ast.CONTAINS, binExpr.Operator)
+	})
+
+	t.Run("lower() method call", func(t *testing.T) {
+		expr := parse(t, `user.email.lower()`)
+		fnCall, ok := expr.(*ast.FunctionCall)
+		require.True(t, ok)
+		assert.Equal(t, "lower", fnCall.Name)
+		require.Len(t, fnCall.Arguments, 1)
+
+		ident, ok := fnCall.Arguments[0].(*ast.Identifier)
+		require.True(t, ok)
+		assert.Equal(t, []string{"user", "email"}, ident.Path)
+	})
+}
+
 func TestParser_Precedence(t *testing.T) {
 	t.Run("AND before OR", func(t *testing.T) {
 		// true OR false AND true should be parsed as true OR (false AND true)
@@ -341,4 +384,91 @@ func TestParser_Errors(t *testing.T) {
 		err := parseWithError(t, "true true")
 		assert.Error(t, err)
 	})
+}
+
+func TestParser_MethodCalls_Complex(t *testing.T) {
+	t.Run("Mixed method and binary operators", func(t *testing.T) {
+		input := `user.email.endsWith("@example.com") AND user.age >= 18 OR user.role.upper() == "ADMIN"`
+		expr := parse(t, input)
+
+		// Structure: (email ends with AND age >= 18) OR role == ADMIN
+		binaryExpr, ok := expr.(*ast.BinaryExpr)
+		require.True(t, ok)
+		assert.Equal(t, ast.OR, binaryExpr.Operator)
+
+		// Left side: AND
+		left, ok := binaryExpr.Left.(*ast.BinaryExpr)
+		require.True(t, ok)
+		assert.Equal(t, ast.AND, left.Operator)
+
+		// user.email.endsWith(...) -> transformed to BinaryExpr
+		emailExpr, ok := left.Left.(*ast.BinaryExpr)
+		require.True(t, ok)
+		assert.Equal(t, ast.ENDSWITH, emailExpr.Operator)
+
+		// Right side of top OR: role.upper() == "ADMIN"
+		right, ok := binaryExpr.Right.(*ast.BinaryExpr)
+		require.True(t, ok)
+		assert.Equal(t, ast.EQ, right.Operator)
+
+		// Check function call transformation
+		fnCall, ok := right.Left.(*ast.FunctionCall)
+		require.True(t, ok)
+		assert.Equal(t, "upper", fnCall.Name)
+		assert.Len(t, fnCall.Arguments, 1) // Receiver is first arg
+	})
+
+	// Chained methods are not currently supported by the parser design (ident.method().method())
+	// Skipping this test case until chaining support is implemented.
+	/*
+		t.Run("Chained methods (nested)", func(t *testing.T) {
+			input := `user.email.lower().endsWith("@example.com")`
+			expr := parse(t, input)
+			// ...
+		})
+	*/
+}
+
+func TestParser_Errors_Extended(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "Method call with missing args",
+			input:    `user.email.endsWith()`,
+			expected: "endsWith() requires 1 argument",
+		},
+		{
+			name:     "Method call with too many args",
+			input:    `user.email.endsWith("a", "b")`,
+			expected: "endsWith() requires 1 argument",
+		},
+		{
+			name:     "Unknown method",
+			input:    `user.name.unknownMethod()`,
+			expected: "unknown method: unknownMethod",
+		},
+		{
+			name:     "Trailing dot",
+			input:    `user.name.`,
+			expected: "expected identifier after '.', got",
+		},
+		{
+			name:     "Dot followed by paren",
+			input:    `user.name.(`,
+			expected: "expected identifier after '.', got (",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			l := lexer.New(tt.input)
+			p := New(l)
+			_, err := p.Parse()
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tt.expected)
+		})
+	}
 }

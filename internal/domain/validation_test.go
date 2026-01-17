@@ -110,6 +110,14 @@ func TestCreateRuleInput_Validate(t *testing.T) {
 			wantErr: ErrConditionRequired,
 		},
 		{
+			name: "Valid segment-only rule (empty condition with segments)",
+			input: CreateRuleInput{
+				Condition:  "",
+				SegmentIDs: []uuid.UUID{mustParseUUID("11111111-1111-1111-1111-111111111111")},
+			},
+			wantErr: nil,
+		},
+		{
 			name: "Rollout > 100",
 			input: CreateRuleInput{
 				Condition:      "true",

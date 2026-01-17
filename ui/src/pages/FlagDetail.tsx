@@ -5,7 +5,8 @@ import toast from 'react-hot-toast';
 import { flags, environments, rules, auditLogs, scheduledChanges, flagRollout, segments } from '../services/api';
 import type { FlagWithEnv, Environment, Rule, Flag, AuditLog, ScheduledChange, ScheduledChangeType, Segment } from '../types';
 import { clsx } from 'clsx';
-import ConditionBuilder, { ConditionGroup } from '../components/ConditionBuilder';
+import ConditionBuilder from '../components/ConditionBuilder';
+import type { ConditionGroup } from '../utils/cel';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button, buttonVariants } from '../components/ui/Button';
@@ -658,8 +659,22 @@ function AddRuleModal({
     setCondition(celExpression);
     setConditionGroups(groups);
     setSegmentIds(segIds || []);
+    // Clear validation result when expression changes
     setValidationResult(null);
   }, []);
+
+  // Debounced validation for advanced mode
+  useEffect(() => {
+    if (mode !== 'advanced' || !condition.trim()) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      validateCondition();
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [condition, mode]);
 
   const validateCondition = async () => {
     if (!condition) {
@@ -677,8 +692,8 @@ function AddRuleModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!condition.trim()) {
-      toast.error('Please add at least one condition');
+    if (!condition.trim() && segmentIds.length === 0) {
+      toast.error('Please add at least one condition or segment');
       return;
     }
 
@@ -779,7 +794,10 @@ function AddRuleModal({
                     <div>
                       <textarea
                         value={condition}
-                        onChange={(e) => setCondition(e.target.value)}
+                        onChange={(e) => {
+                          setCondition(e.target.value);
+                          setValidationResult(null); // Explicitly clear error state while typing
+                        }}
                         onBlur={validateCondition}
                         rows={3}
                         placeholder='user.country == "US" AND user.tier == "premium"'
@@ -844,7 +862,7 @@ function AddRuleModal({
             <div className="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
               <Button
                 type="submit"
-                disabled={loading || !condition.trim() || (mode === 'advanced' && validationResult !== null && !validationResult.valid)}
+                disabled={loading || (!condition.trim() && segmentIds.length === 0) || (mode === 'advanced' && validationResult !== null && !validationResult.valid)}
                 className="w-full sm:ml-3 sm:w-auto"
               >
                 {loading ? 'Creating...' : 'Create Rule'}

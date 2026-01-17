@@ -21,7 +21,7 @@ func NewRouter(cfg *config.Config, repos *postgres.Repositories) *chi.Mux {
 	r := chi.NewRouter()
 
 	// Rate limiters
-	apiRateLimiter := middleware.NewRateLimiter(100, time.Minute)  // 100 req/min for API
+	apiRateLimiter := middleware.NewRateLimiter(1000, time.Minute) // 1000 req/min for API
 	sdkRateLimiter := middleware.NewRateLimiter(1000, time.Minute) // 1000 req/min for SDK
 
 	// Global middleware
