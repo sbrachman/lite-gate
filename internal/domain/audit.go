@@ -11,10 +11,12 @@ import (
 type AuditAction string
 
 const (
-	AuditActionCreate AuditAction = "create"
-	AuditActionUpdate AuditAction = "update"
-	AuditActionDelete AuditAction = "delete"
-	AuditActionToggle AuditAction = "toggle"
+	AuditActionCreate  AuditAction = "create"
+	AuditActionUpdate  AuditAction = "update"
+	AuditActionDelete  AuditAction = "delete"
+	AuditActionToggle  AuditAction = "toggle"
+	AuditActionRollout AuditAction = "rollout"
+	AuditActionReorder AuditAction = "reorder"
 )
 
 // AuditEntityType represents the type of entity in an audit log

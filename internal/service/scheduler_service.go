@@ -123,23 +123,41 @@ func (s *SchedulerService) ProcessPendingChanges(ctx context.Context) error {
 }
 
 func (s *SchedulerService) executeChange(ctx context.Context, change *domain.ScheduledChange) error {
+	// Fetch flag for audit logging
+	flag, err := s.flagRepo.GetByID(ctx, change.FlagID)
+	if err != nil {
+		return err
+	}
+
+	var executeErr error
 	switch change.ChangeType {
 	case domain.ScheduledChangeEnable:
-		return s.flagRepo.SetFlagEnabled(ctx, change.FlagID, change.EnvironmentID, true)
+		executeErr = s.flagRepo.SetFlagEnabled(ctx, change.FlagID, change.EnvironmentID, true)
+		if executeErr == nil && change.CreatedBy != nil && s.auditSvc != nil {
+			s.auditSvc.LogFlagToggle(ctx, *change.CreatedBy, flag, change.EnvironmentID, change.EnvironmentID.String(), true)
+		}
 
 	case domain.ScheduledChangeDisable:
-		return s.flagRepo.SetFlagEnabled(ctx, change.FlagID, change.EnvironmentID, false)
+		executeErr = s.flagRepo.SetFlagEnabled(ctx, change.FlagID, change.EnvironmentID, false)
+		if executeErr == nil && change.CreatedBy != nil && s.auditSvc != nil {
+			s.auditSvc.LogFlagToggle(ctx, *change.CreatedBy, flag, change.EnvironmentID, change.EnvironmentID.String(), false)
+		}
 
 	case domain.ScheduledChangeRollout:
 		var rolloutValue domain.RolloutChangeValue
 		if err := json.Unmarshal(change.ChangeValue, &rolloutValue); err != nil {
 			return err
 		}
-		return s.flagRepo.SetRolloutPercentage(ctx, change.FlagID, change.EnvironmentID, &rolloutValue.Percentage)
+		executeErr = s.flagRepo.SetRolloutPercentage(ctx, change.FlagID, change.EnvironmentID, &rolloutValue.Percentage)
+		if executeErr == nil && change.CreatedBy != nil && s.auditSvc != nil {
+			s.auditSvc.LogFlagRollout(ctx, *change.CreatedBy, flag, change.EnvironmentID, change.EnvironmentID.String(), &rolloutValue.Percentage)
+		}
 
 	default:
 		return domain.ErrInvalidChangeType
 	}
+
+	return executeErr
 }
 
 // StartBackgroundProcessor starts a background goroutine to process scheduled changes

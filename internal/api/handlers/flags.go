@@ -240,6 +240,14 @@ func (h *FlagHandler) SetRollout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Log audit
+	if userID, ok := middleware.GetUserID(r.Context()); ok {
+		if flag, err := h.flagRepo.GetByID(r.Context(), flagID); err == nil {
+			// In a real app we'd fetch the env name, but for now we'll use the ID
+			h.auditService.LogFlagRollout(r.Context(), userID, flag, envID, envID.String(), input.Percentage)
+		}
+	}
+
 	response.JSON(w, http.StatusOK, map[string]interface{}{"rolloutPercentage": input.Percentage})
 }
 

@@ -222,6 +222,14 @@ func (h *RuleHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Log audit
+	if userID, ok := middleware.GetUserID(r.Context()); ok {
+		if flag, err := h.flagRepo.GetByID(r.Context(), flagID); err == nil {
+			// Environment name could be fetched but let's use ID for now
+			h.auditService.LogRulesReordered(r.Context(), userID, flag, envID, envID.String())
+		}
+	}
+
 	response.JSON(w, http.StatusOK, map[string]string{"message": "Rules reordered"})
 }
 
