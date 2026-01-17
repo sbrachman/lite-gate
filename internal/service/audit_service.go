@@ -108,7 +108,6 @@ func (s *AuditService) LogRuleCreate(ctx context.Context, userID uuid.UUID, proj
 			"name":        rule.Name,
 			"condition":   rule.Condition,
 			"priority":    rule.Priority,
-			"rollout":     rule.RolloutPercent,
 			"variationId": rule.VariationID,
 		},
 		Metadata: map[string]interface{}{
@@ -442,9 +441,6 @@ func (s *AuditService) diffRules(before, after *domain.Rule) domain.AuditChanges
 	}
 	if before.Condition != after.Condition {
 		changes = append(changes, domain.AuditChange{Field: "condition", OldValue: before.Condition, NewValue: after.Condition})
-	}
-	if !intPtrEqual(before.RolloutPercent, after.RolloutPercent) {
-		changes = append(changes, domain.AuditChange{Field: "rolloutPercent", OldValue: before.RolloutPercent, NewValue: after.RolloutPercent})
 	}
 	if before.VariationID != after.VariationID {
 		changes = append(changes, domain.AuditChange{Field: "variationId", OldValue: before.VariationID, NewValue: after.VariationID})

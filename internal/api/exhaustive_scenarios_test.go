@@ -3,7 +3,6 @@ package api
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -141,13 +140,11 @@ func TestExhaustiveScenarios(t *testing.T) {
 		respRule1, _ := http.DefaultClient.Do(reqRule1)
 		require.Equal(t, http.StatusCreated, respRule1.StatusCode)
 
-		p50 := 50
 		rule2Body, _ := json.Marshal(map[string]interface{}{
-			"name":           "Beta Limited Rollout",
-			"segmentIds":     []uuid.UUID{betaTesters.ID},
-			"serveValue":     true,
-			"rolloutPercent": &p50,
-			"priority":       1,
+			"name":       "Beta Users Enabled",
+			"segmentIds": []uuid.UUID{betaTesters.ID},
+			"serveValue": true,
+			"priority":   1,
 		})
 		reqRule2, _ := http.NewRequest("POST", server.URL+"/api/v1/flags/"+flag.ID.String()+"/environments/"+stagingEnv.ID.String()+"/rules", bytes.NewReader(rule2Body))
 		authHeaders(reqRule2)
@@ -191,20 +188,10 @@ func TestExhaustiveScenarios(t *testing.T) {
 		res2 := sdkVerify(stagingEnv.SDKKey, "user-ext-1", map[string]interface{}{"email": "bob@gmail.com"})
 		assert.Equal(t, false, res2.Value)
 
-		// 3. Beta user should obey rollout.
-		// Since we use consistent hashing, we'll test a few users to see the distribution
-		trueCount := 0
-		for i := 0; i < 100; i++ {
-			uID := fmt.Sprintf("beta-user-%d", i)
-			res := sdkVerify(stagingEnv.SDKKey, uID, map[string]interface{}{"beta": true})
-			if res.Value == true {
-				trueCount++
-			}
-		}
-		// With 50% rollout and 100 users, we expect roughly 50.
-		// Actually, since it's deterministic hashing, it will be exactly some number.
-		// For 50%, we just check it's not 0 and not 100.
-		assert.True(t, trueCount > 30 && trueCount < 70, "Rollout distribution looks off: %d/100", trueCount)
+		// 3. Beta user should now get true (no rule-level rollout anymore)
+		resBeta := sdkVerify(stagingEnv.SDKKey, "beta-user-1", map[string]interface{}{"beta": true})
+		assert.Equal(t, true, resBeta.Value)
+		assert.Equal(t, "rule_match", resBeta.Reason)
 
 		// 4. Production should still be disabled
 		resProd := sdkVerify(prodEnv.SDKKey, "admin@litegate.com", map[string]interface{}{"email": "admin@litegate.com"})

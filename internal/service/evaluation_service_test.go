@@ -187,13 +187,12 @@ func TestEvaluateFlagInternal(t *testing.T) {
 	})
 
 	t.Run("Rollout Match", func(t *testing.T) {
-		percent := 100
+		_ = 100 // percent removed with rule rollout
 		rules := []domain.Rule{
 			{
-				ID:             uuid.New(),
-				Condition:      "true",
-				VariationID:    variationAID,
-				RolloutPercent: &percent,
+				ID:          uuid.New(),
+				Condition:   "true",
+				VariationID: variationAID,
 			},
 		}
 
@@ -207,27 +206,8 @@ func TestEvaluateFlagInternal(t *testing.T) {
 		ruleRepo.AssertExpectations(t)
 	})
 
-	t.Run("Rollout No Match", func(t *testing.T) {
-		percent := 0
-		rules := []domain.Rule{
-			{
-				ID:             uuid.New(),
-				Condition:      "true",
-				VariationID:    variationAID,
-				RolloutPercent: &percent,
-			},
-		}
-
-		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
-
-		evalCtx := createUserCtx("user-1", nil)
-
-		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
-		assert.NoError(t, err)
-		assert.Equal(t, false, result.Value) // Default value
-		assert.Equal(t, "default", result.Reason)
-		ruleRepo.AssertExpectations(t)
-	})
+	// Note: The old "Rollout No Match" test was removed because rule-level rollout no longer exists.
+	// Rules either match (based on condition) or don't match. Use flag-level rollout for percentage-based release.
 
 	t.Run("Segment Targeting", func(t *testing.T) {
 		segmentID := uuid.New()
@@ -265,13 +245,12 @@ func TestEvaluateFlagInternal(t *testing.T) {
 		flagWithCustomHash := *flag
 		flagWithCustomHash.HashingAttribute = "user.email"
 
-		percent := 100
+		_ = 100 // percent removed with rule rollout
 		rules := []domain.Rule{
 			{
-				ID:             uuid.New(),
-				Condition:      "true",
-				VariationID:    variationAID,
-				RolloutPercent: &percent,
+				ID:          uuid.New(),
+				Condition:   "true",
+				VariationID: variationAID,
 			},
 		}
 

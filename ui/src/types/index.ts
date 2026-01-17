@@ -81,7 +81,6 @@ export interface Rule {
   condition: string;
   serveValue?: unknown;
   variationId?: string;
-  rolloutPercent?: number;
   segmentIds?: string[];
   createdAt: string;
 }

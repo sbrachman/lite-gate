@@ -134,15 +134,6 @@ func (e *Evaluator) EvaluateRules(
 			}
 		}
 
-		// 3. Rollout Check
-		if rule.RolloutPercent != nil {
-			hashInput := e.GetHashInput(hashingAttribute, attributes)
-			score := e.DeterministicHashing(flagKey, hashInput)
-			if score > float64(*rule.RolloutPercent) {
-				continue
-			}
-		}
-
 		// Match found
 		return rule, nil
 	}

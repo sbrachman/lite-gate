@@ -201,7 +201,6 @@ export const rules = {
       condition: string;
       serveValue?: unknown;
       variationId?: string;
-      rolloutPercent?: number;
       segmentIds?: string[];
     }
   ) =>

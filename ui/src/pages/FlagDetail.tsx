@@ -395,9 +395,6 @@ export default function FlagDetail() {
                                 ? formatServeValue(rule.serveValue, flag.type)
                                 : variations.find((v) => v.id === rule.variationId)?.name || 'Unknown'}
                             </strong>
-                            {rule.rolloutPercent !== undefined && (
-                              <span className="ml-1 text-gray-500">(to {rule.rolloutPercent}% of users)</span>
-                            )}
                           </span>
                         </div>
                       </div>
@@ -659,7 +656,6 @@ function AddRuleModal({
   const [conditionGroups, setConditionGroups] = useState<ConditionGroup[]>([]);
   const [segmentIds, setSegmentIds] = useState<string[]>([]);
   const [serveValue, setServeValue] = useState(flag.type === 'boolean' ? 'false' : '');
-  const [rolloutPercent, setRolloutPercent] = useState<number | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<'visual' | 'advanced'>('visual');
   const [validationResult, setValidationResult] = useState<{
@@ -734,7 +730,6 @@ function AddRuleModal({
         name,
         condition,
         serveValue: parseServeValue(serveValue, flag.type),
-        rolloutPercent,
         segmentIds,
       });
       onCreated(rule);
@@ -896,24 +891,6 @@ function AddRuleModal({
                         required
                       />
                     )}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">
-                      Rollout % (optional)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      value={rolloutPercent ?? ''}
-                      onChange={(e) =>
-                        setRolloutPercent(
-                          e.target.value ? parseInt(e.target.value) : undefined
-                        )
-                      }
-                      placeholder="100"
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                    />
                   </div>
                 </div>
               </div>
