@@ -73,8 +73,13 @@ func (h *RuleHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validate the condition expression
-	if _, err := h.engine.Parse(input.Condition); err != nil {
-		response.ValidationError(w, "Invalid condition expression: "+err.Error())
+	if input.Condition != "" {
+		if _, err := h.engine.Parse(input.Condition); err != nil {
+			response.ValidationError(w, "Invalid condition expression: "+err.Error())
+			return
+		}
+	} else if len(input.SegmentIDs) == 0 {
+		response.ValidationError(w, "Condition or SegmentIDs must be provided")
 		return
 	}
 

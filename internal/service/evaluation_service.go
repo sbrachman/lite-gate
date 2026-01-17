@@ -155,6 +155,7 @@ func (s *EvaluationService) evaluateFlagInternal(
 
 	// Evaluate Rules using shared evaluator (attributes already built above)
 	matchedRule, err := s.evaluator.EvaluateRules(ctx, flag.Key, flag.HashingAttribute, rules, attributes, s)
+
 	if err != nil {
 		return nil, err // Or convert to evaluation error
 	}
@@ -168,6 +169,7 @@ func (s *EvaluationService) evaluateFlagInternal(
 				result.VariationName = &v.Name
 				result.RuleID = &matchedRule.ID
 				result.Reason = "rule_match"
+
 				return result, nil
 			}
 		}

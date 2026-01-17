@@ -1,0 +1,147 @@
+import { test, expect } from '@playwright/test';
+import { setupUserWithProject, navigateToSegments, navigateToFlags, navigateToPlayground, createFlag } from '../helpers';
+
+test.describe('Scenario 2: Advanced Segmentation Strategy', () => {
+    test('should manage segments and verify flag integration', async ({ page, request }) => {
+        // 1. Setup
+        const { projectName } = await setupUserWithProject(page);
+
+        // 2. Segment Creation
+        await test.step('Create Advanced Segment', async () => {
+            await navigateToSegments(page);
+            await expect(page.locator('select')).toBeVisible({ timeout: 15000 });
+
+            const createBtn = page.getByRole('button', { name: /New Segment/ }).first();
+            await createBtn.click({ force: true });
+
+            await expect(page.getByLabel('Name')).toBeVisible({ timeout: 10000 });
+            await page.waitForTimeout(1000);
+
+            await page.getByLabel('Name').fill('Beta Testers');
+            await page.locator('input').nth(1).fill('beta-testers');
+
+            // Default logic is Match ALL, change to ANY (OR)
+            await page.locator('select').filter({ hasText: 'ALL of the following' }).selectOption('OR');
+
+            // Condition Row 1
+            const rows = page.locator('div.flex.items-center.gap-2.bg-white');
+            await rows.first().locator('select').first().selectOption({ label: 'User Email' });
+            await rows.first().locator('select').last().selectOption({ label: 'ends with' });
+            await rows.first().locator('input').fill('@beta.com');
+            await page.keyboard.press('Tab');
+            await page.waitForTimeout(500);
+
+            // Add Condition 2 using data-testid
+            await page.getByTestId('add-condition-button').first().click({ force: true });
+            await page.waitForTimeout(1500);
+
+            // Condition Row 2
+            await expect(rows).toHaveCount(2, { timeout: 15000 });
+            const row2 = rows.nth(1);
+            await row2.locator('select').first().selectOption({ label: 'Custom Attribute...' });
+            await page.getByPlaceholder('attribute.path').fill('user.subscription_tier');
+            await row2.locator('select').last().selectOption({ label: 'equals' });
+            await row2.locator('input').last().fill('platinum');
+            await page.keyboard.press('Tab');
+            await page.waitForTimeout(500);
+
+            await page.getByRole('button', { name: /Create Segment|Save Changes/ }).last().click({ force: true });
+            await expect(page.getByText(/successfully/i)).toBeVisible({ timeout: 15000 });
+            await expect(page.getByText('Beta Testers')).toBeVisible();
+        });
+
+        // 3. Flag Integration
+        const flagKey = 'beta-dashboard';
+        await test.step('Create Flag and Link to Segment', async () => {
+            await navigateToFlags(page);
+            await createFlag(page, 'Beta Dashboard', flagKey);
+
+            // Click the flag to go to details
+            await page.getByText('Beta Dashboard').click();
+
+            // Enable in Development
+            await page.getByRole('switch').click({ force: true });
+            await expect(page.getByText('Flag enabled')).toBeVisible();
+
+            // Add Targeting Rule
+            await page.getByRole('button', { name: 'Add Rule' }).click({ force: true });
+
+            // Link to Segment
+            // We want to use the default empty condition row, so we don't click 'Add condition'
+            const conditionRow = page.locator('.flex.items-center.gap-2.bg-white').first();
+            await conditionRow.locator('select').first().selectOption('segment');
+            await conditionRow.locator('select').last().selectOption({ label: 'Beta Testers' });
+
+            // Select 'On' variation
+            await page.locator('select').filter({ hasText: 'On (true)' }).selectOption({ label: 'On (true)' });
+
+            // Debug: Check condition rows and generated CEL
+            const rowCount = await page.locator('.flex.items-center.gap-2.bg-white').count();
+            console.log(`Condition rows: ${rowCount}`);
+
+            // The generated CEL should be empty (or at least not contain user.country)
+            // But if segment-only, the code block might be hidden due to condition=""
+            const codeBlock = page.locator('code.text-primary-700');
+            if (await codeBlock.isVisible()) {
+                const cel = await codeBlock.textContent();
+                console.log(`Generated CEL: ${cel}`);
+                if (cel?.includes('user.country')) {
+                    throw new Error('CEL contains user.country! Selection failed.');
+                }
+            } else {
+                console.log('Generated CEL is empty/hidden (Correct for segment-only)');
+            }
+
+            await page.getByRole('button', { name: 'Create' }).click({ force: true });
+            await expect(page.getByText('Rule created')).toBeVisible();
+        });
+
+        // 4. Validation (Playground)
+        await test.step('Verify via Playground', async () => {
+            await navigateToPlayground(page);
+
+            // Select Project and Env
+            await page.locator('select').first().selectOption({ label: projectName });
+            await page.locator('select').nth(1).selectOption({ label: 'Development' });
+
+            await page.getByText('Beta Dashboard').click({ force: true });
+
+            // Case 1: Matching email (alice@beta.com)
+            await page.locator('textarea').first().fill(JSON.stringify({
+                entities: {
+                    user: {
+                        key: "u1",
+                        attributes: { email: "alice@beta.com", tier: "free" }
+                    }
+                }
+            }, null, 2));
+            await page.getByRole('button', { name: 'Run Evaluation' }).click({ force: true });
+            await expect(page.locator('text=Value:').locator('xpath=..')).toContainText('true', { timeout: 15000 });
+
+            // Case 2: Matching tier (platinum)
+            await page.locator('textarea').first().fill(JSON.stringify({
+                entities: {
+                    user: {
+                        key: "u2",
+                        attributes: { subscription_tier: "platinum" }
+                    }
+                }
+            }, null, 2));
+            await page.getByRole('button', { name: 'Run Evaluation' }).click({ force: true });
+            await expect(page.locator('text=Value:').locator('xpath=..')).toContainText('true', { timeout: 15000 });
+
+            // Case 3: No match
+            await page.locator('textarea').first().fill(JSON.stringify({
+                entities: {
+                    user: {
+                        key: "u3",
+                        attributes: { email: "bob@gmail.com", subscription_tier: "free" }
+                    }
+                }
+            }, null, 2));
+            await page.getByRole('button', { name: 'Run Evaluation' }).click({ force: true });
+            await expect(page.locator('text=Value:').locator('xpath=..')).toContainText('false', { timeout: 15000 });
+        });
+
+    });
+});

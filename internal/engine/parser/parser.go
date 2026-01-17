@@ -3,6 +3,7 @@ package parser
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/litegate/lite-gate/internal/engine/ast"
 	"github.com/litegate/lite-gate/internal/engine/lexer"
@@ -191,16 +192,95 @@ func (p *Parser) parseIdentifierOrFunction() ast.Expression {
 
 	for p.peekToken.Type == ast.DOT {
 		p.nextToken() // move to .
-		p.nextToken() // move to next ident
+		p.nextToken() // move to next part (might be IDENT or a keyword like ENDSWITH)
 
-		if p.curToken.Type != ast.IDENT {
+		// Allow keywords as identifiers in paths
+		nextPart := p.curToken.Literal
+
+		// If followed by '(', it's a method call on the identifier parsed so far
+		if p.peekToken.Type == ast.LPAREN {
+			return p.parseMethodCall(ident, nextPart)
+		}
+
+		if p.curToken.Type != ast.IDENT && !isKeyword(p.curToken.Type) {
 			p.addError(fmt.Sprintf("expected identifier after '.', got %s", p.curToken.Literal))
 			return nil
 		}
-		ident.Path = append(ident.Path, p.curToken.Literal)
+		ident.Path = append(ident.Path, nextPart)
 	}
 
 	return ident
+}
+
+func (p *Parser) parseMethodCall(receiver ast.Expression, methodName string) ast.Expression {
+	p.nextToken() // move to (
+	p.nextToken() // skip (
+
+	args := []ast.Expression{}
+	if p.curToken.Type != ast.RPAREN {
+		args = append(args, p.parseExpression(LOWEST))
+		for p.peekToken.Type == ast.COMMA {
+			p.nextToken() // move to ,
+			p.nextToken() // skip ,
+			args = append(args, p.parseExpression(LOWEST))
+		}
+
+		if p.peekToken.Type != ast.RPAREN {
+			p.addError(fmt.Sprintf("expected ')', got %s", p.peekToken.Literal))
+			return nil
+		}
+		p.nextToken() // move to )
+	}
+
+	if p.curToken.Type != ast.RPAREN {
+		p.addError(fmt.Sprintf("expected ')', got %s", p.curToken.Literal))
+		return nil
+	}
+	// p.curToken is RPAREN, leave it there. The calling function or main loop will handle advancing/precedence checks.
+
+	// Transform string methods to BinaryExpr
+	methodUpper := strings.ToUpper(methodName)
+	switch methodUpper {
+	case "CONTAINS":
+		if len(args) != 1 {
+			p.addError("contains() requires 1 argument")
+			return nil
+		}
+		return &ast.BinaryExpr{Left: receiver, Operator: ast.CONTAINS, Right: args[0]}
+	case "STARTSWITH":
+		if len(args) != 1 {
+			p.addError("startsWith() requires 1 argument")
+			return nil
+		}
+		return &ast.BinaryExpr{Left: receiver, Operator: ast.STARTSWITH, Right: args[0]}
+	case "ENDSWITH":
+		if len(args) != 1 {
+			p.addError("endsWith() requires 1 argument")
+			return nil
+		}
+		return &ast.BinaryExpr{Left: receiver, Operator: ast.ENDSWITH, Right: args[0]}
+	}
+
+	// Transform other methods to function calls (e.g., lower() -> lower(receiver))
+	switch methodName {
+	case "lower", "upper", "len":
+		return &ast.FunctionCall{
+			Name:      methodName,
+			Arguments: append([]ast.Expression{receiver}, args...),
+		}
+	}
+
+	p.addError(fmt.Sprintf("unknown method: %s", methodName))
+	return nil
+}
+
+func isKeyword(t ast.TokenType) bool {
+	switch t {
+	case ast.AND, ast.OR, ast.NOT, ast.IN, ast.CONTAINS, ast.STARTSWITH, ast.ENDSWITH, ast.TRUE, ast.FALSE:
+		return true
+	default:
+		return false
+	}
 }
 
 func (p *Parser) parseFunctionCall(name string) ast.Expression {
