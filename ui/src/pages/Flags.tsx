@@ -247,8 +247,8 @@ function CreateFlagModal({
   const [description, setDescription] = useState('');
   const [type, setType] = useState<'boolean' | 'string' | 'number' | 'json'>('boolean');
   const [variations, setVariations] = useState<VariationInput[]>([
-    { name: 'On', value: 'true' },
     { name: 'Off', value: 'false' },
+    { name: 'On', value: 'true' },
   ]);
   const [loading, setLoading] = useState(false);
   const [errorStatus, setErrorStatus] = useState<string | null>(null);
@@ -258,8 +258,8 @@ function CreateFlagModal({
     setType(newType);
     if (newType === 'boolean') {
       setVariations([
-        { name: 'On', value: 'true' },
         { name: 'Off', value: 'false' },
+        { name: 'On', value: 'true' },
       ]);
     } else if (newType === 'string') {
       setVariations([
