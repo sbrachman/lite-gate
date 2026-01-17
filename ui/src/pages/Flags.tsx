@@ -305,6 +305,7 @@ function CreateFlagModal({
               <div className="space-y-4">
                 <Input
                   label="Name"
+                  name="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
@@ -312,6 +313,7 @@ function CreateFlagModal({
                 />
                 <Input
                   label="Key"
+                  name="key"
                   value={key}
                   onChange={(e) => setKey(e.target.value)}
                   placeholder={name.toLowerCase().replace(/\s+/g, '-')}
@@ -333,6 +335,7 @@ function CreateFlagModal({
                   </label>
                   <select
                     id="flag-type"
+                    name="type"
                     value={type}
                     onChange={(e) => handleTypeChange(e.target.value as typeof type)}
                     className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
@@ -368,6 +371,7 @@ function CreateFlagModal({
                   ) : (
                     <input
                       type={type === 'number' ? 'number' : 'text'}
+                      name="defaultValue"
                       value={defaultValue}
                       onChange={(e) => setDefaultValue(e.target.value)}
                       placeholder={type === 'number' ? '0' : 'value'}

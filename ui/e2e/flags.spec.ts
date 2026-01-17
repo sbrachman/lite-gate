@@ -86,10 +86,10 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await expect(page.locator('h3')).toContainText('Add Targeting Rule');
 
     // 5. Build a condition: user.country == "US"
-    // Attribute selector is the first select in the condition row
-    await page.locator('select').nth(1).selectOption('user.country');
-    // Operator is the next select
-    await page.locator('select').nth(2).selectOption('==');
+    // Attribute selector
+    await page.locator('select[name="attribute"]').selectOption('user.country');
+    // Operator selector
+    await page.locator('select[name="operator"]').selectOption('==');
     // Value input
     await page.locator('input[placeholder="value"]').fill('US');
 
@@ -179,7 +179,7 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await page.waitForTimeout(600);
 
     // Enter the serve value (25 for premium users)
-    const serveValueInput = page.locator('input[type="number"]').first();
+    const serveValueInput = page.locator('input[name="serveValue"]');
     await serveValueInput.fill('25');
 
     // Save the rule

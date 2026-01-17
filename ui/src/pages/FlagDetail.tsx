@@ -300,6 +300,7 @@ export default function FlagDetail() {
                 <div className="flex gap-2">
                   <input
                     type="text"
+                    name="name"
                     defaultValue={flag.name}
                     onBlur={(e) => {
                       if (e.target.value !== flag.name) {
@@ -315,6 +316,7 @@ export default function FlagDetail() {
                   Description
                 </label>
                 <textarea
+                  name="description"
                   defaultValue={flag.description}
                   onBlur={(e) => {
                     if (e.target.value !== flag.description) {
@@ -342,6 +344,7 @@ export default function FlagDetail() {
                 <div className="flex flex-col gap-2">
                   {flag.type === 'boolean' ? (
                     <select
+                      name="defaultValue"
                       value={String(flag.defaultValue)}
                       onChange={(e) => handleUpdateFlag({ defaultValue: parseValue(e.target.value, flag.type) })}
                       disabled={isUpdating}
@@ -353,6 +356,7 @@ export default function FlagDetail() {
                   ) : flag.type === 'json' ? (
                     <div className="space-y-2">
                       <textarea
+                        name="defaultValue"
                         defaultValue={JSON.stringify(flag.defaultValue, null, 2)}
                         onBlur={(e) => {
                           try {
@@ -371,6 +375,7 @@ export default function FlagDetail() {
                   ) : (
                     <input
                       type={flag.type === 'number' ? 'number' : 'text'}
+                      name="defaultValue"
                       defaultValue={String(flag.defaultValue)}
                       onBlur={(e) => {
                         const val = parseValue(e.target.value, flag.type);
@@ -859,6 +864,7 @@ function AddRuleModal({
                   ) : (
                     <div>
                       <textarea
+                        name="condition"
                         value={condition}
                         onChange={(e) => {
                           setCondition(e.target.value);
@@ -907,6 +913,7 @@ function AddRuleModal({
                     ) : flag.type === 'number' ? (
                       <input
                         type="number"
+                        name="serveValue"
                         value={serveValue}
                         onChange={(e) => setServeValue(e.target.value)}
                         placeholder="Enter number value"

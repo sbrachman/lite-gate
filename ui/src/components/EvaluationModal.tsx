@@ -105,6 +105,7 @@ export default function EvaluationModal({ isOpen, onClose, target }: EvaluationM
                                         Evaluation Context (JSON)
                                     </label>
                                     <textarea
+                                        name="context"
                                         value={context}
                                         onChange={(e) => setContext(e.target.value)}
                                         rows={12}
