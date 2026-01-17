@@ -32,7 +32,7 @@ func (r *FlagRepository) Create(ctx context.Context, input domain.CreateFlagInpu
 
 	err = tx.QueryRow(ctx, `
 		INSERT INTO flags (project_id, key, name, description, type, default_value, hashing_attribute)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
 		RETURNING id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at
 	`, input.ProjectID, input.Key, input.Name, input.Description, input.Type, input.DefaultValue, input.HashingAttribute).Scan(
 		&flag.ID,
@@ -60,7 +60,7 @@ func (r *FlagRepository) Create(ctx context.Context, input domain.CreateFlagInpu
 		var valueBytes []byte
 		err = tx.QueryRow(ctx, `
 			INSERT INTO flag_variations (flag_id, name, value)
-			VALUES ($1, $2, $3)
+			VALUES ($1, $2, $3::jsonb)
 			RETURNING id, name, value
 		`, flag.ID, v.Name, v.Value).Scan(&variation.ID, &variation.Name, &valueBytes)
 		if err != nil {

@@ -351,7 +351,7 @@ func TestDiffRules(t *testing.T) {
 
 	changes := service.diffRules(before, after)
 
-	assert.Len(t, changes, 2) // condition, serveValue
+	assert.Len(t, changes, 3) // condition, rolloutPercent, variationId
 }
 
 func TestDiffRules_SegmentIDs(t *testing.T) {
