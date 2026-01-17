@@ -105,10 +105,10 @@ func (s *AuditService) LogRuleCreate(ctx context.Context, userID uuid.UUID, proj
 		EntityID:   rule.ID,
 		EntityName: rule.Name,
 		Changes: map[string]interface{}{
-			"name":       rule.Name,
-			"condition":  rule.Condition,
-			"priority":   rule.Priority,
-			"rollout":    rule.RolloutPercent,
+			"name":        rule.Name,
+			"condition":   rule.Condition,
+			"priority":    rule.Priority,
+			"rollout":     rule.RolloutPercent,
 			"variationId": rule.VariationID,
 		},
 		Metadata: map[string]interface{}{
@@ -210,6 +210,196 @@ func (s *AuditService) LogSegmentDelete(ctx context.Context, userID uuid.UUID, s
 	})
 }
 
+// LogEnvironmentCreate logs an environment creation
+func (s *AuditService) LogEnvironmentCreate(ctx context.Context, userID uuid.UUID, env *domain.Environment) {
+	s.log(ctx, domain.CreateAuditLogInput{
+		ProjectID:  &env.ProjectID,
+		UserID:     &userID,
+		Action:     domain.AuditActionCreate,
+		EntityType: domain.AuditEntityEnvironment,
+		EntityID:   env.ID,
+		EntityName: env.Name,
+		Changes: map[string]interface{}{
+			"key":  env.Key,
+			"name": env.Name,
+		},
+	})
+}
+
+// LogEnvironmentUpdate logs an environment update
+func (s *AuditService) LogEnvironmentUpdate(ctx context.Context, userID uuid.UUID, before, after *domain.Environment) {
+	changes := s.diffEnvironments(before, after)
+	if len(changes) == 0 {
+		return
+	}
+
+	s.log(ctx, domain.CreateAuditLogInput{
+		ProjectID:  &after.ProjectID,
+		UserID:     &userID,
+		Action:     domain.AuditActionUpdate,
+		EntityType: domain.AuditEntityEnvironment,
+		EntityID:   after.ID,
+		EntityName: after.Name,
+		Changes:    changes,
+	})
+}
+
+// LogEnvironmentDelete logs an environment deletion
+func (s *AuditService) LogEnvironmentDelete(ctx context.Context, userID uuid.UUID, env *domain.Environment) {
+	s.log(ctx, domain.CreateAuditLogInput{
+		ProjectID:  &env.ProjectID,
+		UserID:     &userID,
+		Action:     domain.AuditActionDelete,
+		EntityType: domain.AuditEntityEnvironment,
+		EntityID:   env.ID,
+		EntityName: env.Name,
+		Changes: map[string]interface{}{
+			"key":  env.Key,
+			"name": env.Name,
+		},
+	})
+}
+
+// LogProjectCreate logs a project creation
+func (s *AuditService) LogProjectCreate(ctx context.Context, userID uuid.UUID, project *domain.Project) {
+	s.log(ctx, domain.CreateAuditLogInput{
+		ProjectID:  &project.ID,
+		UserID:     &userID,
+		Action:     domain.AuditActionCreate,
+		EntityType: domain.AuditEntityProject,
+		EntityID:   project.ID,
+		EntityName: project.Name,
+		Changes: map[string]interface{}{
+			"name": project.Name,
+		},
+	})
+}
+
+// LogProjectUpdate logs a project update
+func (s *AuditService) LogProjectUpdate(ctx context.Context, userID uuid.UUID, before, after *domain.Project) {
+	changes := s.diffProjects(before, after)
+	if len(changes) == 0 {
+		return
+	}
+
+	s.log(ctx, domain.CreateAuditLogInput{
+		ProjectID:  &after.ID,
+		UserID:     &userID,
+		Action:     domain.AuditActionUpdate,
+		EntityType: domain.AuditEntityProject,
+		EntityID:   after.ID,
+		EntityName: after.Name,
+		Changes:    changes,
+	})
+}
+
+// LogProjectDelete logs a project deletion
+func (s *AuditService) LogProjectDelete(ctx context.Context, userID uuid.UUID, project *domain.Project) {
+	s.log(ctx, domain.CreateAuditLogInput{
+		ProjectID:  &project.ID,
+		UserID:     &userID,
+		Action:     domain.AuditActionDelete,
+		EntityType: domain.AuditEntityProject,
+		EntityID:   project.ID,
+		EntityName: project.Name,
+		Changes: map[string]interface{}{
+			"name": project.Name,
+		},
+	})
+}
+
+// LogOrganizationCreate logs an organization creation
+func (s *AuditService) LogOrganizationCreate(ctx context.Context, userID uuid.UUID, org *domain.Organization) {
+	s.log(ctx, domain.CreateAuditLogInput{
+		UserID:     &userID,
+		Action:     domain.AuditActionCreate,
+		EntityType: domain.AuditEntityOrganization,
+		EntityID:   org.ID,
+		EntityName: org.Name,
+		Changes: map[string]interface{}{
+			"name": org.Name,
+			"slug": org.Slug,
+		},
+	})
+}
+
+// LogOrganizationUpdate logs an organization update
+func (s *AuditService) LogOrganizationUpdate(ctx context.Context, userID uuid.UUID, before, after *domain.Organization) {
+	changes := s.diffOrganizations(before, after)
+	if len(changes) == 0 {
+		return
+	}
+
+	s.log(ctx, domain.CreateAuditLogInput{
+		UserID:     &userID,
+		Action:     domain.AuditActionUpdate,
+		EntityType: domain.AuditEntityOrganization,
+		EntityID:   after.ID,
+		EntityName: after.Name,
+		Changes:    changes,
+	})
+}
+
+// LogOrganizationDelete logs an organization deletion
+func (s *AuditService) LogOrganizationDelete(ctx context.Context, userID uuid.UUID, org *domain.Organization) {
+	s.log(ctx, domain.CreateAuditLogInput{
+		UserID:     &userID,
+		Action:     domain.AuditActionDelete,
+		EntityType: domain.AuditEntityOrganization,
+		EntityID:   org.ID,
+		EntityName: org.Name,
+		Changes: map[string]interface{}{
+			"name": org.Name,
+			"slug": org.Slug,
+		},
+	})
+}
+
+// LogOrganizationMemberAdd logs adding a member to an organization
+func (s *AuditService) LogOrganizationMemberAdd(ctx context.Context, userID uuid.UUID, orgID uuid.UUID, orgName string, memberUserID uuid.UUID, role domain.OrganizationRole) {
+	s.log(ctx, domain.CreateAuditLogInput{
+		UserID:     &userID,
+		Action:     "member_add",
+		EntityType: domain.AuditEntityOrganization,
+		EntityID:   orgID,
+		EntityName: orgName,
+		Changes: map[string]interface{}{
+			"userId": memberUserID.String(),
+			"role":   role,
+		},
+	})
+}
+
+// LogOrganizationMemberRoleUpdate logs updating a member's role
+func (s *AuditService) LogOrganizationMemberRoleUpdate(ctx context.Context, userID uuid.UUID, orgID uuid.UUID, orgName string, memberUserID uuid.UUID, oldRole, newRole domain.OrganizationRole) {
+	s.log(ctx, domain.CreateAuditLogInput{
+		UserID:     &userID,
+		Action:     "member_role_update",
+		EntityType: domain.AuditEntityOrganization,
+		EntityID:   orgID,
+		EntityName: orgName,
+		Changes: map[string]interface{}{
+			"userId":  memberUserID.String(),
+			"oldRole": oldRole,
+			"newRole": newRole,
+		},
+	})
+}
+
+// LogOrganizationMemberRemove logs removing a member from an organization
+func (s *AuditService) LogOrganizationMemberRemove(ctx context.Context, userID uuid.UUID, orgID uuid.UUID, orgName string, memberUserID uuid.UUID) {
+	s.log(ctx, domain.CreateAuditLogInput{
+		UserID:     &userID,
+		Action:     "member_remove",
+		EntityType: domain.AuditEntityOrganization,
+		EntityID:   orgID,
+		EntityName: orgName,
+		Changes: map[string]interface{}{
+			"userId": memberUserID.String(),
+		},
+	})
+}
+
 // log creates an audit log entry
 func (s *AuditService) log(ctx context.Context, input domain.CreateAuditLogInput) {
 	_, err := s.auditRepo.Create(ctx, input)
@@ -286,6 +476,45 @@ func (s *AuditService) diffSegments(before, after *domain.Segment) domain.AuditC
 	}
 	if before.Description != after.Description {
 		changes = append(changes, domain.AuditChange{Field: "description", OldValue: before.Description, NewValue: after.Description})
+	}
+
+	return changes
+}
+
+// diffEnvironments returns changes between two environments
+func (s *AuditService) diffEnvironments(before, after *domain.Environment) domain.AuditChanges {
+	var changes domain.AuditChanges
+
+	if before.Name != after.Name {
+		changes = append(changes, domain.AuditChange{Field: "name", OldValue: before.Name, NewValue: after.Name})
+	}
+	if before.Key != after.Key {
+		changes = append(changes, domain.AuditChange{Field: "key", OldValue: before.Key, NewValue: after.Key})
+	}
+
+	return changes
+}
+
+// diffProjects returns changes between two projects
+func (s *AuditService) diffProjects(before, after *domain.Project) domain.AuditChanges {
+	var changes domain.AuditChanges
+
+	if before.Name != after.Name {
+		changes = append(changes, domain.AuditChange{Field: "name", OldValue: before.Name, NewValue: after.Name})
+	}
+
+	return changes
+}
+
+// diffOrganizations returns changes between two organizations
+func (s *AuditService) diffOrganizations(before, after *domain.Organization) domain.AuditChanges {
+	var changes domain.AuditChanges
+
+	if before.Name != after.Name {
+		changes = append(changes, domain.AuditChange{Field: "name", OldValue: before.Name, NewValue: after.Name})
+	}
+	if before.Slug != after.Slug {
+		changes = append(changes, domain.AuditChange{Field: "slug", OldValue: before.Slug, NewValue: after.Slug})
 	}
 
 	return changes

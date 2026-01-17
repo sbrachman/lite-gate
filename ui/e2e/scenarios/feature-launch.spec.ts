@@ -74,8 +74,8 @@ test.describe('Scenario 1: Feature Launch Lifecycle', () => {
             // Name the rule
             await page.getByPlaceholder('e.g., Premium US Users').fill('Internal Users');
 
-            // Select 'On' variation
-            await page.selectOption('select', { label: 'On (true)' });
+            // Select 'On' variation using ServeValue checkbox
+            await page.locator('#serveValue').check();
 
             // Save Rule
             await page.getByRole('button', { name: 'Create' }).click();

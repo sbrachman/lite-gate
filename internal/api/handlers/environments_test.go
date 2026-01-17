@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/litegate/lite-gate/internal/domain"
+	"github.com/litegate/lite-gate/internal/service"
 	"github.com/litegate/lite-gate/testutil/mocks"
 	"github.com/stretchr/testify/assert"
 )
@@ -27,7 +28,6 @@ func TestEnvironmentHandler_ListByProject(t *testing.T) {
 			SDKKey:    "sdk-key-prod",
 			ClientKey: "client-key-prod",
 			CreatedAt: time.Now(),
-			
 		},
 		{
 			ID:        uuid.New(),
@@ -37,7 +37,6 @@ func TestEnvironmentHandler_ListByProject(t *testing.T) {
 			SDKKey:    "sdk-key-dev",
 			ClientKey: "client-key-dev",
 			CreatedAt: time.Now(),
-			
 		},
 	}
 
@@ -47,7 +46,9 @@ func TestEnvironmentHandler_ListByProject(t *testing.T) {
 			return envs, nil
 		},
 	}
-	handler := NewEnvironmentHandler(repo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewEnvironmentHandler(repo, auditService)
 
 	req := httptest.NewRequest("GET", "/projects/"+projectID.String()+"/environments", nil)
 	rctx := chi.NewRouteContext()
@@ -67,7 +68,9 @@ func TestEnvironmentHandler_ListByProject(t *testing.T) {
 
 func TestEnvironmentHandler_ListByProject_InvalidProjectID(t *testing.T) {
 	repo := &mocks.MockEnvironmentRepository{}
-	handler := NewEnvironmentHandler(repo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewEnvironmentHandler(repo, auditService)
 
 	req := httptest.NewRequest("GET", "/projects/invalid-uuid/environments", nil)
 	rctx := chi.NewRouteContext()
@@ -94,11 +97,12 @@ func TestEnvironmentHandler_Create(t *testing.T) {
 				SDKKey:    "generated-sdk-key",
 				ClientKey: "generated-client-key",
 				CreatedAt: time.Now(),
-				
 			}, nil
 		},
 	}
-	handler := NewEnvironmentHandler(repo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewEnvironmentHandler(repo, auditService)
 
 	body := domain.CreateEnvironmentInput{
 		Name: "Staging",
@@ -126,7 +130,9 @@ func TestEnvironmentHandler_Create(t *testing.T) {
 
 func TestEnvironmentHandler_Create_InvalidJSON(t *testing.T) {
 	repo := &mocks.MockEnvironmentRepository{}
-	handler := NewEnvironmentHandler(repo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewEnvironmentHandler(repo, auditService)
 
 	req := httptest.NewRequest("POST", "/projects/"+uuid.New().String()+"/environments", bytes.NewReader([]byte("invalid json")))
 	req.Header.Set("Content-Type", "application/json")
@@ -154,11 +160,12 @@ func TestEnvironmentHandler_Get(t *testing.T) {
 				SDKKey:    "sdk-key",
 				ClientKey: "client-key",
 				CreatedAt: time.Now(),
-				
 			}, nil
 		},
 	}
-	handler := NewEnvironmentHandler(repo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewEnvironmentHandler(repo, auditService)
 
 	req := httptest.NewRequest("GET", "/environments/"+envID.String(), nil)
 	rctx := chi.NewRouteContext()
@@ -182,7 +189,9 @@ func TestEnvironmentHandler_Get_NotFound(t *testing.T) {
 			return nil, domain.ErrNotFound
 		},
 	}
-	handler := NewEnvironmentHandler(repo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewEnvironmentHandler(repo, auditService)
 
 	req := httptest.NewRequest("GET", "/environments/"+uuid.New().String(), nil)
 	rctx := chi.NewRouteContext()
@@ -197,7 +206,9 @@ func TestEnvironmentHandler_Get_NotFound(t *testing.T) {
 
 func TestEnvironmentHandler_Get_InvalidID(t *testing.T) {
 	repo := &mocks.MockEnvironmentRepository{}
-	handler := NewEnvironmentHandler(repo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewEnvironmentHandler(repo, auditService)
 
 	req := httptest.NewRequest("GET", "/environments/invalid-uuid", nil)
 	rctx := chi.NewRouteContext()
@@ -215,6 +226,9 @@ func TestEnvironmentHandler_Update(t *testing.T) {
 	projectID := uuid.New()
 
 	repo := &mocks.MockEnvironmentRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Environment, error) {
+			return &domain.Environment{ID: id, ProjectID: projectID, Name: "Before Name"}, nil
+		},
 		UpdateFunc: func(ctx context.Context, id uuid.UUID, input domain.UpdateEnvironmentInput) (*domain.Environment, error) {
 			return &domain.Environment{
 				ID:        envID,
@@ -224,11 +238,12 @@ func TestEnvironmentHandler_Update(t *testing.T) {
 				SDKKey:    "sdk-key",
 				ClientKey: "client-key",
 				CreatedAt: time.Now(),
-				
 			}, nil
 		},
 	}
-	handler := NewEnvironmentHandler(repo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewEnvironmentHandler(repo, auditService)
 
 	newName := "Updated Production"
 	body := domain.UpdateEnvironmentInput{
@@ -258,13 +273,18 @@ func TestEnvironmentHandler_Delete(t *testing.T) {
 	deleteCalled := false
 
 	repo := &mocks.MockEnvironmentRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Environment, error) {
+			return &domain.Environment{ID: id, ProjectID: uuid.New(), Name: "To Delete"}, nil
+		},
 		DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
 			assert.Equal(t, envID, id)
 			deleteCalled = true
 			return nil
 		},
 	}
-	handler := NewEnvironmentHandler(repo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewEnvironmentHandler(repo, auditService)
 
 	req := httptest.NewRequest("DELETE", "/environments/"+envID.String(), nil)
 	rctx := chi.NewRouteContext()
@@ -280,11 +300,16 @@ func TestEnvironmentHandler_Delete(t *testing.T) {
 
 func TestEnvironmentHandler_Delete_NotFound(t *testing.T) {
 	repo := &mocks.MockEnvironmentRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Environment, error) {
+			return nil, domain.ErrNotFound
+		},
 		DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
 			return domain.ErrNotFound
 		},
 	}
-	handler := NewEnvironmentHandler(repo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewEnvironmentHandler(repo, auditService)
 
 	req := httptest.NewRequest("DELETE", "/environments/"+uuid.New().String(), nil)
 	rctx := chi.NewRouteContext()
@@ -302,6 +327,9 @@ func TestEnvironmentHandler_RotateSDKKey(t *testing.T) {
 	projectID := uuid.New()
 
 	repo := &mocks.MockEnvironmentRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Environment, error) {
+			return &domain.Environment{ID: id, ProjectID: projectID, Name: "Before Rotate"}, nil
+		},
 		RotateSDKKeyFunc: func(ctx context.Context, id uuid.UUID) (*domain.Environment, error) {
 			return &domain.Environment{
 				ID:        envID,
@@ -311,11 +339,12 @@ func TestEnvironmentHandler_RotateSDKKey(t *testing.T) {
 				SDKKey:    "new-rotated-sdk-key",
 				ClientKey: "client-key",
 				CreatedAt: time.Now(),
-				
 			}, nil
 		},
 	}
-	handler := NewEnvironmentHandler(repo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewEnvironmentHandler(repo, auditService)
 
 	req := httptest.NewRequest("POST", "/environments/"+envID.String()+"/rotate-key", nil)
 	rctx := chi.NewRouteContext()
@@ -335,7 +364,9 @@ func TestEnvironmentHandler_RotateSDKKey(t *testing.T) {
 
 func TestEnvironmentHandler_RotateSDKKey_InvalidID(t *testing.T) {
 	repo := &mocks.MockEnvironmentRepository{}
-	handler := NewEnvironmentHandler(repo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewEnvironmentHandler(repo, auditService)
 
 	req := httptest.NewRequest("POST", "/environments/invalid-uuid/rotate-key", nil)
 	rctx := chi.NewRouteContext()

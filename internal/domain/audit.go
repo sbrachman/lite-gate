@@ -21,11 +21,12 @@ const (
 type AuditEntityType string
 
 const (
-	AuditEntityProject     AuditEntityType = "project"
-	AuditEntityEnvironment AuditEntityType = "environment"
-	AuditEntityFlag        AuditEntityType = "flag"
-	AuditEntityRule        AuditEntityType = "rule"
-	AuditEntitySegment     AuditEntityType = "segment"
+	AuditEntityOrganization AuditEntityType = "organization"
+	AuditEntityProject      AuditEntityType = "project"
+	AuditEntityEnvironment  AuditEntityType = "environment"
+	AuditEntityFlag         AuditEntityType = "flag"
+	AuditEntityRule         AuditEntityType = "rule"
+	AuditEntitySegment      AuditEntityType = "segment"
 )
 
 // AuditLog represents an audit log entry

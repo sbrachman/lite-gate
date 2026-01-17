@@ -41,8 +41,7 @@ test.describe('Scenario 2: Advanced Segmentation Strategy', () => {
             await row2.locator('select').first().selectOption({ label: 'Custom Attribute...' });
             await page.getByPlaceholder('attribute.path').fill('user.subscription_tier');
             await row2.locator('select').last().selectOption({ label: 'equals' });
-            await row2.locator('input').last().fill('platinum');
-            await page.keyboard.press('Tab');
+            await row2.getByPlaceholder('value').fill('platinum');
             await page.waitForTimeout(500);
 
             await page.getByRole('button', { name: /Create Segment|Save Changes/ }).last().click({ force: true });
@@ -72,8 +71,8 @@ test.describe('Scenario 2: Advanced Segmentation Strategy', () => {
             await conditionRow.locator('select').first().selectOption('segment');
             await conditionRow.locator('select').last().selectOption({ label: 'Beta Testers' });
 
-            // Select 'On' variation
-            await page.locator('select').filter({ hasText: 'On (true)' }).selectOption({ label: 'On (true)' });
+            // Select 'On' variation using ServeValue checkbox
+            await page.locator('#serveValue').check();
 
             // Debug: Check condition rows and generated CEL
             const rowCount = await page.locator('.flex.items-center.gap-2.bg-white').count();
