@@ -376,4 +376,170 @@ func TestEvaluateFlagInternal(t *testing.T) {
 		assert.Equal(t, "rule_match", result.Reason)
 		ruleRepo.AssertExpectations(t)
 	})
+
+	t.Run("ServeValue Returns Inline Value Instead Of Variation", func(t *testing.T) {
+		// This test verifies that when a rule has ServeValue set,
+		// it returns that value directly instead of looking up the variation
+		ruleID := uuid.New()
+		rules := []domain.Rule{
+			{
+				ID:         ruleID,
+				Condition:  "user.country == 'US'",
+				ServeValue: float64(42), // Inline numeric value
+				// Note: VariationID is not set
+			},
+		}
+
+		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
+
+		evalCtx := createUserCtx("user-1", map[string]interface{}{"country": "US"})
+
+		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
+		assert.NoError(t, err)
+		assert.Equal(t, float64(42), result.Value, "Should return the inline ServeValue")
+		assert.Equal(t, "rule_match", result.Reason)
+		assert.Equal(t, &ruleID, result.RuleID, "RuleID should be set")
+		ruleRepo.AssertExpectations(t)
+	})
+
+	t.Run("ServeValue With String Value", func(t *testing.T) {
+		ruleID := uuid.New()
+		rules := []domain.Rule{
+			{
+				ID:         ruleID,
+				Condition:  "true",
+				ServeValue: "premium-banner", // Inline string value
+			},
+		}
+
+		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
+
+		evalCtx := createUserCtx("user-1", nil)
+
+		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
+		assert.NoError(t, err)
+		assert.Equal(t, "premium-banner", result.Value, "Should return the inline string ServeValue")
+		assert.Equal(t, "rule_match", result.Reason)
+		ruleRepo.AssertExpectations(t)
+	})
+
+	t.Run("ServeValue With Boolean Value", func(t *testing.T) {
+		ruleID := uuid.New()
+		rules := []domain.Rule{
+			{
+				ID:         ruleID,
+				Condition:  "user.is_beta == true",
+				ServeValue: true, // Inline boolean value
+			},
+		}
+
+		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
+
+		evalCtx := createUserCtx("user-1", map[string]interface{}{"is_beta": true})
+
+		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
+		assert.NoError(t, err)
+		assert.Equal(t, true, result.Value, "Should return the inline boolean ServeValue")
+		assert.Equal(t, "rule_match", result.Reason)
+		ruleRepo.AssertExpectations(t)
+	})
+
+	t.Run("ServeValue With JSON Object Value", func(t *testing.T) {
+		ruleID := uuid.New()
+		jsonValue := map[string]interface{}{
+			"theme":  "dark",
+			"layout": "compact",
+		}
+		rules := []domain.Rule{
+			{
+				ID:         ruleID,
+				Condition:  "true",
+				ServeValue: jsonValue, // Inline JSON object
+			},
+		}
+
+		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
+
+		evalCtx := createUserCtx("user-1", nil)
+
+		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
+		assert.NoError(t, err)
+		assert.Equal(t, jsonValue, result.Value, "Should return the inline JSON ServeValue")
+		assert.Equal(t, "rule_match", result.Reason)
+		ruleRepo.AssertExpectations(t)
+	})
+
+	t.Run("RuleName Populated On Match", func(t *testing.T) {
+		// This test verifies that when a rule matches, the RuleName is populated
+		ruleID := uuid.New()
+		rules := []domain.Rule{
+			{
+				ID:          ruleID,
+				Name:        "Premium US Users",
+				Condition:   "user.country == 'US'",
+				VariationID: variationAID,
+			},
+		}
+
+		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
+
+		evalCtx := createUserCtx("user-1", map[string]interface{}{"country": "US"})
+
+		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
+		assert.NoError(t, err)
+		assert.Equal(t, "rule_match", result.Reason)
+		assert.Equal(t, &ruleID, result.RuleID, "RuleID should be set")
+		assert.NotNil(t, result.RuleName, "RuleName should be set when rule has a name")
+		assert.Equal(t, "Premium US Users", *result.RuleName, "RuleName should match the rule's name")
+		ruleRepo.AssertExpectations(t)
+	})
+
+	t.Run("RuleName Not Set When Rule Has No Name", func(t *testing.T) {
+		// This test verifies that RuleName is nil when the rule has no name
+		ruleID := uuid.New()
+		rules := []domain.Rule{
+			{
+				ID:          ruleID,
+				Name:        "", // Empty name
+				Condition:   "true",
+				VariationID: variationAID,
+			},
+		}
+
+		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
+
+		evalCtx := createUserCtx("user-1", nil)
+
+		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
+		assert.NoError(t, err)
+		assert.Equal(t, "rule_match", result.Reason)
+		assert.Equal(t, &ruleID, result.RuleID, "RuleID should be set")
+		assert.Nil(t, result.RuleName, "RuleName should be nil when rule has no name")
+		ruleRepo.AssertExpectations(t)
+	})
+
+	t.Run("ServeValue Preferred Over VariationID", func(t *testing.T) {
+		// When both ServeValue and VariationID are set, ServeValue should take precedence
+		ruleID := uuid.New()
+		rules := []domain.Rule{
+			{
+				ID:          ruleID,
+				Condition:   "true",
+				ServeValue:  "inline-value",
+				VariationID: variationAID, // This would return 'true' if used
+			},
+		}
+
+		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
+
+		evalCtx := createUserCtx("user-1", nil)
+
+		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
+		assert.NoError(t, err)
+		assert.Equal(t, "inline-value", result.Value, "ServeValue should take precedence over VariationID")
+		assert.Equal(t, "rule_match", result.Reason)
+		// VariationID/Name should not be set when using ServeValue
+		assert.Nil(t, result.VariationID, "VariationID should not be set when using ServeValue")
+		ruleRepo.AssertExpectations(t)
+	})
 }

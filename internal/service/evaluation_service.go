@@ -162,6 +162,9 @@ func (s *EvaluationService) evaluateFlagInternal(
 
 	if matchedRule != nil {
 		result.RuleID = &matchedRule.ID
+		if matchedRule.Name != "" {
+			result.RuleName = &matchedRule.Name
+		}
 		result.Reason = "rule_match"
 
 		// Prefer ServeValue (inline value) over VariationID lookup

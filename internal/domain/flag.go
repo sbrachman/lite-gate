@@ -109,5 +109,6 @@ type FlagEvaluation struct {
 	VariationID   *uuid.UUID  `json:"variationId,omitempty"`
 	VariationName *string     `json:"variationName,omitempty"`
 	RuleID        *uuid.UUID  `json:"ruleId,omitempty"`
+	RuleName      *string     `json:"ruleName,omitempty"`
 	Reason        string      `json:"reason"` // "default", "rule_match", "disabled"
 }

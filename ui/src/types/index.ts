@@ -79,7 +79,8 @@ export interface Rule {
   priority: number;
   name: string;
   condition: string;
-  variationId: string;
+  serveValue?: unknown;
+  variationId?: string;
   rolloutPercent?: number;
   segmentIds?: string[];
   createdAt: string;

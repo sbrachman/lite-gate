@@ -18,6 +18,15 @@ function cn(...inputs: any[]) {
   return twMerge(clsx(inputs));
 }
 
+// Format serve value for display based on flag type
+function formatServeValue(value: unknown, _flagType?: string): string {
+  if (value === null || value === undefined) return 'Unknown';
+  if (typeof value === 'boolean') return value ? 'True' : 'False';
+  if (typeof value === 'number') return value.toString();
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
 export default function FlagDetail() {
   const { id } = useParams<{ id: string }>();
   const [flag, setFlag] = useState<FlagWithEnv | null>(null);
@@ -381,7 +390,11 @@ export default function FlagDetail() {
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold text-gray-500 uppercase tracking-wider w-12">Then</span>
                           <span className="text-sm text-gray-900">
-                            Serve <strong className="font-semibold text-primary-600">{variations.find((v) => v.id === rule.variationId)?.name || 'Unknown'}</strong>
+                            Serve <strong className="font-semibold text-primary-600">
+                              {rule.serveValue !== null && rule.serveValue !== undefined
+                                ? formatServeValue(rule.serveValue, flag.type)
+                                : variations.find((v) => v.id === rule.variationId)?.name || 'Unknown'}
+                            </strong>
                             {rule.rolloutPercent !== undefined && (
                               <span className="ml-1 text-gray-500">(to {rule.rolloutPercent}% of users)</span>
                             )}
