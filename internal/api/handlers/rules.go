@@ -5,21 +5,31 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/litegate/lite-gate/internal/api/middleware"
 	"github.com/litegate/lite-gate/internal/api/response"
 	"github.com/litegate/lite-gate/internal/domain"
 	"github.com/litegate/lite-gate/internal/engine"
 	"github.com/litegate/lite-gate/internal/repository"
+	"github.com/litegate/lite-gate/internal/service"
 )
 
 type RuleHandler struct {
-	ruleRepo repository.RuleRepository
-	engine   *engine.Engine
+	ruleRepo     repository.RuleRepository
+	flagRepo     repository.FlagRepository
+	auditService *service.AuditService
+	engine       *engine.Engine
 }
 
-func NewRuleHandler(ruleRepo repository.RuleRepository) *RuleHandler {
+func NewRuleHandler(
+	ruleRepo repository.RuleRepository,
+	flagRepo repository.FlagRepository,
+	auditService *service.AuditService,
+) *RuleHandler {
 	return &RuleHandler{
-		ruleRepo: ruleRepo,
-		engine:   engine.New(),
+		ruleRepo:     ruleRepo,
+		flagRepo:     flagRepo,
+		auditService: auditService,
+		engine:       engine.New(),
 	}
 }
 
@@ -89,6 +99,13 @@ func (h *RuleHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Log audit
+	if userID, ok := middleware.GetUserID(r.Context()); ok {
+		if flag, err := h.flagRepo.GetByID(r.Context(), rule.FlagID); err == nil {
+			h.auditService.LogRuleCreate(r.Context(), userID, flag.ProjectID, rule)
+		}
+	}
+
 	response.JSON(w, http.StatusCreated, rule)
 }
 
@@ -129,10 +146,24 @@ func (h *RuleHandler) Update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Get before state for audit
+	before, err := h.ruleRepo.GetByID(r.Context(), id)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
 	rule, err := h.ruleRepo.Update(r.Context(), id, input)
 	if err != nil {
 		response.Error(w, err)
 		return
+	}
+
+	// Log audit
+	if userID, ok := middleware.GetUserID(r.Context()); ok {
+		if flag, err := h.flagRepo.GetByID(r.Context(), rule.FlagID); err == nil {
+			h.auditService.LogRuleUpdate(r.Context(), userID, flag.ProjectID, before, rule)
+		}
 	}
 
 	response.JSON(w, http.StatusOK, rule)
@@ -145,9 +176,23 @@ func (h *RuleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Get rule for audit before deleting
+	rule, err := h.ruleRepo.GetByID(r.Context(), id)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
 	if err := h.ruleRepo.Delete(r.Context(), id); err != nil {
 		response.Error(w, err)
 		return
+	}
+
+	// Log audit
+	if userID, ok := middleware.GetUserID(r.Context()); ok {
+		if flag, err := h.flagRepo.GetByID(r.Context(), rule.FlagID); err == nil {
+			h.auditService.LogRuleDelete(r.Context(), userID, flag.ProjectID, rule)
+		}
 	}
 
 	response.JSON(w, http.StatusNoContent, nil)
