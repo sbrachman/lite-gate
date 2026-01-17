@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 
+	"github.com/litegate/lite-gate/internal/api/middleware"
 	"github.com/litegate/lite-gate/internal/api/response"
 	"github.com/litegate/lite-gate/internal/domain"
 	"github.com/litegate/lite-gate/internal/engine"
@@ -12,16 +13,22 @@ import (
 )
 
 type SegmentHandler struct {
-	segmentRepo repository.SegmentRepository
-	evalService service.IEvaluationService
-	engine      *engine.Engine
+	segmentRepo  repository.SegmentRepository
+	auditService *service.AuditService
+	evalService  service.IEvaluationService
+	engine       *engine.Engine
 }
 
-func NewSegmentHandler(segmentRepo repository.SegmentRepository, evalService service.IEvaluationService) *SegmentHandler {
+func NewSegmentHandler(
+	segmentRepo repository.SegmentRepository,
+	auditService *service.AuditService,
+	evalService service.IEvaluationService,
+) *SegmentHandler {
 	return &SegmentHandler{
-		segmentRepo: segmentRepo,
-		evalService: evalService,
-		engine:      engine.New(),
+		segmentRepo:  segmentRepo,
+		auditService: auditService,
+		evalService:  evalService,
+		engine:       engine.New(),
 	}
 }
 
@@ -73,6 +80,11 @@ func (h *SegmentHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Log audit
+	if userID, ok := middleware.GetUserID(r.Context()); ok {
+		h.auditService.LogSegmentCreate(r.Context(), userID, segment)
+	}
+
 	response.JSON(w, http.StatusCreated, segment)
 }
 
@@ -113,10 +125,22 @@ func (h *SegmentHandler) Update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Get current version for audit log diff
+	before, err := h.segmentRepo.GetByID(r.Context(), id)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
 	segment, err := h.segmentRepo.Update(r.Context(), id, input)
 	if err != nil {
 		response.Error(w, err)
 		return
+	}
+
+	// Log audit
+	if userID, ok := middleware.GetUserID(r.Context()); ok {
+		h.auditService.LogSegmentUpdate(r.Context(), userID, before, segment)
 	}
 
 	response.JSON(w, http.StatusOK, segment)
@@ -128,9 +152,21 @@ func (h *SegmentHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Get segment for audit before deleting
+	segment, err := h.segmentRepo.GetByID(r.Context(), id)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
 	if err := h.segmentRepo.Delete(r.Context(), id); err != nil {
 		response.Error(w, err)
 		return
+	}
+
+	// Log audit
+	if userID, ok := middleware.GetUserID(r.Context()); ok {
+		h.auditService.LogSegmentDelete(r.Context(), userID, segment)
 	}
 
 	response.JSON(w, http.StatusNoContent, nil)

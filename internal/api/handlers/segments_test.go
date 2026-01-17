@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/litegate/lite-gate/internal/domain"
+	"github.com/litegate/lite-gate/internal/service"
 	"github.com/litegate/lite-gate/testutil/mocks"
 	"github.com/stretchr/testify/assert"
 )
@@ -43,7 +44,9 @@ func TestSegmentHandler_ListByProject(t *testing.T) {
 			return segments, nil
 		},
 	}
-	handler := NewSegmentHandler(repo, nil)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewSegmentHandler(repo, auditService, nil)
 
 	req := httptest.NewRequest("GET", "/projects/"+projectID.String()+"/segments", nil)
 	rctx := chi.NewRouteContext()
@@ -63,7 +66,9 @@ func TestSegmentHandler_ListByProject(t *testing.T) {
 
 func TestSegmentHandler_ListByProject_InvalidProjectID(t *testing.T) {
 	repo := &mocks.MockSegmentRepository{}
-	handler := NewSegmentHandler(repo, nil)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewSegmentHandler(repo, auditService, nil)
 
 	req := httptest.NewRequest("GET", "/projects/invalid-uuid/segments", nil)
 	rctx := chi.NewRouteContext()
@@ -92,7 +97,9 @@ func TestSegmentHandler_Create(t *testing.T) {
 			}, nil
 		},
 	}
-	handler := NewSegmentHandler(repo, nil)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewSegmentHandler(repo, auditService, nil)
 
 	body := domain.CreateSegmentInput{
 		Name:  "Beta Users",
@@ -121,7 +128,9 @@ func TestSegmentHandler_Create(t *testing.T) {
 
 func TestSegmentHandler_Create_InvalidJSON(t *testing.T) {
 	repo := &mocks.MockSegmentRepository{}
-	handler := NewSegmentHandler(repo, nil)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewSegmentHandler(repo, auditService, nil)
 
 	req := httptest.NewRequest("POST", "/projects/"+uuid.New().String()+"/segments", bytes.NewReader([]byte("invalid json")))
 	req.Header.Set("Content-Type", "application/json")
@@ -151,7 +160,9 @@ func TestSegmentHandler_Create_WithValidCondition(t *testing.T) {
 			}, nil
 		},
 	}
-	handler := NewSegmentHandler(repo, nil)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewSegmentHandler(repo, auditService, nil)
 
 	body := domain.CreateSegmentInput{
 		Name: "Beta Users",
@@ -178,7 +189,9 @@ func TestSegmentHandler_Create_InvalidCondition(t *testing.T) {
 	projectID := uuid.New()
 
 	repo := &mocks.MockSegmentRepository{}
-	handler := NewSegmentHandler(repo, nil)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewSegmentHandler(repo, auditService, nil)
 
 	body := domain.CreateSegmentInput{
 		Name: "Beta Users",
@@ -217,7 +230,9 @@ func TestSegmentHandler_Get(t *testing.T) {
 			}, nil
 		},
 	}
-	handler := NewSegmentHandler(repo, nil)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewSegmentHandler(repo, auditService, nil)
 
 	req := httptest.NewRequest("GET", "/segments/"+segmentID.String(), nil)
 	rctx := chi.NewRouteContext()
@@ -241,7 +256,9 @@ func TestSegmentHandler_Get_NotFound(t *testing.T) {
 			return nil, domain.ErrNotFound
 		},
 	}
-	handler := NewSegmentHandler(repo, nil)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewSegmentHandler(repo, auditService, nil)
 
 	req := httptest.NewRequest("GET", "/segments/"+uuid.New().String(), nil)
 	rctx := chi.NewRouteContext()
@@ -256,7 +273,9 @@ func TestSegmentHandler_Get_NotFound(t *testing.T) {
 
 func TestSegmentHandler_Get_InvalidID(t *testing.T) {
 	repo := &mocks.MockSegmentRepository{}
-	handler := NewSegmentHandler(repo, nil)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewSegmentHandler(repo, auditService, nil)
 
 	req := httptest.NewRequest("GET", "/segments/invalid-uuid", nil)
 	rctx := chi.NewRouteContext()
@@ -274,6 +293,9 @@ func TestSegmentHandler_Update(t *testing.T) {
 	projectID := uuid.New()
 
 	repo := &mocks.MockSegmentRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Segment, error) {
+			return &domain.Segment{ID: id, Name: "Before Name"}, nil
+		},
 		UpdateFunc: func(ctx context.Context, id uuid.UUID, input domain.UpdateSegmentInput) (*domain.Segment, error) {
 			return &domain.Segment{
 				ID:        segmentID,
@@ -285,7 +307,9 @@ func TestSegmentHandler_Update(t *testing.T) {
 			}, nil
 		},
 	}
-	handler := NewSegmentHandler(repo, nil)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewSegmentHandler(repo, auditService, nil)
 
 	newName := "Updated Beta Users"
 	body := domain.UpdateSegmentInput{
@@ -315,13 +339,18 @@ func TestSegmentHandler_Delete(t *testing.T) {
 	deleteCalled := false
 
 	repo := &mocks.MockSegmentRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Segment, error) {
+			return &domain.Segment{ID: id, Name: "To Delete"}, nil
+		},
 		DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
 			assert.Equal(t, segmentID, id)
 			deleteCalled = true
 			return nil
 		},
 	}
-	handler := NewSegmentHandler(repo, nil)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewSegmentHandler(repo, auditService, nil)
 
 	req := httptest.NewRequest("DELETE", "/segments/"+segmentID.String(), nil)
 	rctx := chi.NewRouteContext()
@@ -337,11 +366,16 @@ func TestSegmentHandler_Delete(t *testing.T) {
 
 func TestSegmentHandler_Delete_NotFound(t *testing.T) {
 	repo := &mocks.MockSegmentRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Segment, error) {
+			return nil, domain.ErrNotFound
+		},
 		DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
 			return domain.ErrNotFound
 		},
 	}
-	handler := NewSegmentHandler(repo, nil)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewSegmentHandler(repo, auditService, nil)
 
 	req := httptest.NewRequest("DELETE", "/segments/"+uuid.New().String(), nil)
 	rctx := chi.NewRouteContext()

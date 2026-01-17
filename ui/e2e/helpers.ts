@@ -24,6 +24,7 @@ export async function registerNewUser(page: Page): Promise<string> {
     await page.locator('#password').fill(password);
     await page.locator('button[type="submit"]').click();
 
+    // The Dashboard is at "/" once logged in/registered
     await expect(page.locator('h1')).toContainText('Dashboard', { timeout: 15000 });
     return email;
 }

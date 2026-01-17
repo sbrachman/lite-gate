@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/litegate/lite-gate/internal/api/middleware"
 	"github.com/litegate/lite-gate/internal/domain"
+	"github.com/litegate/lite-gate/internal/service"
 	"github.com/litegate/lite-gate/testutil/mocks"
 	"github.com/stretchr/testify/assert"
 )
@@ -43,7 +44,9 @@ func TestOrganizationHandler_List(t *testing.T) {
 		},
 	}
 	permRepo := &mocks.MockPermissionRepository{}
-	handler := NewOrganizationHandler(orgRepo, permRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewOrganizationHandler(orgRepo, permRepo, auditService)
 
 	req := httptest.NewRequest("GET", "/organizations", nil)
 	ctx := context.WithValue(req.Context(), middleware.UserIDKey, userID)
@@ -74,6 +77,9 @@ func TestOrganizationHandler_Create(t *testing.T) {
 				UpdatedAt: time.Now(),
 			}, nil
 		},
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Organization, error) {
+			return &domain.Organization{ID: id, Name: "Test Org"}, nil
+		},
 		AddMemberFunc: func(ctx context.Context, oID uuid.UUID, input domain.AddOrganizationMemberInput) (*domain.OrganizationMember, error) {
 			return &domain.OrganizationMember{
 				OrganizationID: oID,
@@ -83,7 +89,9 @@ func TestOrganizationHandler_Create(t *testing.T) {
 		},
 	}
 	permRepo := &mocks.MockPermissionRepository{}
-	handler := NewOrganizationHandler(orgRepo, permRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewOrganizationHandler(orgRepo, permRepo, auditService)
 
 	body := domain.CreateOrganizationInput{
 		Name: "New Org",
@@ -111,7 +119,9 @@ func TestOrganizationHandler_Create(t *testing.T) {
 func TestOrganizationHandler_Create_InvalidJSON(t *testing.T) {
 	orgRepo := &mocks.MockOrganizationRepository{}
 	permRepo := &mocks.MockPermissionRepository{}
-	handler := NewOrganizationHandler(orgRepo, permRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewOrganizationHandler(orgRepo, permRepo, auditService)
 
 	req := httptest.NewRequest("POST", "/organizations", bytes.NewReader([]byte("invalid json")))
 	req.Header.Set("Content-Type", "application/json")
@@ -137,7 +147,9 @@ func TestOrganizationHandler_Get(t *testing.T) {
 		},
 	}
 	permRepo := &mocks.MockPermissionRepository{}
-	handler := NewOrganizationHandler(orgRepo, permRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewOrganizationHandler(orgRepo, permRepo, auditService)
 
 	req := httptest.NewRequest("GET", "/organizations/"+orgID.String(), nil)
 	ctx := context.WithValue(req.Context(), middleware.OrgIDKey, orgID)
@@ -158,6 +170,9 @@ func TestOrganizationHandler_Update(t *testing.T) {
 	orgID := uuid.New()
 
 	orgRepo := &mocks.MockOrganizationRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Organization, error) {
+			return &domain.Organization{ID: id, Name: "Test Org"}, nil
+		},
 		UpdateFunc: func(ctx context.Context, id uuid.UUID, input domain.UpdateOrganizationInput) (*domain.Organization, error) {
 			return &domain.Organization{
 				ID:        orgID,
@@ -169,7 +184,9 @@ func TestOrganizationHandler_Update(t *testing.T) {
 		},
 	}
 	permRepo := &mocks.MockPermissionRepository{}
-	handler := NewOrganizationHandler(orgRepo, permRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewOrganizationHandler(orgRepo, permRepo, auditService)
 
 	newName := "Updated Org"
 	body := domain.UpdateOrganizationInput{
@@ -198,6 +215,9 @@ func TestOrganizationHandler_Delete(t *testing.T) {
 	deleteCalled := false
 
 	orgRepo := &mocks.MockOrganizationRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Organization, error) {
+			return &domain.Organization{ID: id, Name: "Test Org"}, nil
+		},
 		DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
 			assert.Equal(t, orgID, id)
 			deleteCalled = true
@@ -205,7 +225,9 @@ func TestOrganizationHandler_Delete(t *testing.T) {
 		},
 	}
 	permRepo := &mocks.MockPermissionRepository{}
-	handler := NewOrganizationHandler(orgRepo, permRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewOrganizationHandler(orgRepo, permRepo, auditService)
 
 	req := httptest.NewRequest("DELETE", "/organizations/"+orgID.String(), nil)
 	ctx := context.WithValue(req.Context(), middleware.OrgIDKey, orgID)
@@ -240,7 +262,9 @@ func TestOrganizationHandler_ListMembers(t *testing.T) {
 		},
 	}
 	permRepo := &mocks.MockPermissionRepository{}
-	handler := NewOrganizationHandler(orgRepo, permRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewOrganizationHandler(orgRepo, permRepo, auditService)
 
 	req := httptest.NewRequest("GET", "/organizations/"+orgID.String()+"/members", nil)
 	ctx := context.WithValue(req.Context(), middleware.OrgIDKey, orgID)
@@ -262,6 +286,9 @@ func TestOrganizationHandler_AddMember(t *testing.T) {
 	userID := uuid.New()
 
 	orgRepo := &mocks.MockOrganizationRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Organization, error) {
+			return &domain.Organization{ID: id, Name: "Test Org"}, nil
+		},
 		AddMemberFunc: func(ctx context.Context, oID uuid.UUID, input domain.AddOrganizationMemberInput) (*domain.OrganizationMember, error) {
 			return &domain.OrganizationMember{
 				OrganizationID: oID,
@@ -271,7 +298,9 @@ func TestOrganizationHandler_AddMember(t *testing.T) {
 		},
 	}
 	permRepo := &mocks.MockPermissionRepository{}
-	handler := NewOrganizationHandler(orgRepo, permRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewOrganizationHandler(orgRepo, permRepo, auditService)
 
 	body := domain.AddOrganizationMemberInput{
 		UserID: userID,
@@ -295,6 +324,12 @@ func TestOrganizationHandler_UpdateMemberRole(t *testing.T) {
 	memberID := uuid.New()
 
 	orgRepo := &mocks.MockOrganizationRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Organization, error) {
+			return &domain.Organization{ID: id, Name: "Test Org"}, nil
+		},
+		ListMembersFunc: func(ctx context.Context, oID uuid.UUID) ([]domain.OrganizationMember, error) {
+			return []domain.OrganizationMember{{UserID: memberID, Role: domain.OrgRoleMember}}, nil
+		},
 		UpdateMemberRoleFunc: func(ctx context.Context, oID, mID uuid.UUID, role domain.OrganizationRole) error {
 			assert.Equal(t, orgID, oID)
 			assert.Equal(t, memberID, mID)
@@ -302,7 +337,9 @@ func TestOrganizationHandler_UpdateMemberRole(t *testing.T) {
 		},
 	}
 	permRepo := &mocks.MockPermissionRepository{}
-	handler := NewOrganizationHandler(orgRepo, permRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewOrganizationHandler(orgRepo, permRepo, auditService)
 
 	body := struct {
 		Role domain.OrganizationRole `json:"role"`
@@ -328,7 +365,9 @@ func TestOrganizationHandler_UpdateMemberRole_InvalidMemberID(t *testing.T) {
 
 	orgRepo := &mocks.MockOrganizationRepository{}
 	permRepo := &mocks.MockPermissionRepository{}
-	handler := NewOrganizationHandler(orgRepo, permRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewOrganizationHandler(orgRepo, permRepo, auditService)
 
 	req := httptest.NewRequest("PUT", "/organizations/"+orgID.String()+"/members/invalid-uuid", nil)
 	ctx := context.WithValue(req.Context(), middleware.OrgIDKey, orgID)
@@ -349,6 +388,9 @@ func TestOrganizationHandler_RemoveMember(t *testing.T) {
 	removeCalled := false
 
 	orgRepo := &mocks.MockOrganizationRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Organization, error) {
+			return &domain.Organization{ID: id, Name: "Test Org"}, nil
+		},
 		RemoveMemberFunc: func(ctx context.Context, oID, mID uuid.UUID) error {
 			assert.Equal(t, orgID, oID)
 			assert.Equal(t, memberID, mID)
@@ -357,7 +399,9 @@ func TestOrganizationHandler_RemoveMember(t *testing.T) {
 		},
 	}
 	permRepo := &mocks.MockPermissionRepository{}
-	handler := NewOrganizationHandler(orgRepo, permRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewOrganizationHandler(orgRepo, permRepo, auditService)
 
 	req := httptest.NewRequest("DELETE", "/organizations/"+orgID.String()+"/members/"+memberID.String(), nil)
 	ctx := context.WithValue(req.Context(), middleware.OrgIDKey, orgID)

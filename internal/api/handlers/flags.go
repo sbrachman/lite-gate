@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/litegate/lite-gate/internal/api/middleware"
 	"github.com/litegate/lite-gate/internal/api/response"
 	"github.com/litegate/lite-gate/internal/domain"
 	"github.com/litegate/lite-gate/internal/evaluation"
@@ -14,16 +15,23 @@ import (
 )
 
 type FlagHandler struct {
-	flagRepo    repository.FlagRepository
-	ruleRepo    repository.RuleRepository
-	evalService service.IEvaluationService
+	flagRepo     repository.FlagRepository
+	ruleRepo     repository.RuleRepository
+	auditService *service.AuditService
+	evalService  service.IEvaluationService
 }
 
-func NewFlagHandler(flagRepo repository.FlagRepository, ruleRepo repository.RuleRepository, evalService service.IEvaluationService) *FlagHandler {
+func NewFlagHandler(
+	flagRepo repository.FlagRepository,
+	ruleRepo repository.RuleRepository,
+	auditService *service.AuditService,
+	evalService service.IEvaluationService,
+) *FlagHandler {
 	return &FlagHandler{
-		flagRepo:    flagRepo,
-		ruleRepo:    ruleRepo,
-		evalService: evalService,
+		flagRepo:     flagRepo,
+		ruleRepo:     ruleRepo,
+		auditService: auditService,
+		evalService:  evalService,
 	}
 }
 
@@ -80,6 +88,11 @@ func (h *FlagHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Log audit
+	if userID, ok := middleware.GetUserID(r.Context()); ok {
+		h.auditService.LogFlagCreate(r.Context(), userID, flag)
+	}
+
 	response.JSON(w, http.StatusCreated, flag)
 }
 
@@ -110,10 +123,22 @@ func (h *FlagHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Get current version for audit log diff
+	before, err := h.flagRepo.GetByID(r.Context(), id)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
 	flag, err := h.flagRepo.Update(r.Context(), id, input)
 	if err != nil {
 		response.Error(w, err)
 		return
+	}
+
+	// Log audit
+	if userID, ok := middleware.GetUserID(r.Context()); ok {
+		h.auditService.LogFlagUpdate(r.Context(), userID, before, flag)
 	}
 
 	response.JSON(w, http.StatusOK, flag)
@@ -125,9 +150,21 @@ func (h *FlagHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Get flag for audit before deleting
+	flag, err := h.flagRepo.GetByID(r.Context(), id)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
 	if err := h.flagRepo.Delete(r.Context(), id); err != nil {
 		response.Error(w, err)
 		return
+	}
+
+	// Log audit
+	if userID, ok := middleware.GetUserID(r.Context()); ok {
+		h.auditService.LogFlagDelete(r.Context(), userID, flag)
 	}
 
 	response.JSON(w, http.StatusNoContent, nil)
@@ -157,6 +194,14 @@ func (h *FlagHandler) Toggle(w http.ResponseWriter, r *http.Request) {
 	if err := h.flagRepo.SetFlagEnabled(r.Context(), flagID, envID, input.Enabled); err != nil {
 		response.Error(w, err)
 		return
+	}
+
+	// Log audit
+	if userID, ok := middleware.GetUserID(r.Context()); ok {
+		if flag, err := h.flagRepo.GetByID(r.Context(), flagID); err == nil {
+			// Environment name could be fetched but let's use ID for now or fetch environment
+			h.auditService.LogFlagToggle(r.Context(), userID, flag, envID, envID.String(), input.Enabled)
+		}
 	}
 
 	response.JSON(w, http.StatusOK, map[string]bool{"enabled": input.Enabled})

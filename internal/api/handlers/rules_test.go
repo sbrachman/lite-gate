@@ -11,13 +11,17 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/litegate/lite-gate/internal/domain"
+	"github.com/litegate/lite-gate/internal/service"
 	"github.com/litegate/lite-gate/testutil/mocks"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestRuleHandler_Create(t *testing.T) {
 	mockRuleRepo := &mocks.MockRuleRepository{}
-	h := NewRuleHandler(mockRuleRepo)
+	mockFlagRepo := &mocks.MockFlagRepository{}
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService)
 
 	flagID := uuid.New()
 	envID := uuid.New()
@@ -125,7 +129,10 @@ func TestRuleHandler_Create(t *testing.T) {
 
 func TestRuleHandler_Get(t *testing.T) {
 	mockRuleRepo := &mocks.MockRuleRepository{}
-	h := NewRuleHandler(mockRuleRepo)
+	mockFlagRepo := &mocks.MockFlagRepository{}
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService)
 
 	ruleID := uuid.New()
 	flagID := uuid.New()
@@ -190,7 +197,10 @@ func TestRuleHandler_Get(t *testing.T) {
 
 func TestRuleHandler_Update(t *testing.T) {
 	mockRuleRepo := &mocks.MockRuleRepository{}
-	h := NewRuleHandler(mockRuleRepo)
+	mockFlagRepo := &mocks.MockFlagRepository{}
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService)
 
 	ruleID := uuid.New()
 
@@ -198,6 +208,10 @@ func TestRuleHandler_Update(t *testing.T) {
 		newCondition := `user.country == "UK"`
 		input := domain.UpdateRuleInput{
 			Condition: &newCondition,
+		}
+
+		mockRuleRepo.GetByIDFunc = func(ctx context.Context, id uuid.UUID) (*domain.Rule, error) {
+			return &domain.Rule{ID: id, FlagID: uuid.New()}, nil
 		}
 
 		mockRuleRepo.UpdateFunc = func(ctx context.Context, id uuid.UUID, in domain.UpdateRuleInput) (*domain.Rule, error) {
@@ -266,11 +280,17 @@ func TestRuleHandler_Update(t *testing.T) {
 
 func TestRuleHandler_Delete(t *testing.T) {
 	mockRuleRepo := &mocks.MockRuleRepository{}
-	h := NewRuleHandler(mockRuleRepo)
+	mockFlagRepo := &mocks.MockFlagRepository{}
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService)
 
 	ruleID := uuid.New()
 
 	t.Run("Success", func(t *testing.T) {
+		mockRuleRepo.GetByIDFunc = func(ctx context.Context, id uuid.UUID) (*domain.Rule, error) {
+			return &domain.Rule{ID: id, FlagID: uuid.New()}, nil
+		}
 		mockRuleRepo.DeleteFunc = func(ctx context.Context, id uuid.UUID) error {
 			assert.Equal(t, ruleID, id)
 			return nil
@@ -308,7 +328,10 @@ func TestRuleHandler_Delete(t *testing.T) {
 
 func TestRuleHandler_ListByFlagAndEnv(t *testing.T) {
 	mockRuleRepo := &mocks.MockRuleRepository{}
-	h := NewRuleHandler(mockRuleRepo)
+	mockFlagRepo := &mocks.MockFlagRepository{}
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService)
 
 	flagID := uuid.New()
 	envID := uuid.New()
@@ -362,7 +385,10 @@ func TestRuleHandler_ListByFlagAndEnv(t *testing.T) {
 
 func TestRuleHandler_Reorder(t *testing.T) {
 	mockRuleRepo := &mocks.MockRuleRepository{}
-	h := NewRuleHandler(mockRuleRepo)
+	mockFlagRepo := &mocks.MockFlagRepository{}
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService)
 
 	flagID := uuid.New()
 	envID := uuid.New()
@@ -398,7 +424,10 @@ func TestRuleHandler_Reorder(t *testing.T) {
 
 func TestRuleHandler_ValidateCondition(t *testing.T) {
 	mockRuleRepo := &mocks.MockRuleRepository{}
-	h := NewRuleHandler(mockRuleRepo)
+	mockFlagRepo := &mocks.MockFlagRepository{}
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService)
 
 	t.Run("Valid condition", func(t *testing.T) {
 		input := struct {

@@ -97,9 +97,7 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await expect(page.locator('code').filter({ hasText: 'user.country == "US"' })).toBeVisible();
 
     // 7. Select variation to serve
-    // Variation selector is usually the last select in the modal
-    // By default there are 2 variations: "Off" (index 0) and "On" (index 1)
-    await page.locator('select').last().selectOption({ index: 1 });
+    await page.locator('#serveValue').check();
 
     // 8. Save the rule
     await page.getByRole('button', { name: /create rule/i }).click();
@@ -136,7 +134,7 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await page.waitForTimeout(1000);
 
     // Explicitly select variation to ensure form is valid
-    await page.locator('select').last().selectOption({ index: 1 });
+    await page.locator('#serveValue').check();
     await page.waitForTimeout(500);
 
     // Save

@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/litegate/lite-gate/internal/api/middleware"
 	"github.com/litegate/lite-gate/internal/domain"
+	"github.com/litegate/lite-gate/internal/service"
 	"github.com/litegate/lite-gate/testutil/mocks"
 	"github.com/stretchr/testify/assert"
 )
@@ -43,7 +44,9 @@ func TestProjectHandler_List(t *testing.T) {
 		},
 	}
 	envRepo := &mocks.MockEnvironmentRepository{}
-	handler := NewProjectHandler(projectRepo, envRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewProjectHandler(projectRepo, envRepo, auditService)
 
 	req := httptest.NewRequest("GET", "/projects", nil)
 	ctx := context.WithValue(req.Context(), middleware.UserIDKey, userID)
@@ -63,7 +66,9 @@ func TestProjectHandler_List(t *testing.T) {
 func TestProjectHandler_List_Unauthorized(t *testing.T) {
 	projectRepo := &mocks.MockProjectRepository{}
 	envRepo := &mocks.MockEnvironmentRepository{}
-	handler := NewProjectHandler(projectRepo, envRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewProjectHandler(projectRepo, envRepo, auditService)
 
 	req := httptest.NewRequest("GET", "/projects", nil)
 	// No user ID in context
@@ -100,7 +105,9 @@ func TestProjectHandler_Create(t *testing.T) {
 			}, nil
 		},
 	}
-	handler := NewProjectHandler(projectRepo, envRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewProjectHandler(projectRepo, envRepo, auditService)
 
 	body := domain.CreateProjectInput{
 		OrganizationID: orgID,
@@ -127,7 +134,9 @@ func TestProjectHandler_Create(t *testing.T) {
 func TestProjectHandler_Create_InvalidJSON(t *testing.T) {
 	projectRepo := &mocks.MockProjectRepository{}
 	envRepo := &mocks.MockEnvironmentRepository{}
-	handler := NewProjectHandler(projectRepo, envRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewProjectHandler(projectRepo, envRepo, auditService)
 
 	req := httptest.NewRequest("POST", "/projects", bytes.NewReader([]byte("invalid json")))
 	req.Header.Set("Content-Type", "application/json")
@@ -153,7 +162,9 @@ func TestProjectHandler_Get(t *testing.T) {
 		},
 	}
 	envRepo := &mocks.MockEnvironmentRepository{}
-	handler := NewProjectHandler(projectRepo, envRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewProjectHandler(projectRepo, envRepo, auditService)
 
 	req := httptest.NewRequest("GET", "/projects/"+projectID.String(), nil)
 	rctx := chi.NewRouteContext()
@@ -178,7 +189,9 @@ func TestProjectHandler_Get_NotFound(t *testing.T) {
 		},
 	}
 	envRepo := &mocks.MockEnvironmentRepository{}
-	handler := NewProjectHandler(projectRepo, envRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewProjectHandler(projectRepo, envRepo, auditService)
 
 	req := httptest.NewRequest("GET", "/projects/"+uuid.New().String(), nil)
 	rctx := chi.NewRouteContext()
@@ -194,7 +207,9 @@ func TestProjectHandler_Get_NotFound(t *testing.T) {
 func TestProjectHandler_Get_InvalidID(t *testing.T) {
 	projectRepo := &mocks.MockProjectRepository{}
 	envRepo := &mocks.MockEnvironmentRepository{}
-	handler := NewProjectHandler(projectRepo, envRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewProjectHandler(projectRepo, envRepo, auditService)
 
 	req := httptest.NewRequest("GET", "/projects/invalid-uuid", nil)
 	rctx := chi.NewRouteContext()
@@ -211,6 +226,9 @@ func TestProjectHandler_Update(t *testing.T) {
 	projectID := uuid.New()
 
 	projectRepo := &mocks.MockProjectRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Project, error) {
+			return &domain.Project{ID: id, Name: "Before Name"}, nil
+		},
 		UpdateFunc: func(ctx context.Context, id uuid.UUID, input domain.UpdateProjectInput) (*domain.Project, error) {
 			return &domain.Project{
 				ID:        projectID,
@@ -222,7 +240,9 @@ func TestProjectHandler_Update(t *testing.T) {
 		},
 	}
 	envRepo := &mocks.MockEnvironmentRepository{}
-	handler := NewProjectHandler(projectRepo, envRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewProjectHandler(projectRepo, envRepo, auditService)
 
 	newName := "Updated Project"
 	body := domain.UpdateProjectInput{
@@ -252,6 +272,12 @@ func TestProjectHandler_Delete(t *testing.T) {
 	deleteCalled := false
 
 	projectRepo := &mocks.MockProjectRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Project, error) {
+			if id == projectID {
+				return &domain.Project{ID: id, Name: "To Delete"}, nil
+			}
+			return nil, domain.ErrNotFound
+		},
 		DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
 			assert.Equal(t, projectID, id)
 			deleteCalled = true
@@ -259,7 +285,9 @@ func TestProjectHandler_Delete(t *testing.T) {
 		},
 	}
 	envRepo := &mocks.MockEnvironmentRepository{}
-	handler := NewProjectHandler(projectRepo, envRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewProjectHandler(projectRepo, envRepo, auditService)
 
 	req := httptest.NewRequest("DELETE", "/projects/"+projectID.String(), nil)
 	rctx := chi.NewRouteContext()
@@ -275,12 +303,17 @@ func TestProjectHandler_Delete(t *testing.T) {
 
 func TestProjectHandler_Delete_NotFound(t *testing.T) {
 	projectRepo := &mocks.MockProjectRepository{
+		GetByIDFunc: func(ctx context.Context, id uuid.UUID) (*domain.Project, error) {
+			return nil, domain.ErrNotFound
+		},
 		DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
 			return domain.ErrNotFound
 		},
 	}
 	envRepo := &mocks.MockEnvironmentRepository{}
-	handler := NewProjectHandler(projectRepo, envRepo)
+	mockAuditRepo := &mocks.MockAuditLogRepository{}
+	auditService := service.NewAuditService(mockAuditRepo)
+	handler := NewProjectHandler(projectRepo, envRepo, auditService)
 
 	req := httptest.NewRequest("DELETE", "/projects/"+uuid.New().String(), nil)
 	rctx := chi.NewRouteContext()
