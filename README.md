@@ -4,7 +4,7 @@
 
 # LiteGate
 
-![LiteGate Banner](https://placeholder-banner-url.com) *A modern, enterprise-grade feature flag management platform for high-scale applications.*
+*A modern, enterprise-grade feature flag management platform for high-scale applications.*
 
 ## 🚀 Overview
 
@@ -115,8 +115,8 @@ See [Architecture Overview](docs/architecture/overview.md) for deeper details.
 
 ## 🤝 Contributing
 
-We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on how to set up your development environment and submit PRs.
+We welcome contributions!
 
 ## 📄 License
 
-MIT License. See [LICENSE](LICENSE) for details.
+MIT License.
