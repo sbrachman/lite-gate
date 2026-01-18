@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.png" alt="LiteGate Logo" width="250" />
+</p>
+
 # LiteGate
 
 ![LiteGate Banner](https://placeholder-banner-url.com) *A modern, enterprise-grade feature flag management platform for high-scale applications.*
