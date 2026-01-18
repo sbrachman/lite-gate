@@ -11,13 +11,28 @@ import (
 	"github.com/litegate/lite-gate/internal/api/middleware"
 	"github.com/litegate/lite-gate/internal/api/response"
 	"github.com/litegate/lite-gate/internal/auth"
+	"github.com/litegate/lite-gate/internal/cache"
 	"github.com/litegate/lite-gate/internal/config"
+	"github.com/litegate/lite-gate/internal/events"
 	"github.com/litegate/lite-gate/internal/repository/postgres"
 	"github.com/litegate/lite-gate/internal/service"
 )
 
-// NewRouter creates and configures the HTTP router
+// Dependencies holds all the dependencies needed by the router.
+type Dependencies struct {
+	Repos    *postgres.Repositories
+	Cache    cache.Cache
+	EventBus events.Bus
+}
+
+// NewRouter creates and configures the HTTP router (backward compatible).
 func NewRouter(cfg *config.Config, repos *postgres.Repositories) *chi.Mux {
+	return NewRouterWithDeps(cfg, &Dependencies{Repos: repos})
+}
+
+// NewRouterWithDeps creates and configures the HTTP router with all dependencies.
+func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
+	repos := deps.Repos
 	r := chi.NewRouter()
 
 	// Rate limiters
@@ -48,9 +63,32 @@ func NewRouter(cfg *config.Config, repos *postgres.Repositories) *chi.Mux {
 		cfg.GitHub.RedirectURL,
 	)
 
-	// Handlers
+	// Base evaluation service
+	baseEvalService := service.NewEvaluationService(repos.Flags, repos.Rules, repos.Segments)
+
+	// Wrap with caching if available
+	var evalService service.IEvaluationService = baseEvalService
+	if deps.Cache != nil && cfg.Cache.Enabled {
+		evalService = service.NewCachedEvaluationService(
+			baseEvalService,
+			deps.Cache,
+			service.WithCacheTTL(time.Duration(cfg.Cache.TTLSeconds)*time.Second),
+		)
+
+		// Register cache invalidation handler if event bus is available
+		if deps.EventBus != nil {
+			deps.EventBus.Subscribe(events.EventFlagCreated, events.CacheInvalidationHandler(deps.Cache))
+			deps.EventBus.Subscribe(events.EventFlagUpdated, events.CacheInvalidationHandler(deps.Cache))
+			deps.EventBus.Subscribe(events.EventFlagDeleted, events.CacheInvalidationHandler(deps.Cache))
+			deps.EventBus.Subscribe(events.EventFlagToggled, events.CacheInvalidationHandler(deps.Cache))
+			deps.EventBus.Subscribe(events.EventRuleCreated, events.CacheInvalidationHandler(deps.Cache))
+			deps.EventBus.Subscribe(events.EventRuleUpdated, events.CacheInvalidationHandler(deps.Cache))
+			deps.EventBus.Subscribe(events.EventRuleDeleted, events.CacheInvalidationHandler(deps.Cache))
+			deps.EventBus.Subscribe(events.EventSegmentUpdated, events.CacheInvalidationHandler(deps.Cache))
+		}
+	}
+
 	// Services
-	evalService := service.NewEvaluationService(repos.Flags, repos.Rules, repos.Segments)
 	auditService := service.NewAuditService(repos.AuditLogs)
 	flagVersionService := service.NewFlagVersionService(repos.FlagVersions, repos.Flags, auditService)
 	schedulerService := service.NewSchedulerService(repos.ScheduledChanges, repos.Flags, auditService)
@@ -74,6 +112,7 @@ func NewRouter(cfg *config.Config, repos *postgres.Repositories) *chi.Mux {
 	auditHandler := handlers.NewAuditHandler(repos.AuditLogs)
 
 	sdkHandler := handlers.NewSDKHandler(evalService)
+	streamingHandler := handlers.NewStreamingHandler(deps.EventBus)
 	flagVersionHandler := handlers.NewFlagVersionHandler(flagVersionService)
 	scheduleHandler := handlers.NewScheduleHandler(schedulerService)
 	webhookHandler := handlers.NewWebhookHandler(webhookService)
@@ -259,6 +298,9 @@ func NewRouter(cfg *config.Config, repos *postgres.Repositories) *chi.Mux {
 		r.Post("/flags", sdkHandler.GetAllFlags)
 		r.Post("/evaluate", sdkHandler.EvaluateFlag)
 		r.Post("/evaluate/batch", sdkHandler.EvaluateBatch)
+
+		// SSE streaming endpoint for real-time updates
+		r.Get("/stream", streamingHandler.Stream)
 	})
 
 	return r
