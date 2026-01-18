@@ -602,35 +602,7 @@ export default function FlagDetail() {
           ) : (
             <div className="space-y-4">
               {activityLogs.map((log) => (
-                <div key={log.id} className="flex items-start gap-3">
-                  <div className="flex-shrink-0 w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
-                    <span className="text-xs font-medium text-gray-600">
-                      {log.user?.name?.charAt(0) || '?'}
-                    </span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-gray-900">
-                      <span className="font-medium">{log.user?.name || 'Unknown'}</span>
-                      {' '}
-                      <span className="text-gray-600">{log.action}</span>
-                      {' '}
-                      <span className="font-medium">{log.entityName}</span>
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      {new Date(log.createdAt).toLocaleString()}
-                    </p>
-                    {log.changes && Object.keys(log.changes).length > 0 && (
-                      <details className="mt-1">
-                        <summary className="text-xs text-primary-600 cursor-pointer hover:text-primary-700">
-                          View changes
-                        </summary>
-                        <pre className="mt-1 text-xs bg-gray-50 p-2 rounded overflow-auto max-h-32">
-                          {JSON.stringify(log.changes, null, 2)}
-                        </pre>
-                      </details>
-                    )}
-                  </div>
-                </div>
+                <AuditLogItem key={log.id} log={log} />
               ))}
             </div>
           )}
@@ -1100,6 +1072,93 @@ function ScheduleModal({
             </div>
           </form>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function AuditLogItem({ log }: { log: AuditLog }) {
+  const getMessage = (log: AuditLog) => {
+    switch (log.action) {
+      case 'create':
+        if (log.entityType === 'rule') return `Created rule "${log.entityName || 'Unnamed Rule'}"`;
+        if (log.entityType === 'segment') return `Created segment "${log.entityName}"`;
+        return `Created ${log.entityType} "${log.entityName}"`;
+      case 'update':
+        if (log.entityType === 'rule') return `Updated rule "${log.entityName || 'Unnamed Rule'}"`;
+        return `Updated ${log.entityType} "${log.entityName}"`;
+      case 'delete':
+        if (log.entityType === 'rule') return `Deleted rule "${log.entityName || 'Unnamed Rule'}"`;
+        return `Deleted ${log.entityType} "${log.entityName}"`;
+      case 'toggle':
+        const enabled = log.changes?.enabled;
+        return `${enabled ? 'Enabled' : 'Disabled'} flag`;
+      case 'rollout':
+        const percentage = log.changes?.rolloutPercentage;
+        return `Set rollout to ${percentage}%`;
+      case 'reorder':
+        return 'Reordered targeting rules';
+      default:
+        return `${log.action} ${log.entityType}`;
+    }
+  };
+
+  const renderChanges = (changes: Record<string, any>) => {
+    if (!changes || Object.keys(changes).length === 0) return null;
+
+    // Special handling for rule updates to show nicer diffs
+    if (log.entityType === 'rule' && Array.isArray(changes)) {
+      return (
+        <div className="mt-2 space-y-1">
+          {changes.map((change: any, i: number) => (
+            <div key={i} className="text-xs">
+              <span className="font-medium text-gray-700">{change.field}:</span>{' '}
+              <span className="text-red-600 line-through">{String(change.oldValue)}</span>
+              {' -> '}
+              <span className="text-green-600">{String(change.newValue)}</span>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    // Default rendering for map-based changes
+    if (!Array.isArray(changes)) {
+      return (
+        <div className="mt-2 text-xs text-gray-600 space-y-1">
+          {Object.entries(changes).map(([key, value]) => (
+            <div key={key}>
+              <span className="font-medium">{key}:</span> {JSON.stringify(value)}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    return (
+      <pre className="mt-1 text-xs bg-gray-50 p-2 rounded overflow-auto max-h-32">
+        {JSON.stringify(changes, null, 2)}
+      </pre>
+    );
+  };
+
+  return (
+    <div className="flex items-start gap-3">
+      <div className="flex-shrink-0 w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
+        <span className="text-xs font-medium text-gray-600">
+          {log.user?.name?.charAt(0) || '?'}
+        </span>
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm text-gray-900">
+          <span className="font-medium">{log.user?.name || 'Unknown'}</span>
+          {' '}
+          <span className="text-gray-600">{getMessage(log)}</span>
+        </p>
+        <p className="text-xs text-gray-500">
+          {new Date(log.createdAt).toLocaleString()}
+        </p>
+        {renderChanges(log.changes)}
       </div>
     </div>
   );

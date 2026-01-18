@@ -24,6 +24,10 @@ func (m *mockAuditRepo) ListByEntity(ctx context.Context, entityType domain.Audi
 	return nil, nil
 }
 
+func (m *mockAuditRepo) ListByFlag(ctx context.Context, flagID uuid.UUID, limit int) ([]domain.AuditLog, error) {
+	return nil, nil
+}
+
 func (m *mockAuditRepo) ListByProject(ctx context.Context, projectID uuid.UUID, limit int) ([]domain.AuditLog, error) {
 	return nil, nil
 }

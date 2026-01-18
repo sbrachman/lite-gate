@@ -88,6 +88,7 @@ type UserRepository interface {
 type AuditLogRepository interface {
 	Create(ctx context.Context, input domain.CreateAuditLogInput) (*domain.AuditLog, error)
 	ListByEntity(ctx context.Context, entityType domain.AuditEntityType, entityID uuid.UUID, limit int) ([]domain.AuditLog, error)
+	ListByFlag(ctx context.Context, flagID uuid.UUID, limit int) ([]domain.AuditLog, error)
 	ListByProject(ctx context.Context, projectID uuid.UUID, limit int) ([]domain.AuditLog, error)
 	ListRecent(ctx context.Context, limit int) ([]domain.AuditLog, error)
 }

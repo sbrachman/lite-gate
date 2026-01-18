@@ -684,6 +684,7 @@ func (m *MockScheduledChangeRepository) MarkFailed(ctx context.Context, id uuid.
 type MockAuditLogRepository struct {
 	CreateFunc        func(ctx context.Context, input domain.CreateAuditLogInput) (*domain.AuditLog, error)
 	ListByEntityFunc  func(ctx context.Context, entityType domain.AuditEntityType, entityID uuid.UUID, limit int) ([]domain.AuditLog, error)
+	ListByFlagFunc    func(ctx context.Context, flagID uuid.UUID, limit int) ([]domain.AuditLog, error)
 	ListByProjectFunc func(ctx context.Context, projectID uuid.UUID, limit int) ([]domain.AuditLog, error)
 	ListRecentFunc    func(ctx context.Context, limit int) ([]domain.AuditLog, error)
 }
@@ -698,6 +699,13 @@ func (m *MockAuditLogRepository) Create(ctx context.Context, input domain.Create
 func (m *MockAuditLogRepository) ListByEntity(ctx context.Context, entityType domain.AuditEntityType, entityID uuid.UUID, limit int) ([]domain.AuditLog, error) {
 	if m.ListByEntityFunc != nil {
 		return m.ListByEntityFunc(ctx, entityType, entityID, limit)
+	}
+	return []domain.AuditLog{}, nil
+}
+
+func (m *MockAuditLogRepository) ListByFlag(ctx context.Context, flagID uuid.UUID, limit int) ([]domain.AuditLog, error) {
+	if m.ListByFlagFunc != nil {
+		return m.ListByFlagFunc(ctx, flagID, limit)
 	}
 	return []domain.AuditLog{}, nil
 }
