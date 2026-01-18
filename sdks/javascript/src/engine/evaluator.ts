@@ -9,6 +9,7 @@ import {
     NumberLiteral,
     BooleanLiteral,
     ArrayLiteral,
+    FunctionCall,
 } from './types';
 
 export class Context {
@@ -54,6 +55,8 @@ export class Evaluator {
                 return this.evaluateBinary(expr as BinaryExpression, ctx);
             case 'InExpression':
                 return this.evaluateIn(expr as InExpression, ctx);
+            case 'FunctionCall':
+                return this.evaluateFunction(expr as FunctionCall, ctx);
             default:
                 throw new Error(`Unknown expression type: ${expr.type}`);
         }
@@ -64,9 +67,6 @@ export class Evaluator {
         if (typeof result === 'boolean') {
             return result;
         }
-        // Strict boolean check? Go implementation errors if not boolean.
-        // We'll throw to match specific logic or return false?
-        // Go: return false, fmt.Errorf("expression did not evaluate to boolean")
         throw new Error(`Expression did not evaluate to boolean: ${JSON.stringify(result)}`);
     }
 
@@ -85,7 +85,6 @@ export class Evaluator {
     }
 
     private evaluateBinary(expr: BinaryExpression, ctx: Context): unknown {
-        // Short-circuit
         if (expr.operator === TokenType.AND) {
             const left = this.evaluate(expr.left, ctx);
             if (typeof left !== 'boolean') throw new Error(`AND requires boolean operands`);
@@ -150,15 +149,54 @@ export class Evaluator {
         return false;
     }
 
+    private evaluateFunction(expr: FunctionCall, ctx: Context): unknown {
+        switch (expr.name) {
+            case 'len':
+                if (expr.arguments.length !== 1) throw new Error('len() requires exactly 1 argument');
+                const lenArg = this.evaluate(expr.arguments[0], ctx);
+                if (typeof lenArg === 'string') return lenArg.length;
+                if (Array.isArray(lenArg)) return lenArg.length;
+                throw new Error(`len() requires string or array, got ${typeof lenArg}`);
+            case 'lower':
+                if (expr.arguments.length !== 1) throw new Error('lower() requires exactly 1 argument');
+                const lowerArg = this.evaluate(expr.arguments[0], ctx);
+                if (typeof lowerArg !== 'string') throw new Error(`lower() requires string, got ${typeof lowerArg}`);
+                return lowerArg.toLowerCase();
+            case 'upper':
+                if (expr.arguments.length !== 1) throw new Error('upper() requires exactly 1 argument');
+                const upperArg = this.evaluate(expr.arguments[0], ctx);
+                if (typeof upperArg !== 'string') throw new Error(`upper() requires string, got ${typeof upperArg}`);
+                return upperArg.toUpperCase();
+            case 'percent':
+                // Simplified percent (FNV-1a like hash) for demo client-side
+                if (expr.arguments.length !== 1) throw new Error('percent() requires exactly 1 argument');
+                const val = this.evaluate(expr.arguments[0], ctx);
+                const str = String(val);
+                let hash = 0; // FNV-1a 32-bit
+                // offset_basis
+                hash = 2166136261;
+                for (let i = 0; i < str.length; i++) {
+                    hash ^= str.charCodeAt(i);
+                    // FNV prime
+                    hash = Math.imul(hash, 16777619);
+                }
+                const num = hash >>> 0; // unsigned 32-bit integer
+                return (num / 4294967295) * 100;
+            default:
+                throw new Error(`Unknown function: ${expr.name}`);
+        }
+    }
+
     private compareEqual(left: unknown, right: unknown): boolean {
         if (left === undefined && right === undefined) return true;
         if (left === null && right === null) return true;
-        if (left === undefined || right === undefined) return false; // One is missing
+        if (left === undefined || right === undefined) return false;
         return left === right;
     }
 
     private compareNumeric(left: unknown, right: unknown, cmp: (a: number, b: number) => boolean): boolean {
         if (typeof left !== 'number' || typeof right !== 'number') {
+            // Gracefully fail or throw? backend throws.
             throw new Error(`Numeric comparison requires numbers`);
         }
         return cmp(left, right);

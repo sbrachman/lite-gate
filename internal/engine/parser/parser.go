@@ -293,21 +293,29 @@ func (p *Parser) parseFunctionCall(name string) ast.Expression {
 	p.nextToken() // skip (
 
 	if p.curToken.Type == ast.RPAREN {
-		p.nextToken()
+		// p.nextToken() // Do not consume RPAREN here, let the caller or flow handle it?
+		// actually looking at other successful parses, parseExpression doesn't consume trailing token?
+		// But parseGroupedExpression does: p.nextToken() // move to )
+		// So here we should probably leave curToken at RPAREN?
+		// Let's look at how parseFunctionCall was structured:
+		// if p.curToken.Type == ast.RPAREN { p.nextToken(); return fn }
+		// It consumes it.
 		return fn
 	}
 
 	fn.Arguments = append(fn.Arguments, p.parseExpression(LOWEST))
 
-	for p.curToken.Type == ast.COMMA {
+	for p.peekToken.Type == ast.COMMA {
+		p.nextToken() // move to ,
 		p.nextToken() // skip ,
 		fn.Arguments = append(fn.Arguments, p.parseExpression(LOWEST))
 	}
 
-	if p.curToken.Type != ast.RPAREN {
-		p.addError(fmt.Sprintf("expected ')' in function call, got %s", p.curToken.Literal))
+	if p.peekToken.Type != ast.RPAREN {
+		p.addError(fmt.Sprintf("expected ')' in function call, got %s", p.peekToken.Literal))
 		return nil
 	}
+	p.nextToken() // consume )
 
 	return fn
 }
@@ -343,15 +351,17 @@ func (p *Parser) parseArrayLiteral() ast.Expression {
 
 	arr.Elements = append(arr.Elements, p.parseExpression(LOWEST))
 
-	for p.curToken.Type == ast.COMMA {
+	for p.peekToken.Type == ast.COMMA {
+		p.nextToken() // move to ,
 		p.nextToken() // skip ,
 		arr.Elements = append(arr.Elements, p.parseExpression(LOWEST))
 	}
 
-	if p.curToken.Type != ast.RBRACKET {
-		p.addError(fmt.Sprintf("expected ']', got %s", p.curToken.Literal))
+	if p.peekToken.Type != ast.RBRACKET {
+		p.addError(fmt.Sprintf("expected ']', got %s", p.peekToken.Literal))
 		return nil
 	}
+	p.nextToken() // consume ]
 
 	return arr
 }

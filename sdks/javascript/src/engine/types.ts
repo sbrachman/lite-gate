@@ -93,3 +93,9 @@ export interface InExpression extends Expression {
     left: Expression;
     list: ArrayLiteral;
 }
+
+export interface FunctionCall extends Expression {
+    type: 'FunctionCall';
+    name: string;
+    arguments: Expression[];
+}

@@ -10,6 +10,7 @@ import {
     BooleanLiteral,
     ArrayLiteral,
     InExpression,
+    FunctionCall,
 } from './types';
 import { Lexer } from './lexer';
 
@@ -100,7 +101,7 @@ export class Parser {
                 left = this.parseGroupedExpression();
                 break;
             case TokenType.IDENT:
-                left = this.parseIdentifier();
+                left = this.parseIdentifierOrFunction();
                 break;
             case TokenType.STRING:
                 left = this.parseStringLiteral();
@@ -214,12 +215,16 @@ export class Parser {
         return expr;
     }
 
-    private parseIdentifier(): Identifier | null {
-        // Simplified identifier parsing (does not handle method calls yet for simplicity, assumes clean attributes)
-        // If we need user.email.contains("foo"), we need to handle the DOT logic here.
-        // Based on Go implementation, IDENT can be a path.
+    private parseIdentifierOrFunction(): Expression | null {
+        const name = this.curToken.literal;
 
-        const parts: string[] = [this.curToken.literal];
+        // Check for function call
+        if (this.peekToken.type === TokenType.LPAREN) {
+            return this.parseFunctionCall(name);
+        }
+
+        // Otherwise identifier
+        const parts: string[] = [name];
 
         while (this.peekToken.type === TokenType.DOT) {
             this.nextToken(); // consume .
@@ -227,13 +232,44 @@ export class Parser {
             parts.push(this.curToken.literal);
         }
 
-        // Check for method calls (e.g. user.email.contains("val")) logic if strictly following Go? 
-        // Go implementation handles it in parseIdentifierOrFunction.
-        // For MVP JS, let's assume standard operators first: user.email CONTAINS "val"
-
         return {
             type: 'Identifier',
             path: parts
+        };
+    }
+
+    private parseFunctionCall(name: string): FunctionCall | null {
+        this.nextToken(); // move to (
+        // this.nextToken(); // skip ( - logic handled below?
+
+        const args: Expression[] = [];
+
+        this.nextToken(); // skip (
+
+        if (this.curToken.type === TokenType.RPAREN) {
+            return { type: 'FunctionCall', name, arguments: [] };
+        }
+
+        const first = this.parseExpression(Precedence.LOWEST);
+        if (first) args.push(first);
+
+        while (this.peekToken.type === TokenType.COMMA) {
+            this.nextToken(); // move to ,
+            this.nextToken(); // move to next expr
+            const next = this.parseExpression(Precedence.LOWEST);
+            if (next) args.push(next);
+        }
+
+        if (this.peekToken.type !== TokenType.RPAREN) {
+            this.addError(`expected ')', got ${this.peekToken.literal}`);
+            return null;
+        }
+        this.nextToken(); // consume )
+
+        return {
+            type: 'FunctionCall',
+            name,
+            arguments: args
         };
     }
 

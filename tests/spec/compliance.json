@@ -1,0 +1,147 @@
+{
+    "tests": [
+        {
+            "name": "Equality: Integer match",
+            "condition": "user.age == 25",
+            "attributes": {
+                "user": {
+                    "age": 25
+                }
+            },
+            "expected": true
+        },
+        {
+            "name": "Equality: String match",
+            "condition": "user.role == 'admin'",
+            "attributes": {
+                "user": {
+                    "role": "admin"
+                }
+            },
+            "expected": true
+        },
+        {
+            "name": "Inequality: Mismatch",
+            "condition": "user.role != 'guest'",
+            "attributes": {
+                "user": {
+                    "role": "admin"
+                }
+            },
+            "expected": true
+        },
+        {
+            "name": "Comparison: Greater Than",
+            "condition": "user.age > 18",
+            "attributes": {
+                "user": {
+                    "age": 20
+                }
+            },
+            "expected": true
+        },
+        {
+            "name": "Comparison: Less Than or Equal",
+            "condition": "user.score <= 100",
+            "attributes": {
+                "user": {
+                    "score": 100
+                }
+            },
+            "expected": true
+        },
+        {
+            "name": "Logic: AND",
+            "condition": "user.age > 18 AND user.country == 'US'",
+            "attributes": {
+                "user": {
+                    "age": 20,
+                    "country": "US"
+                }
+            },
+            "expected": true
+        },
+        {
+            "name": "Logic: OR",
+            "condition": "user.role == 'admin' OR user.role == 'editor'",
+            "attributes": {
+                "user": {
+                    "role": "editor"
+                }
+            },
+            "expected": true
+        },
+        {
+            "name": "Operator: CONTAINS",
+            "condition": "user.email CONTAINS '@google.com'",
+            "attributes": {
+                "user": {
+                    "email": "szymon@google.com"
+                }
+            },
+            "expected": true
+        },
+        {
+            "name": "Operator: IN List",
+            "condition": "user.tier IN ['gold', 'platinum']",
+            "attributes": {
+                "user": {
+                    "tier": "gold"
+                }
+            },
+            "expected": true
+        },
+        {
+            "name": "Operator: STARTSWITH",
+            "condition": "user.id STARTSWITH 'usr_'",
+            "attributes": {
+                "user": {
+                    "id": "usr_123"
+                }
+            },
+            "expected": true
+        },
+        {
+            "name": "Operator: ENDSWITH",
+            "condition": "file.name ENDSWITH '.pdf'",
+            "attributes": {
+                "file": {
+                    "name": "document.pdf"
+                }
+            },
+            "expected": true
+        },
+        {
+            "name": "Function: len()",
+            "condition": "len(user.name) > 3",
+            "attributes": {
+                "user": {
+                    "name": "John"
+                }
+            },
+            "expected": true
+        },
+        {
+            "name": "Function: lower()",
+            "condition": "lower(user.email) == 'john@example.com'",
+            "attributes": {
+                "user": {
+                    "email": "John@Example.COM"
+                }
+            },
+            "expected": true
+        },
+        {
+            "name": "Nested Object Access",
+            "condition": "request.headers.content_type == 'application/json'",
+            "attributes": {
+                "request": {
+                    "headers": {
+                        "content_type": "application/json"
+                    }
+                }
+            },
+            "expected": true
+        }
+    ]
+}
