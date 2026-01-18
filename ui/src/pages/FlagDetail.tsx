@@ -1103,8 +1103,8 @@ function AuditLogItem({ log }: { log: AuditLog }) {
     }
   };
 
-  const renderChanges = (changes: Record<string, any>) => {
-    if (!changes || Object.keys(changes).length === 0) return null;
+  const renderChanges = (changes: any) => {
+    if (!changes || (typeof changes === 'object' && Object.keys(changes).length === 0)) return null;
 
     // Special handling for rule updates to show nicer diffs
     if (log.entityType === 'rule' && Array.isArray(changes)) {
