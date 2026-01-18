@@ -86,9 +86,12 @@ export interface Rule {
   priority: number;
 }
 
+import { Engine } from './engine';
+
 export class LiteGateClient {
   private config: Required<Omit<LiteGateConfig, 'onReady' | 'onError' | 'onFlagChange'>> & Pick<LiteGateConfig, 'onReady' | 'onError' | 'onFlagChange'>;
   private definitions: Map<string, FlagDefinition> = new Map();
+  private engine: Engine;
   private ready = false;
   private readyPromise: Promise<void>;
   private readyResolve!: () => void;
@@ -113,6 +116,8 @@ export class LiteGateClient {
       onError: config.onError,
       onFlagChange: config.onFlagChange,
     };
+
+    this.engine = new Engine();
 
     this.readyPromise = new Promise((resolve) => {
       this.readyResolve = resolve;
@@ -297,17 +302,44 @@ export class LiteGateClient {
       }
     }
 
-    // Evaluate rules (simplified - full rule evaluation would require CEL parser)
-    // For client-side, we rely on remote evaluation for complex rules
-    // Here we just check if any rule has serveValue
+    // Prepare attributes (flattened context) for evaluation
+    const evalData: Record<string, unknown> = {
+      user: {
+        key: context.key,
+        ...context.attributes,
+      },
+    };
+
+    if (context.entities) {
+      for (const [entityName, entity] of Object.entries(context.entities)) {
+        evalData[entityName] = {
+          key: entity.key,
+          ...entity.attributes,
+        };
+      }
+    }
+
+    // Evaluate rules using the local engine
     for (const rule of def.rules) {
-      // Simple matching - in production, this would use a proper expression evaluator
-      if (rule.serveValue !== undefined) {
-        result.value = rule.serveValue;
-        result.ruleId = rule.id;
-        result.ruleName = rule.name;
-        result.reason = 'rule_match';
-        return result;
+      try {
+        if (this.engine.evaluate(rule.condition, evalData)) {
+          // Check rule-level rollout
+          if (rule.rolloutPercentage !== undefined && rule.rolloutPercentage < 100) {
+            const hash = this.hashString(`${rule.id}:${context.key}`);
+            const score = (hash % 10000) / 100;
+            if (score > rule.rolloutPercentage) {
+              continue; // Rule matched but rollout excluded, continue to next rule
+            }
+          }
+
+          result.value = rule.serveValue;
+          result.ruleId = rule.id;
+          result.ruleName = rule.name;
+          result.reason = 'rule_match';
+          return result;
+        }
+      } catch (e) {
+        console.warn(`Failed to evaluate rule "${rule.name}" for flag "${def.key}":`, e);
       }
     }
 

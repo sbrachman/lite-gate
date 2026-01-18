@@ -102,15 +102,7 @@ class RuleEvaluator:
         expression: str,
         attributes: Dict[str, Any],
     ) -> bool:
-        """Evaluate a simple expression.
-
-        Args:
-            expression: The expression string.
-            attributes: Attribute values for substitution.
-
-        Returns:
-            True if expression evaluates to True.
-        """
+        """Evaluate a simple expression."""
         # Handle "and" - split and evaluate both sides
         if " and " in expression.lower():
             parts = re.split(r"\s+and\s+", expression, flags=re.IGNORECASE)
@@ -125,28 +117,96 @@ class RuleEvaluator:
                 self._evaluate_expression(part.strip(), attributes) for part in parts
             )
 
+        # Handle functions
+        # Pattern: func_name(arg) op value OR func_name(arg) > value
+        # Simple regex to detect function call at start
+        func_match = re.match(r"^(\w+)\((.+?)\)\s*(.*)", expression)
+        if func_match:
+            func_name = func_match.group(1).lower()
+            arg = func_match.group(2).strip()
+            rest = func_match.group(3).strip()
+
+            if func_name in ("len", "lower", "upper", "percent"):
+                try:
+                    resolved_arg = self._resolve_value(arg, attributes)
+                    
+                    if func_name == "len":
+                         if isinstance(resolved_arg, (str, list, dict)):
+                             val = len(resolved_arg)
+                         else:
+                             return False
+                    elif func_name == "lower":
+                         if isinstance(resolved_arg, str):
+                             val = resolved_arg.lower()
+                         else:
+                             return False
+                    elif func_name == "upper":
+                         if isinstance(resolved_arg, str):
+                             val = resolved_arg.upper()
+                         else:
+                             return False
+                    elif func_name == "percent":
+                         # Simple hash similar to JS implementation
+                         s = str(resolved_arg)
+                         hash_val = 2166136261
+                         for char in s:
+                             hash_val ^= ord(char)
+                             hash_val = (hash_val * 16777619) & 0xFFFFFFFF
+                         val = (hash_val / 4294967295) * 100
+                    
+                    # If there's no operator after function, return boolean-ness of value
+                    if not rest:
+                        return bool(val)
+
+                    # Otherwise, evaluate the rest "op value" against the computed `val`
+                    # We can reuse existing logic by constructing a temporary expression "val op rest"
+                    # But `val` is already computed. We need to parse "op value" from `rest`.
+                    
+                    # Try comparison operators
+                    for op, func in self.OPERATORS.items():
+                        if rest.startswith(op):
+                            right_str = rest[len(op):].strip()
+                            right_val = self._resolve_value(right_str, attributes)
+                            
+                            if right_val is None: 
+                                return False
+
+                            try:
+                                return func(val, right_val)
+                            except TypeError:
+                                return False
+                    
+                    return False
+                        
+                except Exception:
+                    return False
+
         # Try each operator pattern
-        for op, func in self.OPERATORS.items():
+        # Sort by length descending to ensure <= matches before <
+        sorted_ops = sorted(self.OPERATORS.keys(), key=len, reverse=True)
+        for op in sorted_ops:
+            func = self.OPERATORS[op]
             if op in expression:
                 result = self._evaluate_comparison(expression, op, func, attributes)
                 if result is not None:
                     return result
 
         # Try string operators
+        expression_lower = expression.lower()
         for op, func in self.STRING_OPERATORS.items():
-            if op in expression:
+            if op in expression_lower:
                 result = self._evaluate_string_op(expression, op, func, attributes)
                 if result is not None:
                     return result
 
         # Try "in" operator for membership
-        if " in " in expression:
+        if " in " in expression_lower:
             result = self._evaluate_in(expression, attributes)
             if result is not None:
                 return result
 
         # Try "not in" operator
-        if " not in " in expression:
+        if " not in " in expression_lower:
             result = self._evaluate_not_in(expression, attributes)
             if result is not None:
                 return result
@@ -209,7 +269,7 @@ class RuleEvaluator:
         """Evaluate an 'in' membership expression."""
         # Pattern: attribute.path in [values] or attribute in [values]
         pattern = r"([\w.]+)\s+in\s+\[(.+)\]"
-        match = re.match(pattern, expression)
+        match = re.match(pattern, expression, re.IGNORECASE)
         if not match:
             return None
 
@@ -232,7 +292,7 @@ class RuleEvaluator:
     ) -> Optional[bool]:
         """Evaluate a 'not in' membership expression."""
         pattern = r"([\w.]+)\s+not\s+in\s+\[(.+)\]"
-        match = re.match(pattern, expression)
+        match = re.match(pattern, expression, re.IGNORECASE)
         if not match:
             return None
 
@@ -274,13 +334,63 @@ class RuleEvaluator:
         # Numeric literals
         try:
             if "." in value_str:
+                # Check if it looks like a float, not an attribute path like "user.age"
+                # If parsed as float, it returns. If not, we fall through to attribute lookup.
+                # However, "user.age" will fail float(), so this is fine.
                 return float(value_str)
             return int(value_str)
         except ValueError:
             pass
 
         # Attribute reference
-        return attributes.get(value_str)
+        # Support deep traversal: "request.headers.content_type"
+        if value_str in attributes:
+             return attributes[value_str]
+        
+        # If not found directly, try deep traversal from known roots (attribute prefixes)
+        # attributes keys include "user.xxx", "request.xxx" etc.
+        # But if we have "request.headers.content_type", attributes might have "request.headers" as a Dict.
+        
+        parts = value_str.split(".")
+        if len(parts) > 1:
+            # Try to match largest possible prefix that exists in attributes
+            # e.g. for "request.headers.content_type"
+            # check "request.headers.content_type" (already checked)
+            # check "request.headers" -> then lookup "content_type"
+            # check "request" -> then lookup "headers.content_type"
+            
+            # Since _build_attributes flattens one level (e.g. "request.headers"), 
+            # we should check if "request.headers" is in attributes and is a dict.
+            
+            # Simple recursive lookup
+            # Try finding root object
+            root = parts[0]
+            # Depending on how _build_attributes works, the root object might be keyed as "root" or "root."?
+            # _build_attributes adds "user.key", "user.attributes...", and "entity.key", "entity.attributes..."
+            # It also adds raw keys from user attributes.
+            
+            # Let's try iterating prefixes
+            current_obj = None
+            remaining_path = []
+            
+            # Strategy: look for key in attributes matching segments
+            for i in range(len(parts), 0, -1):
+                prefix = ".".join(parts[:i])
+                if prefix in attributes:
+                    current_obj = attributes[prefix]
+                    remaining_path = parts[i:]
+                    break
+            
+            if current_obj is not None:
+                # Traverse remaining path
+                for key in remaining_path:
+                     if isinstance(current_obj, dict) and key in current_obj:
+                         current_obj = current_obj[key]
+                     else:
+                         return None
+                return current_obj
+
+        return None
 
     def _parse_list(self, list_str: str) -> list:
         """Parse a list string like '"a", "b", "c"' into Python list."""
