@@ -63,10 +63,16 @@ test.describe('Evaluation Playground', () => {
 
         await expect(page.locator('h1')).toContainText('Detail Test Flag');
 
-        // Click Test Targeting
-        await page.getByRole('button', { name: /test targeting/i }).click();
+        // Open in Playground
+        await page.getByRole('link', { name: /open in playground/i }).click();
 
-        // Verify modal
+        // Verify URL contains correct params (IDs will be UUIDs)
+        await expect(page).toHaveURL(/\/playground\?project=.*&env=.*&flag=.*/);
+
+        // Verify Playground loaded with correct context
+        await expect(page.locator('h1')).toContainText('Evaluation Playground');
+
+        // Use the testing target logic which should auto-open based on URL
         await expect(page.locator('h3')).toContainText('Test Targeting: Detail Test Flag');
     });
 

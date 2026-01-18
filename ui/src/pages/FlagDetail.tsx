@@ -12,7 +12,6 @@ import { Badge } from '../components/ui/Badge';
 import { Button, buttonVariants } from '../components/ui/Button';
 import { Toggle } from '../components/ui/Toggle';
 import { twMerge } from 'tailwind-merge';
-import EvaluationModal from '../components/EvaluationModal';
 
 function cn(...inputs: any[]) {
   return twMerge(clsx(inputs));
@@ -43,7 +42,6 @@ export default function FlagDetail() {
   const [rolloutValue, setRolloutValue] = useState<number>(100);
   const [rolloutSaving, setRolloutSaving] = useState(false);
   const [projectSegments, setProjectSegments] = useState<Segment[]>([]);
-  const [showEvaluationModal, setShowEvaluationModal] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
 
   // Load environments first
@@ -255,6 +253,15 @@ export default function FlagDetail() {
               <span className="text-sm font-medium text-gray-700 mr-2">Status</span>
               <Toggle checked={flag.enabled} onChange={handleToggle} />
             </div>
+            {selectedEnv && (
+              <Link
+                to={`/playground?project=${flag.projectId}&env=${selectedEnv}&flag=${flag.id}`}
+                className={cn(buttonVariants.secondary, "bg-white border-gray-200")}
+              >
+                <BeakerIcon className="h-4 w-4 mr-2" />
+                Open in Playground
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -487,14 +494,6 @@ export default function FlagDetail() {
         </div>
         <div className="p-6">
           <div className="flex flex-wrap items-center gap-3">
-            <Button
-              variant="secondary"
-              onClick={() => setShowEvaluationModal(true)}
-              className="gap-2"
-            >
-              <BeakerIcon className="h-4 w-4" />
-              Test Targeting
-            </Button>
             {flag.enabled ? (
               <>
                 <input
@@ -639,18 +638,6 @@ export default function FlagDetail() {
         />
       )}
 
-      {showEvaluationModal && flag && selectedEnv && (
-        <EvaluationModal
-          isOpen={showEvaluationModal}
-          onClose={() => setShowEvaluationModal(false)}
-          target={{
-            type: 'flag',
-            id: flag.id,
-            name: flag.name,
-            envId: selectedEnv
-          }}
-        />
-      )}
 
     </div>
   );

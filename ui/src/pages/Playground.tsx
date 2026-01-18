@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { BeakerIcon, Squares2X2Icon, UsersIcon, AdjustmentsHorizontalIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import { projects, environments, flags, segments } from '../services/api';
 import { Project, Environment, Flag, Segment } from '../types';
@@ -24,12 +25,19 @@ export default function Playground() {
         name: string;
     } | null>(null);
 
+    const [searchParams] = useSearchParams();
+
     useEffect(() => {
         const loadProjects = async () => {
             try {
                 const data = await projects.list();
                 setProjectList(data || []);
-                if (data && data.length > 0) {
+
+                // Prioritize URL param, then data[0], then null
+                const paramProject = searchParams.get('project');
+                if (paramProject && data?.find(p => p.id === paramProject)) {
+                    setSelectedProject(paramProject);
+                } else if (data && data.length > 0) {
                     setSelectedProject(data[0].id);
                 }
             } catch (error) {
@@ -39,7 +47,7 @@ export default function Playground() {
             }
         };
         loadProjects();
-    }, []);
+    }, [searchParams]);
 
     useEffect(() => {
         if (!selectedProject) return;
@@ -55,15 +63,29 @@ export default function Playground() {
                 setFlagList(flagData || []);
                 setSegmentList(segmentData || []);
 
-                if (envData && envData.length > 0) {
+                // Hnadle Environment selection
+                const paramEnv = searchParams.get('env');
+                if (paramEnv && envData?.find(e => e.id === paramEnv)) {
+                    setSelectedEnv(paramEnv);
+                } else if (envData && envData.length > 0) {
+                    // Only default if not already set (though this runs on project change)
                     setSelectedEnv(envData[0].id);
+                }
+
+                // Handle Flag/Segment pre-selection
+                const paramFlag = searchParams.get('flag');
+                if (paramFlag && flagData?.find(f => f.id === paramFlag)) {
+                    setTab('flags');
+                    // We need the name for testingTarget, find it
+                    const f = flagData.find(f => f.id === paramFlag);
+                    if (f) setTestingTarget({ type: 'flag', id: f.id, name: f.name });
                 }
             } catch (error) {
                 console.error('Failed to load project data:', error);
             }
         };
         loadData();
-    }, [selectedProject]);
+    }, [selectedProject, searchParams]);
 
     const filteredFlags = flagList.filter(f =>
         f.name.toLowerCase().includes(filter.toLowerCase()) ||

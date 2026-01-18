@@ -10,6 +10,7 @@ import {
   HomeIcon,
   BellAlertIcon,
   BeakerIcon,
+  ChartBarIcon,
 } from '@heroicons/react/24/outline';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -21,6 +22,7 @@ function cn(...inputs: ClassValue[]) {
 
 const navigation = [
   { name: 'Dashboard', href: '/', icon: HomeIcon },
+  { name: 'Insights', href: '/insights', icon: ChartBarIcon },
   { name: 'Feature Flags', href: '/flags', icon: FlagIcon },
   { name: 'Segments', href: '/segments', icon: UsersIcon },
   { name: 'Playground', href: '/playground', icon: BeakerIcon },
