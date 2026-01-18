@@ -117,3 +117,43 @@ jobs:
           name: playwright-report
           path: ui/playwright-report/
           retention-days: 30
+
+  js-sdk:
+    name: JavaScript SDK Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: sdks/javascript/package-lock.json
+          
+      - name: Install dependencies
+        working-directory: sdks/javascript
+        run: npm ci
+        
+      - name: Run Tests
+        working-directory: sdks/javascript
+        run: npm test
+
+  python-sdk:
+    name: Python SDK Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          
+      - name: Install dependencies
+        working-directory: sdks/python
+        run: pip install .[dev]
+        
+      - name: Run Compliance Tests
+        run: export PYTHONPATH=$PYTHONPATH:$(pwd)/sdks/python && python3 -m unittest sdks/python/tests/test_compliance.py
