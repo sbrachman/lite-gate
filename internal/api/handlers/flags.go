@@ -17,6 +17,7 @@ import (
 type FlagHandler struct {
 	flagRepo     repository.FlagRepository
 	ruleRepo     repository.RuleRepository
+	envRepo      repository.EnvironmentRepository
 	auditService *service.AuditService
 	evalService  service.IEvaluationService
 }
@@ -24,12 +25,14 @@ type FlagHandler struct {
 func NewFlagHandler(
 	flagRepo repository.FlagRepository,
 	ruleRepo repository.RuleRepository,
+	envRepo repository.EnvironmentRepository,
 	auditService *service.AuditService,
 	evalService service.IEvaluationService,
 ) *FlagHandler {
 	return &FlagHandler{
 		flagRepo:     flagRepo,
 		ruleRepo:     ruleRepo,
+		envRepo:      envRepo,
 		auditService: auditService,
 		evalService:  evalService,
 	}
@@ -199,8 +202,11 @@ func (h *FlagHandler) Toggle(w http.ResponseWriter, r *http.Request) {
 	// Log audit
 	if userID, ok := middleware.GetUserID(r.Context()); ok {
 		if flag, err := h.flagRepo.GetByID(r.Context(), flagID); err == nil {
-			// Environment name could be fetched but let's use ID for now or fetch environment
-			h.auditService.LogFlagToggle(r.Context(), userID, flag, envID, envID.String(), input.Enabled)
+			envName := envID.String() // fallback
+			if env, err := h.envRepo.GetByID(r.Context(), envID); err == nil {
+				envName = env.Name
+			}
+			h.auditService.LogFlagToggle(r.Context(), userID, flag, envID, envName, input.Enabled)
 		}
 	}
 
@@ -243,8 +249,11 @@ func (h *FlagHandler) SetRollout(w http.ResponseWriter, r *http.Request) {
 	// Log audit
 	if userID, ok := middleware.GetUserID(r.Context()); ok {
 		if flag, err := h.flagRepo.GetByID(r.Context(), flagID); err == nil {
-			// In a real app we'd fetch the env name, but for now we'll use the ID
-			h.auditService.LogFlagRollout(r.Context(), userID, flag, envID, envID.String(), input.Percentage)
+			envName := envID.String() // fallback
+			if env, err := h.envRepo.GetByID(r.Context(), envID); err == nil {
+				envName = env.Name
+			}
+			h.auditService.LogFlagRollout(r.Context(), userID, flag, envID, envName, input.Percentage)
 		}
 	}
 

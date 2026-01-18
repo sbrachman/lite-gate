@@ -22,7 +22,8 @@ func TestFlagHandler_Create(t *testing.T) {
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
 	mockEvalService := &mocks.MockEvaluationService{}
-	h := NewFlagHandler(mockFlagRepo, mockRuleRepo, auditService, mockEvalService)
+	mockEnvRepo := &mocks.MockEnvironmentRepository{}
+	h := NewFlagHandler(mockFlagRepo, mockRuleRepo, mockEnvRepo, auditService, mockEvalService)
 
 	projectID := uuid.New()
 
@@ -87,7 +88,7 @@ func TestFlagHandler_Get(t *testing.T) {
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
 	mockEvalService := &mocks.MockEvaluationService{}
-	h := NewFlagHandler(mockFlagRepo, nil, auditService, mockEvalService)
+	h := NewFlagHandler(mockFlagRepo, nil, &mocks.MockEnvironmentRepository{}, auditService, mockEvalService)
 
 	flagID := uuid.New()
 
