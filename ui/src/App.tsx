@@ -9,6 +9,7 @@ import Segments from './pages/Segments';
 import Webhooks from './pages/Webhooks';
 import Settings from './pages/Settings';
 import Playground from './pages/Playground';
+import Insights from './pages/Insights';
 
 function App() {
   const { user, loading, logout, checkAuth } = useAuth();
@@ -34,6 +35,7 @@ function App() {
         <Route path="/segments" element={<Segments />} />
         <Route path="/webhooks" element={<Webhooks />} />
         <Route path="/playground" element={<Playground />} />
+        <Route path="/insights" element={<Insights />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
