@@ -56,7 +56,7 @@ func (h *AuditHandler) ListByFlag(w http.ResponseWriter, r *http.Request) {
 
 	limit := getLimit(r, 50)
 
-	logs, err := h.auditRepo.ListByEntity(r.Context(), domain.AuditEntityFlag, flagID, limit)
+	logs, err := h.auditRepo.ListByFlag(r.Context(), flagID, limit)
 	if err != nil {
 		response.Error(w, err)
 		return

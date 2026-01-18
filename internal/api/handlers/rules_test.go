@@ -25,13 +25,11 @@ func TestRuleHandler_Create(t *testing.T) {
 
 	flagID := uuid.New()
 	envID := uuid.New()
-	variationID := uuid.New()
 
 	t.Run("Success", func(t *testing.T) {
 		input := domain.CreateRuleInput{
-			Name:        "Test Rule",
-			Condition:   `user.country == "US"`,
-			VariationID: variationID,
+			Name:      "Test Rule",
+			Condition: `user.country == "US"`,
 		}
 
 		mockRuleRepo.CreateFunc = func(ctx context.Context, in domain.CreateRuleInput) (*domain.Rule, error) {
@@ -43,7 +41,6 @@ func TestRuleHandler_Create(t *testing.T) {
 				EnvironmentID: in.EnvironmentID,
 				Name:          in.Name,
 				Condition:     in.Condition,
-				VariationID:   in.VariationID,
 			}, nil
 		}
 
@@ -66,9 +63,8 @@ func TestRuleHandler_Create(t *testing.T) {
 
 	t.Run("Invalid condition expression", func(t *testing.T) {
 		input := domain.CreateRuleInput{
-			Name:        "Bad Rule",
-			Condition:   `user.country ==`, // Invalid - missing right side
-			VariationID: variationID,
+			Name:      "Bad Rule",
+			Condition: `user.country ==`, // Invalid - missing right side
 		}
 
 		body, _ := json.Marshal(input)
@@ -107,9 +103,8 @@ func TestRuleHandler_Create(t *testing.T) {
 
 	t.Run("Missing condition", func(t *testing.T) {
 		input := domain.CreateRuleInput{
-			Name:        "Test Rule",
-			Condition:   "", // Empty condition
-			VariationID: variationID,
+			Name:      "Test Rule",
+			Condition: "", // Empty condition
 		}
 
 		body, _ := json.Marshal(input)

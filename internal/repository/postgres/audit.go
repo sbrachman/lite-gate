@@ -77,6 +77,26 @@ func (r *AuditLogRepository) ListByEntity(ctx context.Context, entityType domain
 	return r.scanAuditLogs(rows)
 }
 
+func (r *AuditLogRepository) ListByFlag(ctx context.Context, flagID uuid.UUID, limit int) ([]domain.AuditLog, error) {
+	rows, err := r.db.Pool.Query(ctx, `
+		SELECT
+			al.id, al.project_id, al.user_id, al.action, al.entity_type, al.entity_id, al.entity_name, al.changes, al.metadata, al.created_at,
+			u.id, u.email, u.name, u.avatar_url
+		FROM audit_logs al
+		LEFT JOIN users u ON al.user_id = u.id
+		WHERE (al.entity_type = 'flag' AND al.entity_id = $1)
+		   OR (al.metadata->>'flagId' = $1::text)
+		ORDER BY al.created_at DESC
+		LIMIT $2
+	`, flagID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	return r.scanAuditLogs(rows)
+}
+
 func (r *AuditLogRepository) ListByProject(ctx context.Context, projectID uuid.UUID, limit int) ([]domain.AuditLog, error) {
 	rows, err := r.db.Pool.Query(ctx, `
 		SELECT
@@ -114,7 +134,11 @@ func (r *AuditLogRepository) ListRecent(ctx context.Context, limit int) ([]domai
 	return r.scanAuditLogs(rows)
 }
 
-func (r *AuditLogRepository) scanAuditLogs(rows interface{ Next() bool; Scan(...any) error; Err() error }) ([]domain.AuditLog, error) {
+func (r *AuditLogRepository) scanAuditLogs(rows interface {
+	Next() bool
+	Scan(...any) error
+	Err() error
+}) ([]domain.AuditLog, error) {
 	var audits []domain.AuditLog
 	for rows.Next() {
 		var audit domain.AuditLog

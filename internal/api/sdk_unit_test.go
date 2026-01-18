@@ -159,9 +159,6 @@ func TestSDKIntegration(t *testing.T) {
 					ID:           flagID,
 					Key:          "complex-flag",
 					DefaultValue: false,
-					Variations: []domain.Variation{
-						{ID: uuid.New(), Value: true},
-					},
 				},
 				Environments: map[string]domain.FlagEnvironment{
 					envID.String(): {Enabled: true},
@@ -175,11 +172,11 @@ func TestSDKIntegration(t *testing.T) {
 		// Rule: user.country == "US" AND user.age >= 18
 		rules := []domain.Rule{
 			{
-				ID:          uuid.New(),
-				FlagID:      flagID,
-				Condition:   `user.country == "US" && user.age >= 18`,
-				VariationID: flags[0].Variations[0].ID,
-				Priority:    1,
+				ID:         uuid.New(),
+				FlagID:     flagID,
+				Condition:  `user.country == "US" && user.age >= 18`,
+				ServeValue: true,
+				Priority:   1,
 			},
 		}
 		ruleRepo.ListByFlagAndEnvFunc = func(ctx context.Context, fID, eID uuid.UUID) ([]domain.Rule, error) {

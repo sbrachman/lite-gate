@@ -119,20 +119,16 @@ func TestRuleRepository_Create(t *testing.T) {
 	})
 
 	t.Run("Create rule with rollout percentage", func(t *testing.T) {
-		rollout := 50
 		input := domain.CreateRuleInput{
 			FlagID:         flagID,
 			EnvironmentID:  envID,
 			Name:           "Rollout Rule",
 			Condition:      "true",
 			ServeValue:     "rollout-test",
-			RolloutPercent: &rollout,
 		}
 
 		rule, err := repo.Create(ctx, input)
 		require.NoError(t, err)
-		assert.NotNil(t, rule.RolloutPercent)
-		assert.Equal(t, 50, *rule.RolloutPercent)
 
 		// Cleanup
 		_ = repo.Delete(ctx, rule.ID)

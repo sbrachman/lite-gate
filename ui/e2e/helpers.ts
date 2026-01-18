@@ -137,8 +137,21 @@ export async function createFlag(page: Page, flagName: string, flagKey: string):
 
     await page.getByLabel('Name').fill(flagName);
     await page.getByLabel('Key').fill(flagKey);
-    await page.getByRole('button', { name: 'Create Flag' }).click();
 
+    // Wait for creation request to complete
+    const responsePromise = page.waitForResponse(resp => resp.url().includes('/flags') && resp.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Create Flag' }).click();
+    const response = await responsePromise;
+
+    if (!response.ok()) {
+        console.log(`CREATE FLAG FAILED: ${response.status()} ${await response.text()}`);
+    }
+    expect(response.status()).toBe(201);
+
+    // Wait for modal to close
+    await expect(page.locator('h3:has-text("Create Feature Flag")')).not.toBeVisible({ timeout: 15000 });
+
+    // Check if the flag appears in the list
     await expect(page.locator(`text=${flagName}`)).toBeVisible({ timeout: 15000 });
 }
 

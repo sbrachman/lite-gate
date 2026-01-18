@@ -57,7 +57,7 @@ func (r *ScheduledChangeRepository) Create(ctx context.Context, input domain.Cre
 		&sc.Status,
 		&sc.CreatedBy,
 		&sc.CreatedAt,
-		&sc.ErrorMessage,
+		sc.ErrorMessage,
 	)
 	if err != nil {
 		return nil, err
@@ -97,7 +97,7 @@ func (r *ScheduledChangeRepository) GetByID(ctx context.Context, id uuid.UUID) (
 		&sc.Status,
 		&sc.CreatedBy,
 		&sc.CreatedAt,
-		&sc.ErrorMessage,
+		sc.ErrorMessage,
 		&userID,
 		&userEmail,
 		&userName,
@@ -175,7 +175,7 @@ func (r *ScheduledChangeRepository) ListByFlag(ctx context.Context, flagID uuid.
 			&sc.Status,
 			&sc.CreatedBy,
 			&sc.CreatedAt,
-			&sc.ErrorMessage,
+			sc.ErrorMessage,
 			&userID,
 			&userEmail,
 			&userName,
@@ -235,7 +235,7 @@ func (r *ScheduledChangeRepository) ListPending(ctx context.Context, before time
 			&sc.Status,
 			&sc.CreatedBy,
 			&sc.CreatedAt,
-			&sc.ErrorMessage,
+			sc.ErrorMessage,
 		)
 		if err != nil {
 			return nil, err

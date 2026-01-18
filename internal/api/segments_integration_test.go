@@ -98,10 +98,6 @@ func TestSegmentsIntegration(t *testing.T) {
 			"key":          "seg-flag",
 			"type":         "boolean",
 			"defaultValue": false,
-			"variations": []map[string]interface{}{
-				{"name": "True", "value": true},
-				{"name": "False", "value": false},
-			},
 		})
 		reqFlag, _ := http.NewRequest("POST", server.URL+"/api/v1/projects/"+project.ID.String()+"/flags", bytes.NewReader(flagBody))
 		reqFlag.Header.Set("Authorization", "Bearer "+token)
@@ -116,18 +112,11 @@ func TestSegmentsIntegration(t *testing.T) {
 		http.DefaultClient.Do(reqEnable)
 
 		// 4. Add Rule using Segment
-		// Get "True" Variation
-		assert.Len(t, flag.Variations, 2)
-		trueVarID := flag.Variations[0].ID
-		if flag.Variations[0].Value != true {
-			trueVarID = flag.Variations[1].ID
-		}
-
 		ruleBody, _ := json.Marshal(map[string]interface{}{
-			"segmentIds":  []string{segment.ID.String()},
-			"variationId": trueVarID,
-			"priority":    1,
-			"condition":   "true",
+			"segmentIds": []string{segment.ID.String()},
+			"serveValue": true,
+			"priority":   1,
+			"condition":  "true",
 		})
 		reqRule, _ := http.NewRequest("POST", server.URL+"/api/v1/flags/"+flag.ID.String()+"/environments/"+stagingEnv.ID.String()+"/rules", bytes.NewReader(ruleBody))
 		reqRule.Header.Set("Authorization", "Bearer "+token)

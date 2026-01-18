@@ -240,6 +240,14 @@ func (h *FlagHandler) SetRollout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Log audit
+	if userID, ok := middleware.GetUserID(r.Context()); ok {
+		if flag, err := h.flagRepo.GetByID(r.Context(), flagID); err == nil {
+			// In a real app we'd fetch the env name, but for now we'll use the ID
+			h.auditService.LogFlagRollout(r.Context(), userID, flag, envID, envID.String(), input.Percentage)
+		}
+	}
+
 	response.JSON(w, http.StatusOK, map[string]interface{}{"rolloutPercentage": input.Percentage})
 }
 
@@ -288,188 +296,8 @@ func (h *FlagHandler) GetFlagWithRules(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, http.StatusOK, result)
 }
 
-// AddVariation adds a new variation to a flag
-func (h *FlagHandler) AddVariation(w http.ResponseWriter, r *http.Request) {
-	flagID, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.ValidationError(w, "Invalid flag ID")
-		return
-	}
-
-	var input domain.VariationInput
-	if err := response.DecodeJSON(r, &input); err != nil {
-		response.ValidationError(w, "Invalid request body")
-		return
-	}
-
-	if input.Name == "" {
-		response.ValidationError(w, "Variation name is required")
-		return
-	}
-
-	// Get existing flag
-	flag, err := h.flagRepo.GetByID(r.Context(), flagID)
-	if err != nil {
-		response.Error(w, err)
-		return
-	}
-
-	// Add new variation
-	newVariation := domain.Variation{
-		ID:    uuid.New(),
-		Name:  input.Name,
-		Value: input.Value,
-	}
-	flag.Variations = append(flag.Variations, newVariation)
-
-	// Update flag with new variations
-	variationInputs := make([]domain.VariationInput, len(flag.Variations))
-	for i, v := range flag.Variations {
-		valueBytes, _ := json.Marshal(v.Value)
-		variationInputs[i] = domain.VariationInput{
-			Name:  v.Name,
-			Value: valueBytes,
-		}
-	}
-
-	_, err = h.flagRepo.Update(r.Context(), flagID, domain.UpdateFlagInput{
-		Variations: variationInputs,
-	})
-	if err != nil {
-		response.Error(w, err)
-		return
-	}
-
-	response.JSON(w, http.StatusCreated, newVariation)
-}
-
-// UpdateVariation updates an existing variation
-func (h *FlagHandler) UpdateVariation(w http.ResponseWriter, r *http.Request) {
-	flagID, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.ValidationError(w, "Invalid flag ID")
-		return
-	}
-
-	variationID, err := uuid.Parse(chi.URLParam(r, "variationId"))
-	if err != nil {
-		response.ValidationError(w, "Invalid variation ID")
-		return
-	}
-
-	var input domain.VariationInput
-	if err := response.DecodeJSON(r, &input); err != nil {
-		response.ValidationError(w, "Invalid request body")
-		return
-	}
-
-	// Get existing flag
-	flag, err := h.flagRepo.GetByID(r.Context(), flagID)
-	if err != nil {
-		response.Error(w, err)
-		return
-	}
-
-	// Find and update the variation
-	found := false
-	for i, v := range flag.Variations {
-		if v.ID == variationID {
-			flag.Variations[i].Name = input.Name
-			flag.Variations[i].Value = input.Value
-			found = true
-			break
-		}
-	}
-
-	if !found {
-		response.ValidationError(w, "Variation not found")
-		return
-	}
-
-	// Update flag with modified variations
-	variationInputs := make([]domain.VariationInput, len(flag.Variations))
-	for i, v := range flag.Variations {
-		valueBytes, _ := json.Marshal(v.Value)
-		variationInputs[i] = domain.VariationInput{
-			Name:  v.Name,
-			Value: valueBytes,
-		}
-	}
-
-	_, err = h.flagRepo.Update(r.Context(), flagID, domain.UpdateFlagInput{
-		Variations: variationInputs,
-	})
-	if err != nil {
-		response.Error(w, err)
-		return
-	}
-
-	response.JSON(w, http.StatusOK, flag.Variations)
-}
-
-// DeleteVariation removes a variation from a flag
-func (h *FlagHandler) DeleteVariation(w http.ResponseWriter, r *http.Request) {
-	flagID, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.ValidationError(w, "Invalid flag ID")
-		return
-	}
-
-	variationID, err := uuid.Parse(chi.URLParam(r, "variationId"))
-	if err != nil {
-		response.ValidationError(w, "Invalid variation ID")
-		return
-	}
-
-	// Get existing flag
-	flag, err := h.flagRepo.GetByID(r.Context(), flagID)
-	if err != nil {
-		response.Error(w, err)
-		return
-	}
-
-	// Check minimum variations
-	if len(flag.Variations) <= 2 {
-		response.ValidationError(w, "Cannot delete variation: minimum 2 variations required")
-		return
-	}
-
-	// Find and remove the variation
-	newVariations := make([]domain.Variation, 0, len(flag.Variations)-1)
-	found := false
-	for _, v := range flag.Variations {
-		if v.ID == variationID {
-			found = true
-			continue
-		}
-		newVariations = append(newVariations, v)
-	}
-
-	if !found {
-		response.ValidationError(w, "Variation not found")
-		return
-	}
-
-	// Update flag with remaining variations
-	variationInputs := make([]domain.VariationInput, len(newVariations))
-	for i, v := range newVariations {
-		valueBytes, _ := json.Marshal(v.Value)
-		variationInputs[i] = domain.VariationInput{
-			Name:  v.Name,
-			Value: valueBytes,
-		}
-	}
-
-	_, err = h.flagRepo.Update(r.Context(), flagID, domain.UpdateFlagInput{
-		Variations: variationInputs,
-	})
-	if err != nil {
-		response.Error(w, err)
-		return
-	}
-
-	response.JSON(w, http.StatusNoContent, nil)
-}
+// NOTE: AddVariation, UpdateVariation, DeleteVariation endpoints removed.
+// Variations are no longer supported. Use serveValue in rules instead.
 
 // Evaluate evaluates a flag against a context
 func (h *FlagHandler) Evaluate(w http.ResponseWriter, r *http.Request) {

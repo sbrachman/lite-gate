@@ -33,6 +33,18 @@ func (m *mockAuditRepository) ListByEntity(ctx context.Context, entityType domai
 	return m.logs[:limit], nil
 }
 
+func (m *mockAuditRepository) ListByFlag(ctx context.Context, flagID uuid.UUID, limit int) ([]domain.AuditLog, error) {
+	if m.err != nil {
+		return nil, m.err
+	}
+	// Filter by flag ID (simplified for mock, just returning logs as setup in test)
+	// In real tests we construct logs specifically for the test case
+	if limit > 0 && limit < len(m.logs) {
+		return m.logs[:limit], nil
+	}
+	return m.logs, nil
+}
+
 func (m *mockAuditRepository) ListByProject(ctx context.Context, projectID uuid.UUID, limit int) ([]domain.AuditLog, error) {
 	if m.err != nil {
 		return nil, m.err

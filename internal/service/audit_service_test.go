@@ -24,6 +24,10 @@ func (m *mockAuditRepo) ListByEntity(ctx context.Context, entityType domain.Audi
 	return nil, nil
 }
 
+func (m *mockAuditRepo) ListByFlag(ctx context.Context, flagID uuid.UUID, limit int) ([]domain.AuditLog, error) {
+	return nil, nil
+}
+
 func (m *mockAuditRepo) ListByProject(ctx context.Context, projectID uuid.UUID, limit int) ([]domain.AuditLog, error) {
 	return nil, nil
 }
@@ -135,6 +139,28 @@ func TestAuditService_LogFlagToggle(t *testing.T) {
 	assert.Equal(t, "production", repo.lastInput.Metadata["environmentName"])
 }
 
+func TestAuditService_LogFlagRollout(t *testing.T) {
+	repo := &mockAuditRepo{}
+	service := NewAuditService(repo)
+
+	userID := uuid.New()
+	projectID := uuid.New()
+	envID := uuid.New()
+	flag := &domain.Flag{
+		ID:        uuid.New(),
+		ProjectID: projectID,
+		Name:      "Test Flag",
+	}
+
+	percentage := 50
+	service.LogFlagRollout(context.Background(), userID, flag, envID, "production", &percentage)
+
+	assert.True(t, repo.createCalled)
+	assert.Equal(t, domain.AuditActionRollout, repo.lastInput.Action)
+	assert.Equal(t, &percentage, repo.lastInput.Changes.(map[string]interface{})["rolloutPercentage"])
+	assert.Equal(t, envID.String(), repo.lastInput.Metadata["environmentId"])
+}
+
 func TestAuditService_LogFlagDelete(t *testing.T) {
 	repo := &mockAuditRepo{}
 	service := NewAuditService(repo)
@@ -161,15 +187,13 @@ func TestAuditService_LogRuleCreate(t *testing.T) {
 
 	userID := uuid.New()
 	projectID := uuid.New()
-	rollout := 100
 	rule := &domain.Rule{
-		ID:             uuid.New(),
-		FlagID:         uuid.New(),
-		EnvironmentID:  uuid.New(),
-		Name:           "Test Rule",
-		Condition:      "user.plan == 'premium'",
-		RolloutPercent: &rollout,
-		Priority:       1,
+		ID:            uuid.New(),
+		FlagID:        uuid.New(),
+		EnvironmentID: uuid.New(),
+		Name:          "Test Rule",
+		Condition:     "user.plan == 'premium'",
+		Priority:      1,
 	}
 
 	service.LogRuleCreate(context.Background(), userID, projectID, rule)
@@ -178,6 +202,27 @@ func TestAuditService_LogRuleCreate(t *testing.T) {
 	assert.Equal(t, domain.AuditActionCreate, repo.lastInput.Action)
 	assert.Equal(t, domain.AuditEntityRule, repo.lastInput.EntityType)
 	assert.Equal(t, &projectID, repo.lastInput.ProjectID)
+}
+
+func TestAuditService_LogRulesReordered(t *testing.T) {
+	repo := &mockAuditRepo{}
+	service := NewAuditService(repo)
+
+	userID := uuid.New()
+	projectID := uuid.New()
+	flag := &domain.Flag{
+		ID:        uuid.New(),
+		ProjectID: projectID,
+		Name:      "Test Flag",
+	}
+	envID := uuid.New()
+
+	service.LogRulesReordered(context.Background(), userID, flag, envID, "production")
+
+	assert.True(t, repo.createCalled)
+	assert.Equal(t, domain.AuditActionReorder, repo.lastInput.Action)
+	assert.Equal(t, flag.ID, repo.lastInput.EntityID)
+	assert.Equal(t, envID.String(), repo.lastInput.Metadata["environmentId"])
 }
 
 func TestAuditService_LogRuleUpdate(t *testing.T) {
@@ -190,24 +235,20 @@ func TestAuditService_LogRuleUpdate(t *testing.T) {
 	flagID := uuid.New()
 	envID := uuid.New()
 
-	rolloutBefore := 50
-	rolloutAfter := 100
 	before := &domain.Rule{
-		ID:             ruleID,
-		FlagID:         flagID,
-		EnvironmentID:  envID,
-		Name:           "Old Name",
-		Condition:      "user.plan == 'free'",
-		RolloutPercent: &rolloutBefore,
+		ID:            ruleID,
+		FlagID:        flagID,
+		EnvironmentID: envID,
+		Name:          "Old Name",
+		Condition:     "user.plan == 'free'",
 	}
 
 	after := &domain.Rule{
-		ID:             ruleID,
-		FlagID:         flagID,
-		EnvironmentID:  envID,
-		Name:           "New Name",
-		Condition:      "user.plan == 'premium'",
-		RolloutPercent: &rolloutAfter,
+		ID:            ruleID,
+		FlagID:        flagID,
+		EnvironmentID: envID,
+		Name:          "New Name",
+		Condition:     "user.plan == 'premium'",
 	}
 
 	service.LogRuleUpdate(context.Background(), userID, projectID, before, after)
@@ -217,7 +258,7 @@ func TestAuditService_LogRuleUpdate(t *testing.T) {
 
 	changes, ok := repo.lastInput.Changes.(domain.AuditChanges)
 	assert.True(t, ok)
-	assert.Len(t, changes, 3) // name, condition, rolloutPercentage
+	assert.Len(t, changes, 2) // name, condition (rollout removed)
 }
 
 func TestAuditService_LogSegmentCreate(t *testing.T) {
@@ -285,28 +326,63 @@ func TestDiffFlags(t *testing.T) {
 func TestDiffRules(t *testing.T) {
 	service := &AuditService{}
 
-	varID1 := uuid.New()
-	varID2 := uuid.New()
-	rolloutBefore := 50
-	rolloutAfter := 100
-
 	before := &domain.Rule{
-		Name:           "Rule 1",
-		Condition:      "user.plan == 'free'",
-		RolloutPercent: &rolloutBefore,
-		VariationID:    varID1,
-		Priority:       1,
+		Name:       "Rule 1",
+		Condition:  "user.plan == 'free'",
+		ServeValue: "free-value",
+		Priority:   1,
 	}
 
 	after := &domain.Rule{
-		Name:           "Rule 1", // unchanged
-		Condition:      "user.plan == 'premium'",
-		RolloutPercent: &rolloutAfter,
-		VariationID:    varID2,
-		Priority:       1, // unchanged
+		Name:       "Rule 1", // unchanged
+		Condition:  "user.plan == 'premium'",
+		ServeValue: "premium-value",
+		Priority:   1, // unchanged
 	}
 
 	changes := service.diffRules(before, after)
 
-	assert.Len(t, changes, 3) // condition, rolloutPercent, variationId
+	assert.Len(t, changes, 2) // condition, serveValue (no more rollout, no more variationId)
+}
+
+func TestDiffRules_SegmentIDs(t *testing.T) {
+	service := &AuditService{}
+
+	seg1 := uuid.New()
+	seg2 := uuid.New()
+
+	before := &domain.Rule{
+		SegmentIDs: []uuid.UUID{seg1},
+	}
+
+	after := &domain.Rule{
+		SegmentIDs: []uuid.UUID{seg1, seg2},
+	}
+
+	changes := service.diffRules(before, after)
+
+	assert.Len(t, changes, 1)
+	assert.Equal(t, "segmentIds", changes[0].Field)
+}
+
+func TestDiffSegments_Rules(t *testing.T) {
+	service := &AuditService{}
+
+	rule1 := domain.SegmentRule{ID: uuid.New(), Condition: "user.attr == 'A'"}
+
+	before := &domain.Segment{
+		Rules: []domain.SegmentRule{rule1},
+	}
+
+	after := &domain.Segment{
+		Rules: []domain.SegmentRule{
+			rule1,
+			{ID: uuid.New(), Condition: "user.attr == 'B'"},
+		},
+	}
+
+	changes := service.diffSegments(before, after)
+
+	assert.Len(t, changes, 1)
+	assert.Equal(t, "rules", changes[0].Field)
 }

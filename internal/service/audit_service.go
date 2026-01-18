@@ -37,7 +37,6 @@ func (s *AuditService) LogFlagCreate(ctx context.Context, userID uuid.UUID, flag
 			"type":             flag.Type,
 			"defaultValue":     flag.DefaultValue,
 			"hashingAttribute": flag.HashingAttribute,
-			"variations":       flag.Variations,
 		},
 	})
 }
@@ -95,6 +94,25 @@ func (s *AuditService) LogFlagToggle(ctx context.Context, userID uuid.UUID, flag
 	})
 }
 
+// LogFlagRollout logs a flag rollout percentage change
+func (s *AuditService) LogFlagRollout(ctx context.Context, userID uuid.UUID, flag *domain.Flag, envID uuid.UUID, envName string, percentage *int) {
+	s.log(ctx, domain.CreateAuditLogInput{
+		ProjectID:  &flag.ProjectID,
+		UserID:     &userID,
+		Action:     domain.AuditActionRollout,
+		EntityType: domain.AuditEntityFlag,
+		EntityID:   flag.ID,
+		EntityName: flag.Name,
+		Changes: map[string]interface{}{
+			"rolloutPercentage": percentage,
+		},
+		Metadata: map[string]interface{}{
+			"environmentId":   envID.String(),
+			"environmentName": envName,
+		},
+	})
+}
+
 // LogRuleCreate logs a rule creation
 func (s *AuditService) LogRuleCreate(ctx context.Context, userID uuid.UUID, projectID uuid.UUID, rule *domain.Rule) {
 	s.log(ctx, domain.CreateAuditLogInput{
@@ -105,11 +123,10 @@ func (s *AuditService) LogRuleCreate(ctx context.Context, userID uuid.UUID, proj
 		EntityID:   rule.ID,
 		EntityName: rule.Name,
 		Changes: map[string]interface{}{
-			"name":        rule.Name,
-			"condition":   rule.Condition,
-			"priority":    rule.Priority,
-			"rollout":     rule.RolloutPercent,
-			"variationId": rule.VariationID,
+			"name":       rule.Name,
+			"condition":  rule.Condition,
+			"priority":   rule.Priority,
+			"serveValue": rule.ServeValue,
 		},
 		Metadata: map[string]interface{}{
 			"flagId":        rule.FlagID.String(),
@@ -155,6 +172,23 @@ func (s *AuditService) LogRuleDelete(ctx context.Context, userID uuid.UUID, proj
 		Metadata: map[string]interface{}{
 			"flagId":        rule.FlagID.String(),
 			"environmentId": rule.EnvironmentID.String(),
+		},
+	})
+}
+
+// LogRulesReordered logs when rules are reordered for a flag
+func (s *AuditService) LogRulesReordered(ctx context.Context, userID uuid.UUID, flag *domain.Flag, envID uuid.UUID, envName string) {
+	s.log(ctx, domain.CreateAuditLogInput{
+		ProjectID:  &flag.ProjectID,
+		UserID:     &userID,
+		Action:     domain.AuditActionReorder,
+		EntityType: domain.AuditEntityRule,
+		EntityID:   flag.ID, // Using flag ID as entity ID for reorder context
+		EntityName: flag.Name,
+		Metadata: map[string]interface{}{
+			"flagId":          flag.ID.String(),
+			"environmentId":   envID.String(),
+			"environmentName": envName,
 		},
 	})
 }
@@ -443,14 +477,14 @@ func (s *AuditService) diffRules(before, after *domain.Rule) domain.AuditChanges
 	if before.Condition != after.Condition {
 		changes = append(changes, domain.AuditChange{Field: "condition", OldValue: before.Condition, NewValue: after.Condition})
 	}
-	if !intPtrEqual(before.RolloutPercent, after.RolloutPercent) {
-		changes = append(changes, domain.AuditChange{Field: "rolloutPercent", OldValue: before.RolloutPercent, NewValue: after.RolloutPercent})
-	}
-	if before.VariationID != after.VariationID {
-		changes = append(changes, domain.AuditChange{Field: "variationId", OldValue: before.VariationID, NewValue: after.VariationID})
+	if !reflect.DeepEqual(before.ServeValue, after.ServeValue) {
+		changes = append(changes, domain.AuditChange{Field: "serveValue", OldValue: before.ServeValue, NewValue: after.ServeValue})
 	}
 	if before.Priority != after.Priority {
 		changes = append(changes, domain.AuditChange{Field: "priority", OldValue: before.Priority, NewValue: after.Priority})
+	}
+	if !reflect.DeepEqual(before.SegmentIDs, after.SegmentIDs) {
+		changes = append(changes, domain.AuditChange{Field: "segmentIds", OldValue: before.SegmentIDs, NewValue: after.SegmentIDs})
 	}
 
 	return changes
@@ -476,6 +510,9 @@ func (s *AuditService) diffSegments(before, after *domain.Segment) domain.AuditC
 	}
 	if before.Description != after.Description {
 		changes = append(changes, domain.AuditChange{Field: "description", OldValue: before.Description, NewValue: after.Description})
+	}
+	if !reflect.DeepEqual(before.Rules, after.Rules) {
+		changes = append(changes, domain.AuditChange{Field: "rules", OldValue: before.Rules, NewValue: after.Rules})
 	}
 
 	return changes

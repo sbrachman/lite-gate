@@ -129,10 +129,6 @@ func (m *mockFlagRepoForHandler) SetRolloutPercentage(ctx context.Context, flagI
 	return nil
 }
 
-func (m *mockFlagRepoForHandler) GetVariations(ctx context.Context, flagID uuid.UUID) ([]domain.Variation, error) {
-	return nil, nil
-}
-
 func (m *mockFlagRepoForHandler) ListByEnvironment(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error) {
 	return nil, nil
 }

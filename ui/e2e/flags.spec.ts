@@ -86,10 +86,10 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await expect(page.locator('h3')).toContainText('Add Targeting Rule');
 
     // 5. Build a condition: user.country == "US"
-    // Attribute selector is the first select in the condition row
-    await page.locator('select').nth(1).selectOption('user.country');
-    // Operator is the next select
-    await page.locator('select').nth(2).selectOption('==');
+    // Attribute selector
+    await page.locator('select[name="attribute"]').selectOption('user.country');
+    // Operator selector
+    await page.locator('select[name="operator"]').selectOption('==');
     // Value input
     await page.locator('input[placeholder="value"]').fill('US');
 
@@ -146,5 +146,50 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await expect(page.locator('text=Rule 1')).toBeVisible();
     await page.waitForTimeout(1000);
     await expect(page.locator('code').filter({ hasText: expression })).toBeVisible();
+  });
+
+  test('should display serveValue correctly for number flags', async ({ page }) => {
+    // This test verifies that rules with serveValue display the actual value
+    // instead of "Unknown" - which was a bug that was fixed
+    await registerNewUser(page);
+    await navigateToSettings(page);
+    await createProject(page, `NumberProject_${Date.now()}`);
+    await navigateToFlags(page);
+
+    // Create a NUMBER type flag
+    await page.getByRole('button', { name: /new flag/i }).first().click();
+    await page.locator('input[name="name"]').fill('Discount Percentage');
+    await page.locator('input[name="key"]').fill(`discount-${Date.now()}`);
+    await page.locator('select[name="type"]').selectOption('number');
+    await page.locator('input[name="defaultValue"]').fill('10');
+    await page.getByRole('button', { name: /create flag/i }).click();
+
+    // Navigate to flag details
+    await page.getByRole('link', { name: 'Discount Percentage' }).click();
+    await expect(page.locator('h1')).toContainText('Discount Percentage');
+
+    // Add a rule with serveValue = 25
+    await page.getByRole('button', { name: /add rule/i }).click();
+
+    // Switch to advanced mode for easier condition entry
+    await page.getByRole('button', { name: /advanced/i }).click();
+    const textarea = page.locator('textarea.font-mono');
+    await textarea.fill('user.is_premium == true');
+    await textarea.blur();
+    await page.waitForTimeout(600);
+
+    // Enter the serve value (25 for premium users)
+    const serveValueInput = page.locator('input[name="serveValue"]');
+    await serveValueInput.fill('25');
+
+    // Save the rule
+    await page.getByRole('button', { name: /create rule/i }).click();
+
+    // Verify rule displays "Serve 25" not "Serve Unknown"
+    await expect(page.locator('text=Rule 1')).toBeVisible({ timeout: 5000 });
+    // The serve value should show "25" in the rule display
+    await expect(page.locator('strong').filter({ hasText: '25' })).toBeVisible({ timeout: 5000 });
+    // Should NOT show "Unknown"
+    await expect(page.locator('strong').filter({ hasText: 'Unknown' })).not.toBeVisible();
   });
 });

@@ -20,7 +20,6 @@ type MockFlagRepository struct {
 	GetFlagEnvironmentFunc     func(ctx context.Context, flagID, envID uuid.UUID) (*domain.FlagEnvironment, error)
 	SetFlagEnabledFunc         func(ctx context.Context, flagID, envID uuid.UUID, enabled bool) error
 	SetRolloutPercentageFunc   func(ctx context.Context, flagID, envID uuid.UUID, percentage *int) error
-	GetVariationsFunc          func(ctx context.Context, flagID uuid.UUID) ([]domain.Variation, error)
 	ListByEnvironmentFunc      func(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error)
 }
 
@@ -92,13 +91,6 @@ func (m *MockFlagRepository) SetRolloutPercentage(ctx context.Context, flagID, e
 		return m.SetRolloutPercentageFunc(ctx, flagID, envID, percentage)
 	}
 	return nil
-}
-
-func (m *MockFlagRepository) GetVariations(ctx context.Context, flagID uuid.UUID) ([]domain.Variation, error) {
-	if m.GetVariationsFunc != nil {
-		return m.GetVariationsFunc(ctx, flagID)
-	}
-	return nil, nil
 }
 
 func (m *MockFlagRepository) ListByEnvironment(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error) {
@@ -692,6 +684,7 @@ func (m *MockScheduledChangeRepository) MarkFailed(ctx context.Context, id uuid.
 type MockAuditLogRepository struct {
 	CreateFunc        func(ctx context.Context, input domain.CreateAuditLogInput) (*domain.AuditLog, error)
 	ListByEntityFunc  func(ctx context.Context, entityType domain.AuditEntityType, entityID uuid.UUID, limit int) ([]domain.AuditLog, error)
+	ListByFlagFunc    func(ctx context.Context, flagID uuid.UUID, limit int) ([]domain.AuditLog, error)
 	ListByProjectFunc func(ctx context.Context, projectID uuid.UUID, limit int) ([]domain.AuditLog, error)
 	ListRecentFunc    func(ctx context.Context, limit int) ([]domain.AuditLog, error)
 }
@@ -706,6 +699,13 @@ func (m *MockAuditLogRepository) Create(ctx context.Context, input domain.Create
 func (m *MockAuditLogRepository) ListByEntity(ctx context.Context, entityType domain.AuditEntityType, entityID uuid.UUID, limit int) ([]domain.AuditLog, error) {
 	if m.ListByEntityFunc != nil {
 		return m.ListByEntityFunc(ctx, entityType, entityID, limit)
+	}
+	return []domain.AuditLog{}, nil
+}
+
+func (m *MockAuditLogRepository) ListByFlag(ctx context.Context, flagID uuid.UUID, limit int) ([]domain.AuditLog, error) {
+	if m.ListByFlagFunc != nil {
+		return m.ListByFlagFunc(ctx, flagID, limit)
 	}
 	return []domain.AuditLog{}, nil
 }

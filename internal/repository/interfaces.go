@@ -47,9 +47,6 @@ type FlagRepository interface {
 	SetFlagEnabled(ctx context.Context, flagID, envID uuid.UUID, enabled bool) error
 	SetRolloutPercentage(ctx context.Context, flagID, envID uuid.UUID, percentage *int) error
 
-	// Variations
-	GetVariations(ctx context.Context, flagID uuid.UUID) ([]domain.Variation, error)
-
 	// For SDK - get all flags for an environment
 	ListByEnvironment(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error)
 }
@@ -91,6 +88,7 @@ type UserRepository interface {
 type AuditLogRepository interface {
 	Create(ctx context.Context, input domain.CreateAuditLogInput) (*domain.AuditLog, error)
 	ListByEntity(ctx context.Context, entityType domain.AuditEntityType, entityID uuid.UUID, limit int) ([]domain.AuditLog, error)
+	ListByFlag(ctx context.Context, flagID uuid.UUID, limit int) ([]domain.AuditLog, error)
 	ListByProject(ctx context.Context, projectID uuid.UUID, limit int) ([]domain.AuditLog, error)
 	ListRecent(ctx context.Context, limit int) ([]domain.AuditLog, error)
 }

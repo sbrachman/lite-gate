@@ -115,6 +115,34 @@ export default function Settings() {
         </p>
       </div>
 
+      {/* Organization Management */}
+      {organizationList.length > 0 && (
+        <Card className="p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-bold text-gray-900">Organization</h2>
+          </div>
+          <div className="bg-gray-50 rounded-lg p-4 mb-4">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center text-primary-600 text-xl font-bold">
+                {organizationList[0].name.charAt(0).toUpperCase()}
+              </div>
+              <div>
+                <p className="text-lg font-bold text-gray-900">{organizationList[0].name}</p>
+                <p className="text-sm text-gray-500">
+                  Slug: <code className="text-primary-600 font-mono">{organizationList[0].slug}</code>
+                  {organizationList[0].isPersonal && (
+                    <span className="ml-2 px-2 py-0.5 bg-gray-200 rounded-full text-xs text-gray-600">Personal</span>
+                  )}
+                </p>
+              </div>
+            </div>
+          </div>
+          <p className="text-sm text-gray-500">
+            Manage your organization settings, invite team members, and switch between organizations.
+          </p>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Projects sidebar/list */}
         <div className="space-y-4">

@@ -78,10 +78,6 @@ func TestCreateFlagInput_Validate(t *testing.T) {
 }
 
 func TestCreateRuleInput_Validate(t *testing.T) {
-	p101 := 101
-	pMinus1 := -1
-	p50 := 50
-
 	tests := []struct {
 		name    string
 		input   CreateRuleInput
@@ -91,14 +87,6 @@ func TestCreateRuleInput_Validate(t *testing.T) {
 			name: "Valid input",
 			input: CreateRuleInput{
 				Condition: "true",
-			},
-			wantErr: nil,
-		},
-		{
-			name: "Valid rollout",
-			input: CreateRuleInput{
-				Condition:      "true",
-				RolloutPercent: &p50,
 			},
 			wantErr: nil,
 		},
@@ -116,22 +104,6 @@ func TestCreateRuleInput_Validate(t *testing.T) {
 				SegmentIDs: []uuid.UUID{mustParseUUID("11111111-1111-1111-1111-111111111111")},
 			},
 			wantErr: nil,
-		},
-		{
-			name: "Rollout > 100",
-			input: CreateRuleInput{
-				Condition:      "true",
-				RolloutPercent: &p101,
-			},
-			wantErr: ErrInvalidRolloutPercent,
-		},
-		{
-			name: "Rollout < 0",
-			input: CreateRuleInput{
-				Condition:      "true",
-				RolloutPercent: &pMinus1,
-			},
-			wantErr: ErrInvalidRolloutPercent,
 		},
 	}
 

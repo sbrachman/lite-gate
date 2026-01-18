@@ -44,9 +44,6 @@ func (m *mockFlagRepo) SetFlagEnabled(ctx context.Context, flagID, envID uuid.UU
 func (m *mockFlagRepo) SetRolloutPercentage(ctx context.Context, flagID, envID uuid.UUID, percentage *int) error {
 	return nil
 }
-func (m *mockFlagRepo) GetVariations(ctx context.Context, flagID uuid.UUID) ([]domain.Variation, error) {
-	return nil, nil
-}
 func (m *mockFlagRepo) ListByEnvironment(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error) {
 	args := m.Called(ctx, envID)
 	return args.Get(0).([]domain.FlagWithEnvironment), args.Error(1)
@@ -130,18 +127,11 @@ func TestEvaluateFlagInternal(t *testing.T) {
 	envID := uuid.New()
 	flagID := uuid.New()
 
-	variationAID := uuid.New()
-	variationBID := uuid.New()
-
-	variationA := domain.Variation{ID: variationAID, Value: true}
-	variationB := domain.Variation{ID: variationBID, Value: false}
-
 	flag := &domain.FlagWithEnvironment{
 		Flag: domain.Flag{
 			ID:               flagID,
 			Key:              "test-flag",
 			HashingAttribute: "key",
-			Variations:       []domain.Variation{variationA, variationB},
 			DefaultValue:     false,
 		},
 		Environments: map[string]domain.FlagEnvironment{
@@ -169,9 +159,9 @@ func TestEvaluateFlagInternal(t *testing.T) {
 	t.Run("Rule Match", func(t *testing.T) {
 		rules := []domain.Rule{
 			{
-				ID:          uuid.New(),
-				Condition:   "user.country == 'US'",
-				VariationID: variationAID,
+				ID:         uuid.New(),
+				Condition:  "user.country == 'US'",
+				ServeValue: true,
 			},
 		}
 
@@ -187,13 +177,12 @@ func TestEvaluateFlagInternal(t *testing.T) {
 	})
 
 	t.Run("Rollout Match", func(t *testing.T) {
-		percent := 100
+		_ = 100 // percent removed with rule rollout
 		rules := []domain.Rule{
 			{
-				ID:             uuid.New(),
-				Condition:      "true",
-				VariationID:    variationAID,
-				RolloutPercent: &percent,
+				ID:         uuid.New(),
+				Condition:  "true",
+				ServeValue: true,
 			},
 		}
 
@@ -207,36 +196,17 @@ func TestEvaluateFlagInternal(t *testing.T) {
 		ruleRepo.AssertExpectations(t)
 	})
 
-	t.Run("Rollout No Match", func(t *testing.T) {
-		percent := 0
-		rules := []domain.Rule{
-			{
-				ID:             uuid.New(),
-				Condition:      "true",
-				VariationID:    variationAID,
-				RolloutPercent: &percent,
-			},
-		}
-
-		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
-
-		evalCtx := createUserCtx("user-1", nil)
-
-		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
-		assert.NoError(t, err)
-		assert.Equal(t, false, result.Value) // Default value
-		assert.Equal(t, "default", result.Reason)
-		ruleRepo.AssertExpectations(t)
-	})
+	// Note: The old "Rollout No Match" test was removed because rule-level rollout no longer exists.
+	// Rules either match (based on condition) or don't match. Use flag-level rollout for percentage-based release.
 
 	t.Run("Segment Targeting", func(t *testing.T) {
 		segmentID := uuid.New()
 		rules := []domain.Rule{
 			{
-				ID:          uuid.New(),
-				Condition:   "true",
-				VariationID: variationAID,
-				SegmentIDs:  []uuid.UUID{segmentID},
+				ID:         uuid.New(),
+				Condition:  "true",
+				ServeValue: true,
+				SegmentIDs: []uuid.UUID{segmentID},
 			},
 		}
 
@@ -265,13 +235,12 @@ func TestEvaluateFlagInternal(t *testing.T) {
 		flagWithCustomHash := *flag
 		flagWithCustomHash.HashingAttribute = "user.email"
 
-		percent := 100
+		_ = 100 // percent removed with rule rollout
 		rules := []domain.Rule{
 			{
-				ID:             uuid.New(),
-				Condition:      "true",
-				VariationID:    variationAID,
-				RolloutPercent: &percent,
+				ID:         uuid.New(),
+				Condition:  "true",
+				ServeValue: true,
 			},
 		}
 
@@ -288,16 +257,16 @@ func TestEvaluateFlagInternal(t *testing.T) {
 	t.Run("Multiple Rules Priority", func(t *testing.T) {
 		rules := []domain.Rule{
 			{
-				ID:          uuid.New(),
-				Condition:   "user.is_vip == true",
-				VariationID: variationAID,
-				Priority:    1,
+				ID:         uuid.New(),
+				Condition:  "user.is_vip == true",
+				ServeValue: true,
+				Priority:   1,
 			},
 			{
-				ID:          uuid.New(),
-				Condition:   "true",
-				VariationID: variationBID,
-				Priority:    2,
+				ID:         uuid.New(),
+				Condition:  "true",
+				ServeValue: false,
+				Priority:   2,
 			},
 		}
 
@@ -360,9 +329,9 @@ func TestEvaluateFlagInternal(t *testing.T) {
 
 		rules := []domain.Rule{
 			{
-				ID:          uuid.New(),
-				Condition:   "true",
-				VariationID: variationAID,
+				ID:         uuid.New(),
+				Condition:  "true",
+				ServeValue: true,
 			},
 		}
 
@@ -376,4 +345,147 @@ func TestEvaluateFlagInternal(t *testing.T) {
 		assert.Equal(t, "rule_match", result.Reason)
 		ruleRepo.AssertExpectations(t)
 	})
+
+	t.Run("ServeValue Returns Inline Value Instead Of Variation", func(t *testing.T) {
+		// This test verifies that when a rule has ServeValue set,
+		// it returns that value directly instead of looking up the variation
+		ruleID := uuid.New()
+		rules := []domain.Rule{
+			{
+				ID:         ruleID,
+				Condition:  "user.country == 'US'",
+				ServeValue: float64(42), // Inline numeric value
+				// Note: VariationID is not set
+			},
+		}
+
+		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
+
+		evalCtx := createUserCtx("user-1", map[string]interface{}{"country": "US"})
+
+		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
+		assert.NoError(t, err)
+		assert.Equal(t, float64(42), result.Value, "Should return the inline ServeValue")
+		assert.Equal(t, "rule_match", result.Reason)
+		assert.Equal(t, &ruleID, result.RuleID, "RuleID should be set")
+		ruleRepo.AssertExpectations(t)
+	})
+
+	t.Run("ServeValue With String Value", func(t *testing.T) {
+		ruleID := uuid.New()
+		rules := []domain.Rule{
+			{
+				ID:         ruleID,
+				Condition:  "true",
+				ServeValue: "premium-banner", // Inline string value
+			},
+		}
+
+		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
+
+		evalCtx := createUserCtx("user-1", nil)
+
+		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
+		assert.NoError(t, err)
+		assert.Equal(t, "premium-banner", result.Value, "Should return the inline string ServeValue")
+		assert.Equal(t, "rule_match", result.Reason)
+		ruleRepo.AssertExpectations(t)
+	})
+
+	t.Run("ServeValue With Boolean Value", func(t *testing.T) {
+		ruleID := uuid.New()
+		rules := []domain.Rule{
+			{
+				ID:         ruleID,
+				Condition:  "user.is_beta == true",
+				ServeValue: true, // Inline boolean value
+			},
+		}
+
+		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
+
+		evalCtx := createUserCtx("user-1", map[string]interface{}{"is_beta": true})
+
+		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
+		assert.NoError(t, err)
+		assert.Equal(t, true, result.Value, "Should return the inline boolean ServeValue")
+		assert.Equal(t, "rule_match", result.Reason)
+		ruleRepo.AssertExpectations(t)
+	})
+
+	t.Run("ServeValue With JSON Object Value", func(t *testing.T) {
+		ruleID := uuid.New()
+		jsonValue := map[string]interface{}{
+			"theme":  "dark",
+			"layout": "compact",
+		}
+		rules := []domain.Rule{
+			{
+				ID:         ruleID,
+				Condition:  "true",
+				ServeValue: jsonValue, // Inline JSON object
+			},
+		}
+
+		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
+
+		evalCtx := createUserCtx("user-1", nil)
+
+		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
+		assert.NoError(t, err)
+		assert.Equal(t, jsonValue, result.Value, "Should return the inline JSON ServeValue")
+		assert.Equal(t, "rule_match", result.Reason)
+		ruleRepo.AssertExpectations(t)
+	})
+
+	t.Run("RuleName Populated On Match", func(t *testing.T) {
+		// This test verifies that when a rule matches, the RuleName is populated
+		ruleID := uuid.New()
+		rules := []domain.Rule{
+			{
+				ID:         ruleID,
+				Name:       "Premium US Users",
+				Condition:  "user.country == 'US'",
+				ServeValue: true,
+			},
+		}
+
+		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
+
+		evalCtx := createUserCtx("user-1", map[string]interface{}{"country": "US"})
+
+		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
+		assert.NoError(t, err)
+		assert.Equal(t, "rule_match", result.Reason)
+		assert.Equal(t, &ruleID, result.RuleID, "RuleID should be set")
+		assert.NotNil(t, result.RuleName, "RuleName should be set when rule has a name")
+		assert.Equal(t, "Premium US Users", *result.RuleName, "RuleName should match the rule's name")
+		ruleRepo.AssertExpectations(t)
+	})
+
+	t.Run("RuleName Not Set When Rule Has No Name", func(t *testing.T) {
+		// This test verifies that RuleName is nil when the rule has no name
+		ruleID := uuid.New()
+		rules := []domain.Rule{
+			{
+				ID:         ruleID,
+				Name:       "", // Empty name
+				Condition:  "true",
+				ServeValue: true,
+			},
+		}
+
+		ruleRepo.On("ListByFlagAndEnv", mock.Anything, flagID, envID).Return(rules, nil).Once()
+
+		evalCtx := createUserCtx("user-1", nil)
+
+		result, err := service.evaluateFlagInternal(context.Background(), flag, envID, evalCtx)
+		assert.NoError(t, err)
+		assert.Equal(t, "rule_match", result.Reason)
+		assert.Equal(t, &ruleID, result.RuleID, "RuleID should be set")
+		assert.Nil(t, result.RuleName, "RuleName should be nil when rule has no name")
+		ruleRepo.AssertExpectations(t)
+	})
+
+	// Note: ServeValue Preferred Over VariationID test removed because VariationID is gone.
 }

@@ -26,17 +26,9 @@ type Flag struct {
 	Description      string      `json:"description"`
 	Type             FlagType    `json:"type"`
 	DefaultValue     interface{} `json:"defaultValue"`
-	Variations       []Variation `json:"variations"`
 	HashingAttribute string      `json:"hashingAttribute"`
 	CreatedAt        time.Time   `json:"createdAt"`
 	UpdatedAt        time.Time   `json:"updatedAt"`
-}
-
-// Variation represents a possible value for a flag
-type Variation struct {
-	ID    uuid.UUID   `json:"id"`
-	Name  string      `json:"name"`
-	Value interface{} `json:"value"`
 }
 
 // FlagEnvironment represents flag settings per environment
@@ -51,28 +43,21 @@ type FlagEnvironment struct {
 
 // CreateFlagInput represents input for creating a flag
 type CreateFlagInput struct {
-	ProjectID        uuid.UUID        `json:"-"`
-	Key              string           `json:"key"`
-	Name             string           `json:"name"`
-	Description      string           `json:"description"`
-	Type             FlagType         `json:"type"`
-	DefaultValue     json.RawMessage  `json:"defaultValue"`
-	Variations       []VariationInput `json:"variations"`
-	HashingAttribute string           `json:"hashingAttribute"`
-}
-
-// VariationInput represents input for a variation
-type VariationInput struct {
-	Name  string          `json:"name"`
-	Value json.RawMessage `json:"value"`
+	ProjectID        uuid.UUID       `json:"-"`
+	Key              string          `json:"key"`
+	Name             string          `json:"name"`
+	Description      string          `json:"description"`
+	Type             FlagType        `json:"type"`
+	DefaultValue     json.RawMessage `json:"defaultValue"`
+	HashingAttribute string          `json:"hashingAttribute"`
 }
 
 // UpdateFlagInput represents input for updating a flag
 type UpdateFlagInput struct {
 	Name             *string          `json:"name,omitempty"`
 	Description      *string          `json:"description,omitempty"`
-	Variations       []VariationInput `json:"variations,omitempty"`
 	HashingAttribute *string          `json:"hashingAttribute,omitempty"`
+	DefaultValue     *json.RawMessage `json:"defaultValue,omitempty"`
 }
 
 // Validate validates the create input
@@ -104,10 +89,9 @@ type FlagWithEnvironment struct {
 
 // FlagEvaluation represents the result of evaluating a flag
 type FlagEvaluation struct {
-	FlagKey       string      `json:"flagKey"`
-	Value         interface{} `json:"value"`
-	VariationID   *uuid.UUID  `json:"variationId,omitempty"`
-	VariationName *string     `json:"variationName,omitempty"`
-	RuleID        *uuid.UUID  `json:"ruleId,omitempty"`
-	Reason        string      `json:"reason"` // "default", "rule_match", "disabled"
+	FlagKey  string      `json:"flagKey"`
+	Value    interface{} `json:"value"`
+	RuleID   *uuid.UUID  `json:"ruleId,omitempty"`
+	RuleName *string     `json:"ruleName,omitempty"`
+	Reason   string      `json:"reason"` // "default", "rule_match", "disabled"
 }

@@ -105,6 +105,7 @@ export default function EvaluationModal({ isOpen, onClose, target }: EvaluationM
                                         Evaluation Context (JSON)
                                     </label>
                                     <textarea
+                                        name="context"
                                         value={context}
                                         onChange={(e) => setContext(e.target.value)}
                                         rows={12}
@@ -152,8 +153,10 @@ export default function EvaluationModal({ isOpen, onClose, target }: EvaluationM
                                                 </div>
                                                 {result.ruleId && (
                                                     <div className="pt-2 border-t border-gray-200">
-                                                        <p className="text-xs text-gray-400">Matched Rule ID:</p>
-                                                        <p className="text-xs font-mono text-gray-500 truncate">{result.ruleId}</p>
+                                                        <p className="text-xs text-gray-400">Matched Rule:</p>
+                                                        <p className="text-sm font-medium text-gray-700">
+                                                            {result.ruleName || `Rule ${result.ruleId.slice(0, 8)}...`}
+                                                        </p>
                                                     </div>
                                                 )}
                                             </div>
