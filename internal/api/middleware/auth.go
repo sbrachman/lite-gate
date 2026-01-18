@@ -129,6 +129,11 @@ func GetEnvID(ctx context.Context) (uuid.UUID, bool) {
 	return id, ok
 }
 
+// WithEnvID adds environment ID to context (useful for testing)
+func WithEnvID(ctx context.Context, envID uuid.UUID) context.Context {
+	return context.WithValue(ctx, EnvIDKey, envID)
+}
+
 // GetOrgID extracts the organization ID from context
 func GetOrgID(ctx context.Context) (uuid.UUID, bool) {
 	id, ok := ctx.Value(OrgIDKey).(uuid.UUID)

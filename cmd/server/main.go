@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/litegate/lite-gate/internal/api"
+	"github.com/litegate/lite-gate/internal/cache"
 	"github.com/litegate/lite-gate/internal/config"
+	"github.com/litegate/lite-gate/internal/events"
 	"github.com/litegate/lite-gate/internal/logger"
 	"github.com/litegate/lite-gate/internal/repository/postgres"
 )
@@ -40,8 +42,50 @@ func main() {
 	// Create repositories
 	repos := postgres.NewRepositories(db)
 
-	// Create router
-	router := api.NewRouter(cfg, repos)
+	// Initialize cache
+	var appCache cache.Cache
+	if cfg.Cache.Enabled {
+		if cfg.Redis.Enabled {
+			redisCache, err := cache.NewRedisCache(cache.RedisConfig{
+				Addr:     cfg.Redis.Addr,
+				Password: cfg.Redis.Password,
+				DB:       cfg.Redis.DB,
+			})
+			if err != nil {
+				logger.Warn("Failed to connect to Redis, falling back to in-memory cache", "error", err)
+				appCache = cache.NewMemoryCache(
+					cache.WithMaxItems(cfg.Cache.MaxItems),
+					cache.WithCleanupInterval(time.Duration(cfg.Cache.CleanupSecs)*time.Second),
+				)
+			} else {
+				logger.Info("Connected to Redis cache")
+				// Use multi-level cache (memory + Redis)
+				memCache := cache.NewMemoryCache(
+					cache.WithMaxItems(cfg.Cache.MaxItems/10), // Smaller L1 cache
+					cache.WithCleanupInterval(time.Duration(cfg.Cache.CleanupSecs)*time.Second),
+				)
+				appCache = cache.NewMultiLevelCache(memCache, redisCache)
+			}
+		} else {
+			appCache = cache.NewMemoryCache(
+				cache.WithMaxItems(cfg.Cache.MaxItems),
+				cache.WithCleanupInterval(time.Duration(cfg.Cache.CleanupSecs)*time.Second),
+			)
+			logger.Info("Using in-memory cache")
+		}
+	}
+
+	// Initialize event bus
+	eventBus := events.NewInMemoryBus(events.WithAsyncProcessing(1000))
+	logger.Info("Event bus initialized")
+
+	// Create router with dependencies
+	deps := &api.Dependencies{
+		Repos:    repos,
+		Cache:    appCache,
+		EventBus: eventBus,
+	}
+	router := api.NewRouterWithDeps(cfg, deps)
 
 	// Create server
 	server := &http.Server{
@@ -75,6 +119,18 @@ func main() {
 	if err := server.Shutdown(ctx); err != nil {
 		logger.Error("Server forced to shutdown", "error", err)
 		os.Exit(1)
+	}
+
+	// Close event bus
+	if err := eventBus.Close(); err != nil {
+		logger.Error("Failed to close event bus", "error", err)
+	}
+
+	// Close cache
+	if appCache != nil {
+		if err := appCache.Close(); err != nil {
+			logger.Error("Failed to close cache", "error", err)
+		}
 	}
 
 	logger.Info("Server stopped")

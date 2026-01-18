@@ -19,6 +19,28 @@ type Config struct {
 
 	Google GoogleOAuth
 	GitHub GitHubOAuth
+
+	// Cache configuration
+	Cache CacheConfig
+
+	// Redis configuration (optional)
+	Redis RedisConfig
+}
+
+// CacheConfig holds cache configuration.
+type CacheConfig struct {
+	Enabled       bool
+	TTLSeconds    int
+	MaxItems      int
+	CleanupSecs   int
+}
+
+// RedisConfig holds Redis configuration.
+type RedisConfig struct {
+	Enabled  bool
+	Addr     string
+	Password string
+	DB       int
 }
 
 type GoogleOAuth struct {
@@ -44,6 +66,14 @@ func Load() (*Config, error) {
 		logFormat = getEnv("LOG_FORMAT", "json")
 	}
 
+	cacheEnabled := getEnvBool("CACHE_ENABLED", true)
+	cacheTTL, _ := strconv.Atoi(getEnv("CACHE_TTL_SECONDS", "300"))
+	cacheMaxItems, _ := strconv.Atoi(getEnv("CACHE_MAX_ITEMS", "10000"))
+	cacheCleanup, _ := strconv.Atoi(getEnv("CACHE_CLEANUP_SECONDS", "60"))
+
+	redisEnabled := getEnvBool("REDIS_ENABLED", false)
+	redisDB, _ := strconv.Atoi(getEnv("REDIS_DB", "0"))
+
 	return &Config{
 		Port:        port,
 		Env:         env,
@@ -63,7 +93,27 @@ func Load() (*Config, error) {
 			ClientSecret: getEnv("GITHUB_CLIENT_SECRET", ""),
 			RedirectURL:  getEnv("GITHUB_REDIRECT_URL", "http://localhost:8080/auth/github/callback"),
 		},
+		Cache: CacheConfig{
+			Enabled:     cacheEnabled,
+			TTLSeconds:  cacheTTL,
+			MaxItems:    cacheMaxItems,
+			CleanupSecs: cacheCleanup,
+		},
+		Redis: RedisConfig{
+			Enabled:  redisEnabled,
+			Addr:     getEnv("REDIS_ADDR", "localhost:6379"),
+			Password: getEnv("REDIS_PASSWORD", ""),
+			DB:       redisDB,
+		},
 	}, nil
+}
+
+func getEnvBool(key string, defaultValue bool) bool {
+	val := os.Getenv(key)
+	if val == "" {
+		return defaultValue
+	}
+	return val == "true" || val == "1" || val == "yes"
 }
 
 func (c *Config) IsDevelopment() bool {
