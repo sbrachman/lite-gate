@@ -67,8 +67,18 @@ test.describe('Scenario 2: Advanced Segmentation Strategy', () => {
 
             // Link to Segment
             // We want to use the default empty condition row, so we don't click 'Add condition'
-            const conditionRow = page.locator('.flex.items-center.gap-2.bg-white').first();
-            await conditionRow.locator('select').first().selectOption('segment');
+            // We want to use the default empty condition row, so we don't click 'Add condition'
+            // Use specific name selector instead of fragile class selector
+            const attributeSelect = page.locator('select[name="attribute"]').last();
+            await expect(attributeSelect).toBeVisible();
+            await attributeSelect.selectOption('segment');
+
+            // The value select is the last select in the row (after operator)
+            // But since the operator select is in the middle, and value is last...
+            // Let's refine based on the row structure or just find the value select which appears after attribute selection
+
+            // Re-query for the row context to find the corresponding value select
+            const conditionRow = attributeSelect.locator('xpath=..');
             await conditionRow.locator('select').last().selectOption({ label: 'Beta Testers' });
 
             // Select 'On' variation using ServeValue checkbox

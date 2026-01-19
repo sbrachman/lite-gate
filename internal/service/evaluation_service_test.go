@@ -28,9 +28,13 @@ func (m *mockFlagRepo) GetByKey(ctx context.Context, projectID uuid.UUID, key st
 func (m *mockFlagRepo) ListByProject(ctx context.Context, projectID uuid.UUID) ([]domain.Flag, error) {
 	return nil, nil
 }
-func (m *mockFlagRepo) ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput) (domain.PaginatedResult[domain.Flag], error) {
+func (m *mockFlagRepo) ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput, includeDeleted bool) (domain.PaginatedResult[domain.Flag], error) {
 	return domain.PaginatedResult[domain.Flag]{}, nil
 }
+func (m *mockFlagRepo) ListByProjectWithFilter(ctx context.Context, projectID uuid.UUID, includeDeleted bool) ([]domain.Flag, error) {
+	return nil, nil
+}
+func (m *mockFlagRepo) Restore(ctx context.Context, id uuid.UUID) error { return nil }
 func (m *mockFlagRepo) Update(ctx context.Context, id uuid.UUID, input domain.UpdateFlagInput) (*domain.Flag, error) {
 	return nil, nil
 }

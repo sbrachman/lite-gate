@@ -93,9 +93,9 @@ test.describe('Global Search', () => {
     await searchInput.fill('Beta');
 
     // Should show only Beta flag
-    await expect(page.locator('text=Feature Beta')).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('text=Feature Alpha')).not.toBeVisible();
-    await expect(page.locator('text=Feature Gamma')).not.toBeVisible();
+    await expect(page.locator('[role="option"]').filter({ hasText: 'Feature Beta' })).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('[role="option"]').filter({ hasText: 'Feature Alpha' })).not.toBeVisible();
+    await expect(page.locator('[role="option"]').filter({ hasText: 'Feature Gamma' })).not.toBeVisible();
   });
 
   test('should search and filter flags by key', async ({ page }) => {
@@ -120,7 +120,7 @@ test.describe('Global Search', () => {
     await searchInput.fill('alpha-key');
 
     // Should show the flag
-    await expect(page.locator('text=Feature One')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('[role="option"]').filter({ hasText: 'Feature One' })).toBeVisible({ timeout: 5000 });
   });
 
   test('should navigate to flag detail on selection', async ({ page }) => {

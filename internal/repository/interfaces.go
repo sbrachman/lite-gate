@@ -38,7 +38,7 @@ type FlagRepository interface {
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Flag, error)
 	GetByKey(ctx context.Context, projectID uuid.UUID, key string) (*domain.Flag, error)
 	ListByProject(ctx context.Context, projectID uuid.UUID) ([]domain.Flag, error)
-	ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput) (domain.PaginatedResult[domain.Flag], error)
+	ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput, includeDeleted bool) (domain.PaginatedResult[domain.Flag], error)
 	Update(ctx context.Context, id uuid.UUID, input domain.UpdateFlagInput) (*domain.Flag, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 	Restore(ctx context.Context, id uuid.UUID) error

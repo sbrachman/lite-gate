@@ -50,10 +50,8 @@ func (h *FlagHandler) ListByProject(w http.ResponseWriter, r *http.Request) {
 	// Check if pagination is requested
 	if r.URL.Query().Get("page") != "" || r.URL.Query().Get("pageSize") != "" {
 		pagination := GetPagination(r)
-		// Note: Pagination doesn't support filter yet in repository interface, skipping filter for pagination for now or TODO
-		// Assuming we won't paginate deleted flags heavily for MVP, or we need to update Repo interface.
-		// For now, let's just use existing pagination
-		result, err := h.flagRepo.ListByProjectPaginated(r.Context(), projectID, pagination)
+		// For now, let's just use existing pagination, passing the filter down
+		result, err := h.flagRepo.ListByProjectPaginated(r.Context(), projectID, pagination, includeDeleted)
 		if err != nil {
 			response.Error(w, err)
 			return

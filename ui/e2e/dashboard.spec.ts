@@ -19,9 +19,10 @@ test.describe('Dashboard', () => {
     await expect(page.locator('h1')).toContainText('Dashboard');
 
     // Check that all three stats cards are visible
-    await expect(page.locator('text=Projects')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('text=Feature Flags')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('text=Segments')).toBeVisible({ timeout: 10000 });
+    const statsGrid = page.locator('[data-testid="stats-grid"]');
+    await expect(statsGrid.locator('text=Projects')).toBeVisible({ timeout: 10000 });
+    await expect(statsGrid.locator('text=Feature Flags')).toBeVisible({ timeout: 10000 });
+    await expect(statsGrid.locator('text=Segments')).toBeVisible({ timeout: 10000 });
   });
 
   test('should display correct stats counts', async ({ page }) => {
@@ -42,10 +43,11 @@ test.describe('Dashboard', () => {
     await page.waitForTimeout(1000);
 
     // Should show at least 1 project and 1 flag
-    const projectsCard = page.locator('text=Projects').locator('..');
+    const statsGrid = page.locator('[data-testid="stats-grid"]');
+    const projectsCard = statsGrid.locator('text=Projects').locator('..');
     await expect(projectsCard).toContainText('1');
 
-    const flagsCard = page.locator('text=Feature Flags').locator('..');
+    const flagsCard = statsGrid.locator('text=Feature Flags').locator('..');
     await expect(flagsCard).toContainText('1');
   });
 
@@ -54,7 +56,8 @@ test.describe('Dashboard', () => {
     await expect(page.locator('h1')).toContainText('Dashboard');
 
     // Find and click the Projects card
-    const projectsCard = page.locator('a[href="/settings"]').filter({ hasText: 'Projects' });
+    const statsGrid = page.locator('[data-testid="stats-grid"]');
+    const projectsCard = statsGrid.locator('a[href="/settings"]').filter({ hasText: 'Projects' });
     await expect(projectsCard).toBeVisible({ timeout: 10000 });
     await projectsCard.click();
 
@@ -67,7 +70,8 @@ test.describe('Dashboard', () => {
     await expect(page.locator('h1')).toContainText('Dashboard');
 
     // Find and click the Feature Flags card
-    const flagsCard = page.locator('a[href="/flags"]').filter({ hasText: 'Feature Flags' });
+    const statsGrid = page.locator('[data-testid="stats-grid"]');
+    const flagsCard = statsGrid.locator('a[href="/flags"]').filter({ hasText: 'Feature Flags' });
     await expect(flagsCard).toBeVisible({ timeout: 10000 });
     await flagsCard.click();
 
@@ -80,7 +84,8 @@ test.describe('Dashboard', () => {
     await expect(page.locator('h1')).toContainText('Dashboard');
 
     // Find and click the Segments card
-    const segmentsCard = page.locator('a[href="/segments"]').filter({ hasText: 'Segments' });
+    const statsGrid = page.locator('[data-testid="stats-grid"]');
+    const segmentsCard = statsGrid.locator('a[href="/segments"]').filter({ hasText: 'Segments' });
     await expect(segmentsCard).toBeVisible({ timeout: 10000 });
     await segmentsCard.click();
 
@@ -93,7 +98,7 @@ test.describe('Dashboard', () => {
     await expect(page.locator('h1')).toContainText('Dashboard');
 
     // Check for Recent Flags section header
-    await expect(page.locator('text=Recent Flags')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('main').locator('text=Recent Flags')).toBeVisible({ timeout: 10000 });
   });
 
   test('should display quick actions section', async ({ page }) => {
@@ -101,7 +106,7 @@ test.describe('Dashboard', () => {
     await expect(page.locator('h1')).toContainText('Dashboard');
 
     // Check for Quick Actions section header
-    await expect(page.locator('text=Quick Actions')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('main').locator('text=Quick Actions')).toBeVisible({ timeout: 10000 });
   });
 
   test('quick action Flags card should navigate to flags', async ({ page }) => {
@@ -112,8 +117,8 @@ test.describe('Dashboard', () => {
     await page.waitForTimeout(500);
 
     // Find quick action card (different from stat card)
-    const quickActionsSection = page.locator('text=Quick Actions').locator('..');
-    const flagsQuickAction = quickActionsSection.locator('a[href="/flags"]').filter({ hasText: 'Configure feature flags' });
+    const quickActions = page.locator('[data-testid="quick-actions"]');
+    const flagsQuickAction = quickActions.locator('a[href="/flags"]').filter({ hasText: 'Configure feature flags' });
     await expect(flagsQuickAction).toBeVisible({ timeout: 10000 });
     await flagsQuickAction.click();
 
@@ -128,8 +133,8 @@ test.describe('Dashboard', () => {
     await page.waitForTimeout(500);
 
     // Find quick action card
-    const quickActionsSection = page.locator('text=Quick Actions').locator('..');
-    const segmentsQuickAction = quickActionsSection.locator('a[href="/segments"]').filter({ hasText: 'Manage user groups' });
+    const quickActions = page.locator('[data-testid="quick-actions"]');
+    const segmentsQuickAction = quickActions.locator('a[href="/segments"]').filter({ hasText: 'Manage user groups' });
     await expect(segmentsQuickAction).toBeVisible({ timeout: 10000 });
     await segmentsQuickAction.click();
 
@@ -144,8 +149,8 @@ test.describe('Dashboard', () => {
     await page.waitForTimeout(500);
 
     // Find quick action card
-    const quickActionsSection = page.locator('text=Quick Actions').locator('..');
-    const settingsQuickAction = quickActionsSection.locator('a[href="/settings"]').filter({ hasText: 'Project configuration' });
+    const quickActions = page.locator('[data-testid="quick-actions"]');
+    const settingsQuickAction = quickActions.locator('a[href="/settings"]').filter({ hasText: 'Project configuration' });
     await expect(settingsQuickAction).toBeVisible({ timeout: 10000 });
     await settingsQuickAction.click();
 

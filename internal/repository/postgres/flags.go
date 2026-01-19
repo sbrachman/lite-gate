@@ -191,24 +191,35 @@ func (r *FlagRepository) ListByProjectWithFilter(ctx context.Context, projectID 
 	return flags, rows.Err()
 }
 
-func (r *FlagRepository) ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput) (domain.PaginatedResult[domain.Flag], error) {
+func (r *FlagRepository) ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput, includeDeleted bool) (domain.PaginatedResult[domain.Flag], error) {
 	pagination.Validate()
 
 	// Get total count
 	var totalCount int
-	err := r.db.Pool.QueryRow(ctx, `SELECT COUNT(*) FROM flags WHERE project_id = $1 AND deleted_at IS NULL`, projectID).Scan(&totalCount)
+	countQuery := `SELECT COUNT(*) FROM flags WHERE project_id = $1`
+	if !includeDeleted {
+		countQuery += " AND deleted_at IS NULL"
+	}
+	err := r.db.Pool.QueryRow(ctx, countQuery, projectID).Scan(&totalCount)
 	if err != nil {
 		return domain.PaginatedResult[domain.Flag]{}, err
 	}
 
 	// Get paginated flags
-	rows, err := r.db.Pool.Query(ctx, `
+	query := `
 		SELECT id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at, deleted_at
 		FROM flags
-		WHERE project_id = $1 AND deleted_at IS NULL
+		WHERE project_id = $1
+	`
+	if !includeDeleted {
+		query += " AND deleted_at IS NULL"
+	}
+	query += `
 		ORDER BY created_at DESC
 		LIMIT $2 OFFSET $3
-	`, projectID, pagination.Limit(), pagination.Offset())
+	`
+
+	rows, err := r.db.Pool.Query(ctx, query, projectID, pagination.Limit(), pagination.Offset())
 	if err != nil {
 		return domain.PaginatedResult[domain.Flag]{}, err
 	}

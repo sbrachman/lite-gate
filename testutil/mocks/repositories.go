@@ -14,7 +14,7 @@ type MockFlagRepository struct {
 	GetByIDFunc                 func(ctx context.Context, id uuid.UUID) (*domain.Flag, error)
 	GetByKeyFunc                func(ctx context.Context, projectID uuid.UUID, key string) (*domain.Flag, error)
 	ListByProjectFunc           func(ctx context.Context, projectID uuid.UUID) ([]domain.Flag, error)
-	ListByProjectPaginatedFunc  func(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput) (domain.PaginatedResult[domain.Flag], error)
+	ListByProjectPaginatedFunc  func(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput, includeDeleted bool) (domain.PaginatedResult[domain.Flag], error)
 	UpdateFunc                  func(ctx context.Context, id uuid.UUID, input domain.UpdateFlagInput) (*domain.Flag, error)
 	DeleteFunc                  func(ctx context.Context, id uuid.UUID) error
 	GetFlagEnvironmentFunc      func(ctx context.Context, flagID, envID uuid.UUID) (*domain.FlagEnvironment, error)
@@ -53,9 +53,9 @@ func (m *MockFlagRepository) ListByProject(ctx context.Context, projectID uuid.U
 	return nil, nil
 }
 
-func (m *MockFlagRepository) ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput) (domain.PaginatedResult[domain.Flag], error) {
+func (m *MockFlagRepository) ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput, includeDeleted bool) (domain.PaginatedResult[domain.Flag], error) {
 	if m.ListByProjectPaginatedFunc != nil {
-		return m.ListByProjectPaginatedFunc(ctx, projectID, pagination)
+		return m.ListByProjectPaginatedFunc(ctx, projectID, pagination, includeDeleted)
 	}
 	return domain.PaginatedResult[domain.Flag]{}, nil
 }

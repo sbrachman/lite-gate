@@ -72,7 +72,7 @@ export default function Dashboard() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="stats-grid">
         {stats.map((stat) => (
           <Card
             key={stat.name}
@@ -140,7 +140,7 @@ export default function Dashboard() {
         </div>
 
         {/* Quick Actions */}
-        <div className="space-y-4">
+        <div className="space-y-4" data-testid="quick-actions">
           <h2 className="text-lg font-bold text-gray-900">Quick Actions</h2>
           <div className="space-y-3">
             <Card
