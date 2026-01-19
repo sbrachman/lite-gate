@@ -12,7 +12,16 @@
       "Bash(ls:*)",
       "Bash(npm run build:*)",
       "Bash(find:*)",
-      "Bash(npm run test:*)"
+      "Bash(npm run test:*)",
+      "Bash(tree:*)",
+      "Bash(git -C /Users/szymon/IdeaProjects/lite-gate log --oneline -20)",
+      "Bash(git -C /Users/szymon/IdeaProjects/lite-gate log --all --oneline --graph)",
+      "Bash(git -C /Users/szymon/IdeaProjects/lite-gate show 356f738 --stat)",
+      "Bash(git -C /Users/szymon/IdeaProjects/lite-gate show d26e540 --stat)",
+      "Bash(git -C /Users/szymon/IdeaProjects/lite-gate log --oneline)",
+      "Bash(docker compose:*)",
+      "Bash(DATABASE_URL=\"postgresql://litegate:litegate@localhost:5432/litegate?sslmode=disable\" make migrate-up:*)",
+      "Bash(npm run test:e2e:*)"
     ]
   }
 }

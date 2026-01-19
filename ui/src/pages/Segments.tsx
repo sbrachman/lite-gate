@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { PlusIcon, UsersIcon, TrashIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
-import { projects, segments } from '../services/api';
-import type { Project, Segment } from '../types';
+import { segments } from '../services/api';
+import type { Segment } from '../types';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -10,11 +10,11 @@ import { Input } from '../components/ui/Input';
 import ConditionBuilder from '../components/ConditionBuilder';
 import EvaluationModal from '../components/EvaluationModal';
 import { BeakerIcon } from '@heroicons/react/24/outline';
+import { useProject } from '../contexts/ProjectContext';
 
 
 export default function Segments() {
-  const [projectList, setProjectList] = useState<Project[]>([]);
-  const [selectedProject, setSelectedProject] = useState<string | null>(null);
+  const { selectedProject, loading: projectLoading } = useProject();
   const [segmentList, setSegmentList] = useState<Segment[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -23,31 +23,21 @@ export default function Segments() {
   const [testingSegment, setTestingSegment] = useState<Segment | null>(null);
 
   useEffect(() => {
-    const loadProjects = async () => {
-      try {
-        const data = await projects.list();
-        setProjectList(data || []);
-        if (data && data.length > 0) {
-          setSelectedProject(data[0].id);
-        }
-      } catch (error) {
-        console.error('Failed to load projects:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadProjects();
-  }, []);
-
-  useEffect(() => {
-    if (!selectedProject) return;
+    if (!selectedProject) {
+      setSegmentList([]);
+      setLoading(false);
+      return;
+    }
 
     const loadSegments = async () => {
+      setLoading(true);
       try {
-        const data = await segments.list(selectedProject);
+        const data = await segments.list(selectedProject.id);
         setSegmentList(data || []);
       } catch (error) {
         console.error('Failed to load segments:', error);
+      } finally {
+        setLoading(false);
       }
     };
     loadSegments();
@@ -64,7 +54,7 @@ export default function Segments() {
     }
   };
 
-  if (loading) {
+  if (projectLoading || loading) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
@@ -82,21 +72,6 @@ export default function Segments() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          {projectList.length > 0 && (
-            <div className="w-48">
-              <select
-                value={selectedProject || ''}
-                onChange={(e) => setSelectedProject(e.target.value)}
-                className="block w-full rounded-md border-0 py-1.5 pl-3 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6"
-              >
-                {projectList.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
           <Button onClick={() => setShowModal(true)}>
             <PlusIcon className="-ml-1 mr-2 h-5 w-5" />
             New Segment
@@ -199,7 +174,7 @@ export default function Segments() {
       {/* Segment Modal (Create/Edit) */}
       {showModal && selectedProject && (
         <SegmentModal
-          projectId={selectedProject}
+          projectId={selectedProject.id}
           segment={editingSegment}
           onClose={() => {
             setShowModal(false);

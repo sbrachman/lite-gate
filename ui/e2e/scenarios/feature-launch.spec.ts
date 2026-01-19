@@ -5,7 +5,8 @@ import {
     createFlag,
     navigateToFlags,
     navigateToPlayground,
-    navigateToSettings
+    navigateToSettings,
+    selectGlobalEnvironment,
 } from '../helpers';
 
 test.describe('Scenario 1: Feature Launch Lifecycle', () => {
@@ -23,14 +24,17 @@ test.describe('Scenario 1: Feature Launch Lifecycle', () => {
         await test.step('Setup: Verify default environments', async () => {
             await navigateToSettings(page);
 
-            // Explicitly Select Project to ensure details load
-            await page.getByRole('button', { name: 'EcommercePlatform' }).first().click();
+            // Wait for Settings page to load
+            await page.waitForLoadState('networkidle');
 
-            // Verify project is selected
-            await expect(page.getByRole('heading', { name: 'EcommercePlatform Details' })).toBeVisible({ timeout: 10000 });
+            // Explicitly Select Project to ensure details load (project appears in sidebar)
+            await page.getByText('EcommercePlatform').first().click();
+
+            // Verify project details are showing
+            await expect(page.getByText('EcommercePlatform Details')).toBeVisible({ timeout: 10000 });
 
             // Wait for environments section to load
-            await expect(page.getByRole('heading', { name: 'Environments' })).toBeVisible({ timeout: 10000 });
+            await expect(page.getByText('Environments').first()).toBeVisible({ timeout: 10000 });
 
             // Default environments should already exist: Development, Staging, Production
             await expect(page.getByText('Staging', { exact: true })).toBeVisible({ timeout: 10000 });
@@ -92,14 +96,12 @@ test.describe('Scenario 1: Feature Launch Lifecycle', () => {
         await test.step('Verify via Playground', async () => {
             await navigateToPlayground(page);
 
-            // Select Project
-            await page.selectOption('select >> nth=0', { label: 'EcommercePlatform' });
+            // Project and environment are now selected globally in the header
+            // Select Staging environment from header dropdown
+            await selectGlobalEnvironment(page, 'Staging');
 
-            // Wait for envs to load
-            await expect(page.locator('select >> nth=1')).toBeVisible({ timeout: 10000 });
-
-            // Test Staging: Match
-            await page.selectOption('select >> nth=1', { label: 'Staging' });
+            // Wait for the flag to appear in the playground
+            await expect(page.getByText('New Checkout Flow')).toBeVisible({ timeout: 15000 });
             await page.locator(`text=New Checkout Flow`).first().click();
 
             // Fill context using name attribute

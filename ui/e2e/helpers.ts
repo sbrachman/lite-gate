@@ -42,7 +42,12 @@ export async function navigateToSettings(page: Page): Promise<void> {
  * Navigate to Flags page using sidebar.
  */
 export async function navigateToFlags(page: Page): Promise<void> {
-    await page.locator('nav a[href="/flags"]').click();
+    // Wait for any modals/overlays to close
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
+
+    // Use direct navigation instead of clicking to avoid overlay issues
+    await page.goto('/flags');
     await expect(page.locator('h1')).toContainText('Feature Flags', { timeout: 10000 });
     await page.waitForTimeout(1000);
 }
@@ -122,15 +127,37 @@ export async function setupUserWithProject(page: Page): Promise<{ email: string;
 }
 
 /**
+ * Select a global environment from the header dropdown.
+ */
+export async function selectGlobalEnvironment(page: Page, envName: string): Promise<void> {
+    // Wait for page to be stable
+    await page.waitForLoadState('networkidle');
+
+    // The environment selector in the Playground page sidebar has buttons for each env
+    // Look for the env button in the Playground's own environment selector
+    const envButton = page.getByRole('button', { name: envName, exact: true }).first();
+    await expect(envButton).toBeVisible({ timeout: 10000 });
+    await envButton.click();
+
+    // Wait for the selection to take effect
+    await page.waitForTimeout(500);
+}
+
+/**
  * Create a new feature flag from the Flags page.
  * Must be on Flags page and have a project before calling.
  */
 export async function createFlag(page: Page, flagName: string, flagKey: string): Promise<void> {
-    // Wait for project selector to be populated (indicating data is loaded)
-    await expect(page.locator('select')).toBeVisible({ timeout: 5000 });
+    // Wait for the page content to fully load
+    await page.waitForLoadState('networkidle');
 
+    // Wait for the page to be fully loaded (New Flag button indicates data is ready)
     const newFlagBtn = page.getByRole('button', { name: /new flag/i }).first();
-    await expect(newFlagBtn).toBeVisible({ timeout: 5000 });
+    await expect(newFlagBtn).toBeVisible({ timeout: 10000 });
+
+    // Give the page a moment to finish rendering
+    await page.waitForTimeout(500);
+
     await newFlagBtn.click();
 
     await expect(page.locator('h3:has-text("Create Feature Flag")')).toBeVisible({ timeout: 10000 });

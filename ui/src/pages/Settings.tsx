@@ -7,9 +7,11 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { clsx } from 'clsx';
+import { useProject } from '../contexts/ProjectContext';
 
 
 export default function Settings() {
+  const { refreshProjects, refreshEnvironments, selectProject } = useProject();
   const [organizationList, setOrganizationList] = useState<Organization[]>([]);
   const [projectList, setProjectList] = useState<Project[]>([]);
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
@@ -60,6 +62,10 @@ export default function Settings() {
       setSelectedProject(project.id);
       setShowProjectModal(false);
       toast.success('Project created successfully');
+
+      // Refresh global context so other pages see the new project
+      await refreshProjects();
+      selectProject(project.id);
     } catch (error) {
       toast.error('Failed to create project');
     }
@@ -281,8 +287,10 @@ export default function Settings() {
         <EnvironmentModal
           projectId={selectedProject}
           onClose={() => setShowEnvModal(false)}
-          onCreated={(env) => {
+          onCreated={async (env) => {
             setEnvList([...envList, env]);
+            // Refresh global context so other pages see the new environment
+            await refreshEnvironments();
           }}
         />
       )}

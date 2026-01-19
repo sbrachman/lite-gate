@@ -6,6 +6,7 @@ import {
     navigateToSegments,
     createFlag,
     createEnvironment,
+    selectGlobalEnvironment,
 } from './helpers';
 
 test.describe('Evaluation Playground', () => {
@@ -18,7 +19,7 @@ test.describe('Evaluation Playground', () => {
     });
 
     test('should evaluate a flag in the playground', async ({ page }) => {
-        const { projectName } = await setupUserWithProject(page);
+        await setupUserWithProject(page);
 
         await createEnvironment(page, 'QA', 'qa');
 
@@ -27,12 +28,13 @@ test.describe('Evaluation Playground', () => {
 
         await navigateToPlayground(page);
 
-        // Wait for options to load
-        await expect(page.locator('select >> nth=0')).toContainText(projectName, { timeout: 10000 });
-        await page.selectOption('select >> nth=0', { label: projectName });
+        // Project and environment are now selected globally in the header
+        // The project should be auto-selected since it's the only one
+        // Select QA environment from header dropdown
+        await selectGlobalEnvironment(page, 'QA');
 
-        await expect(page.locator('select >> nth=1')).toContainText('QA', { timeout: 10000 });
-        await page.selectOption('select >> nth=1', { label: 'QA' });
+        // Wait for flag to appear
+        await expect(page.getByText('Test Flag')).toBeVisible({ timeout: 15000 });
 
         // Click flag card
         await page.locator('text=Test Flag').first().click();
@@ -66,14 +68,14 @@ test.describe('Evaluation Playground', () => {
         // Open in Playground
         await page.getByRole('link', { name: /open in playground/i }).click();
 
-        // Verify URL contains correct params (IDs will be UUIDs)
-        await expect(page).toHaveURL(/\/playground\?project=.*&env=.*&flag=.*/);
+        // Verify URL contains flag param (project/env are now global so no longer in URL)
+        await expect(page).toHaveURL(/\/playground\?flag=.*/);
 
         // Verify Playground loaded with correct context
         await expect(page.locator('h1')).toContainText('Evaluation Playground');
 
         // Use the testing target logic which should auto-open based on URL
-        await expect(page.locator('h3')).toContainText('Test Targeting: Detail Test Flag');
+        await expect(page.locator('h3')).toContainText('Test Targeting: Detail Test Flag', { timeout: 15000 });
     });
 
     test('should switch between flags and segments tabs', async ({ page }) => {

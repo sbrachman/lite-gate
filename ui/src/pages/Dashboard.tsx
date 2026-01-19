@@ -1,61 +1,52 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FlagIcon, UsersIcon, FolderIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
-import { projects, flags, segments } from '../services/api';
-import type { Project, Flag, Segment } from '../types';
+import { flags, segments } from '../services/api';
+import type { Flag, Segment } from '../types';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { useProject } from '../contexts/ProjectContext';
 
 function cn(...inputs: any[]) {
   return twMerge(clsx(inputs));
 }
 
 export default function Dashboard() {
-  const [projectList, setProjectList] = useState<Project[]>([]);
+  const { projects, selectedProject, loading: projectLoading } = useProject();
   const [flagList, setFlagList] = useState<Flag[]>([]);
   const [segmentList, setSegmentList] = useState<Segment[]>([]);
-  const [selectedProject, setSelectedProject] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const loadProjects = async () => {
-      try {
-        const data = await projects.list();
-        setProjectList(data || []);
-        if (data && data.length > 0) {
-          setSelectedProject(data[0].id);
-        }
-      } catch (error) {
-        console.error('Failed to load projects:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadProjects();
-  }, []);
-
-  useEffect(() => {
-    if (!selectedProject) return;
+    if (!selectedProject) {
+      setFlagList([]);
+      setSegmentList([]);
+      setLoading(false);
+      return;
+    }
 
     const loadData = async () => {
+      setLoading(true);
       try {
         const [flagData, segmentData] = await Promise.all([
-          flags.list(selectedProject),
-          segments.list(selectedProject),
+          flags.list(selectedProject.id),
+          segments.list(selectedProject.id),
         ]);
         setFlagList(flagData || []);
         setSegmentList(segmentData || []);
       } catch (error) {
         console.error('Failed to load data:', error);
+      } finally {
+        setLoading(false);
       }
     };
     loadData();
   }, [selectedProject]);
 
-  if (loading) {
+  if (projectLoading || loading) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
@@ -64,7 +55,7 @@ export default function Dashboard() {
   }
 
   const stats = [
-    { name: 'Projects', value: projectList.length, icon: FolderIcon, color: 'text-blue-600', bg: 'bg-blue-50' },
+    { name: 'Projects', value: projects.length, icon: FolderIcon, color: 'text-blue-600', bg: 'bg-blue-50' },
     { name: 'Feature Flags', value: flagList.length, icon: FlagIcon, color: 'text-primary-600', bg: 'bg-primary-50' },
     { name: 'Segments', value: segmentList.length, icon: UsersIcon, color: 'text-purple-600', bg: 'bg-purple-50' },
   ];
@@ -78,23 +69,6 @@ export default function Dashboard() {
             Welcome back! Here's what's happening in your projects.
           </p>
         </div>
-        {projectList.length > 0 && (
-          <div className="w-full sm:w-64">
-            <label htmlFor="project-select" className="sr-only">Select Project</label>
-            <select
-              id="project-select"
-              value={selectedProject || ''}
-              onChange={(e) => setSelectedProject(e.target.value)}
-              className="block w-full rounded-md border-0 py-1.5 pl-3 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6"
-            >
-              {projectList.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
       </div>
 
       {/* Stats Grid */}

@@ -9,9 +9,9 @@ test.describe('Scenario 2: Advanced Segmentation Strategy', () => {
         // 2. Segment Creation
         await test.step('Create Advanced Segment', async () => {
             await navigateToSegments(page);
-            await expect(page.locator('select')).toBeVisible({ timeout: 15000 });
-
+            // Wait for page to be ready (New Segment button indicates data is loaded)
             const createBtn = page.getByRole('button', { name: /New Segment/ }).first();
+            await expect(createBtn).toBeVisible({ timeout: 15000 });
             await createBtn.click({ force: true });
 
             await expect(page.getByLabel('Name')).toBeVisible({ timeout: 10000 });
@@ -99,10 +99,10 @@ test.describe('Scenario 2: Advanced Segmentation Strategy', () => {
         await test.step('Verify via Playground', async () => {
             await navigateToPlayground(page);
 
-            // Select Project and Env
-            await page.locator('select').first().selectOption({ label: projectName });
-            await page.locator('select').nth(1).selectOption({ label: 'Development' });
-
+            // Project and environment are now selected globally in the header
+            // The project was already created and should be auto-selected
+            // Wait for the page to load flags
+            await expect(page.getByText('Beta Dashboard')).toBeVisible({ timeout: 15000 });
             await page.getByText('Beta Dashboard').click({ force: true });
 
             // Case 1: Matching email (alice@beta.com)
