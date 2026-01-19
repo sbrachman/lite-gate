@@ -67,7 +67,6 @@ test.describe('Scenario 2: Advanced Segmentation Strategy', () => {
 
             // Link to Segment
             // We want to use the default empty condition row, so we don't click 'Add condition'
-            // We want to use the default empty condition row, so we don't click 'Add condition'
             // Use specific name selector instead of fragile class selector
             const attributeSelect = page.locator('select[name="attribute"]').last();
             await expect(attributeSelect).toBeVisible();
