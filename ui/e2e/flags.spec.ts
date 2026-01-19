@@ -231,8 +231,8 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await expect(page.locator('text=Rule 1')).toBeVisible({ timeout: 10000 });
 
     // 5. Click edit button on the rule
-    const ruleCard = page.locator('text=Rule 1').locator('..').locator('..');
-    const editButton = ruleCard.locator('button').first();
+    const ruleContainer = page.locator('div.border.rounded-lg', { hasText: 'Rule 1' }).first();
+    const editButton = ruleContainer.locator('button').first();
     await editButton.click();
 
     // 6. Verify edit modal opens with pre-populated data
@@ -283,8 +283,8 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await expect(page.locator('text=Rule 1')).toBeVisible({ timeout: 10000 });
 
     // 5. Click delete button on the rule
-    const ruleCard = page.locator('text=Rule 1').locator('..').locator('..');
-    const deleteButton = ruleCard.locator('button').last();
+    const ruleContainer = page.locator('div.border.rounded-lg', { hasText: 'Rule 1' }).first();
+    const deleteButton = ruleContainer.locator('button').last();
     await deleteButton.click();
 
     // 6. Verify rule is deleted
@@ -321,8 +321,8 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await expect(page.locator('text=Original Name')).toBeVisible({ timeout: 10000 });
 
     // 5. Edit the rule
-    const ruleCard = page.locator('text=Rule 1').locator('..').locator('..');
-    const editButton = ruleCard.locator('button').first();
+    const ruleContainer = page.locator('div.border.rounded-lg', { hasText: 'Original Name' }).first();
+    const editButton = ruleContainer.locator('button').first();
     await editButton.click();
 
     // 6. Change the name
@@ -335,5 +335,43 @@ test.describe('Feature Flags - Targeting Rules', () => {
 
     // 8. Verify name is updated
     await expect(page.locator('text=Updated Name')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('should support soft delete (reuse key after deletion)', async ({ page }) => {
+    await registerNewUser(page);
+    await navigateToSettings(page);
+    await createProject(page, `DeleteTest_${Date.now()}`);
+    await navigateToFlags(page);
+
+    const flagName = 'To Be Deleted';
+    const flagKey = `reuse-key-${Date.now()}`;
+
+    // 1. Create flag
+    await createFlag(page, flagName, flagKey);
+    await expect(page.locator(`text=${flagName}`)).toBeVisible();
+
+    // 2. Delete flag
+    await page.getByRole('link', { name: flagName }).click();
+
+    // Scroll to Danger Zone
+    await page.locator('text=Danger Zone').scrollIntoViewIfNeeded();
+
+    // Handle confirmation dialog
+    page.on('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: /delete flag/i }).click();
+
+    // Verify deletion (redirects to list and flag is gone)
+    await expect(page).toHaveURL(/\/flags$/);
+    await expect(page.locator(`text=${flagName}`)).not.toBeVisible();
+
+    // 3. Create NEW flag with SAME KEY
+    await createFlag(page, 'Reused Key Flag', flagKey);
+
+    // Verify success - Click to go to details to confirm it opens
+    await page.getByRole('link', { name: 'Reused Key Flag' }).click();
+    await expect(page.locator('h1')).toContainText('Reused Key Flag');
+
+    // Ensure we are on the new flag's detail page
+    await expect(page).toHaveURL(new RegExp(`/flags/.*`));
   });
 });

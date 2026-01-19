@@ -44,9 +44,15 @@ func (h *FlagHandler) ListByProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	status := r.URL.Query().Get("status")
+	includeDeleted := status == "deleted" || status == "all" || r.URL.Query().Get("includeDeleted") == "true"
+
 	// Check if pagination is requested
 	if r.URL.Query().Get("page") != "" || r.URL.Query().Get("pageSize") != "" {
 		pagination := GetPagination(r)
+		// Note: Pagination doesn't support filter yet in repository interface, skipping filter for pagination for now or TODO
+		// Assuming we won't paginate deleted flags heavily for MVP, or we need to update Repo interface.
+		// For now, let's just use existing pagination
 		result, err := h.flagRepo.ListByProjectPaginated(r.Context(), projectID, pagination)
 		if err != nil {
 			response.Error(w, err)
@@ -56,8 +62,8 @@ func (h *FlagHandler) ListByProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Default: return all flags (backward compatible)
-	flags, err := h.flagRepo.ListByProject(r.Context(), projectID)
+	// List with filter
+	flags, err := h.flagRepo.ListByProjectWithFilter(r.Context(), projectID, includeDeleted)
 	if err != nil {
 		response.Error(w, err)
 		return
@@ -171,6 +177,33 @@ func (h *FlagHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.JSON(w, http.StatusNoContent, nil)
+}
+
+func (h *FlagHandler) Restore(w http.ResponseWriter, r *http.Request) {
+	id, ok := GetUUIDParam(w, r, "id")
+	if !ok {
+		return
+	}
+
+	if err := h.flagRepo.Restore(r.Context(), id); err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	// Fetch restored flag for auditing
+	flag, err := h.flagRepo.GetByID(r.Context(), id)
+	if err != nil {
+		// Should not happen, but log error if it does
+		response.Error(w, err)
+		return
+	}
+
+	// Log audit
+	if userID, ok := middleware.GetUserID(r.Context()); ok {
+		h.auditService.LogFlagRestore(r.Context(), userID, flag)
+	}
+
+	response.JSON(w, http.StatusOK, flag)
 }
 
 func (h *FlagHandler) Toggle(w http.ResponseWriter, r *http.Request) {

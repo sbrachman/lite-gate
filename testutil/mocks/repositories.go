@@ -10,17 +10,19 @@ import (
 
 // MockFlagRepository implements repository.FlagRepository for testing
 type MockFlagRepository struct {
-	CreateFunc                 func(ctx context.Context, input domain.CreateFlagInput) (*domain.Flag, error)
-	GetByIDFunc                func(ctx context.Context, id uuid.UUID) (*domain.Flag, error)
-	GetByKeyFunc               func(ctx context.Context, projectID uuid.UUID, key string) (*domain.Flag, error)
-	ListByProjectFunc          func(ctx context.Context, projectID uuid.UUID) ([]domain.Flag, error)
-	ListByProjectPaginatedFunc func(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput) (domain.PaginatedResult[domain.Flag], error)
-	UpdateFunc                 func(ctx context.Context, id uuid.UUID, input domain.UpdateFlagInput) (*domain.Flag, error)
-	DeleteFunc                 func(ctx context.Context, id uuid.UUID) error
-	GetFlagEnvironmentFunc     func(ctx context.Context, flagID, envID uuid.UUID) (*domain.FlagEnvironment, error)
-	SetFlagEnabledFunc         func(ctx context.Context, flagID, envID uuid.UUID, enabled bool) error
-	SetRolloutPercentageFunc   func(ctx context.Context, flagID, envID uuid.UUID, percentage *int) error
-	ListByEnvironmentFunc      func(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error)
+	CreateFunc                  func(ctx context.Context, input domain.CreateFlagInput) (*domain.Flag, error)
+	GetByIDFunc                 func(ctx context.Context, id uuid.UUID) (*domain.Flag, error)
+	GetByKeyFunc                func(ctx context.Context, projectID uuid.UUID, key string) (*domain.Flag, error)
+	ListByProjectFunc           func(ctx context.Context, projectID uuid.UUID) ([]domain.Flag, error)
+	ListByProjectPaginatedFunc  func(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput) (domain.PaginatedResult[domain.Flag], error)
+	UpdateFunc                  func(ctx context.Context, id uuid.UUID, input domain.UpdateFlagInput) (*domain.Flag, error)
+	DeleteFunc                  func(ctx context.Context, id uuid.UUID) error
+	GetFlagEnvironmentFunc      func(ctx context.Context, flagID, envID uuid.UUID) (*domain.FlagEnvironment, error)
+	SetFlagEnabledFunc          func(ctx context.Context, flagID, envID uuid.UUID, enabled bool) error
+	SetRolloutPercentageFunc    func(ctx context.Context, flagID, envID uuid.UUID, percentage *int) error
+	ListByEnvironmentFunc       func(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error)
+	RestoreFunc                 func(ctx context.Context, id uuid.UUID) error
+	ListByProjectWithFilterFunc func(ctx context.Context, projectID uuid.UUID, includeDeleted bool) ([]domain.Flag, error)
 }
 
 func (m *MockFlagRepository) Create(ctx context.Context, input domain.CreateFlagInput) (*domain.Flag, error) {
@@ -96,6 +98,22 @@ func (m *MockFlagRepository) SetRolloutPercentage(ctx context.Context, flagID, e
 func (m *MockFlagRepository) ListByEnvironment(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error) {
 	if m.ListByEnvironmentFunc != nil {
 		return m.ListByEnvironmentFunc(ctx, envID)
+	}
+	return nil, nil
+}
+
+// ... (methods) ...
+
+func (m *MockFlagRepository) Restore(ctx context.Context, id uuid.UUID) error {
+	if m.RestoreFunc != nil {
+		return m.RestoreFunc(ctx, id)
+	}
+	return nil
+}
+
+func (m *MockFlagRepository) ListByProjectWithFilter(ctx context.Context, projectID uuid.UUID, includeDeleted bool) ([]domain.Flag, error) {
+	if m.ListByProjectWithFilterFunc != nil {
+		return m.ListByProjectWithFilterFunc(ctx, projectID, includeDeleted)
 	}
 	return nil, nil
 }

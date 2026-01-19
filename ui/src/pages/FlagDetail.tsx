@@ -212,6 +212,45 @@ export default function FlagDetail() {
 
   return (
     <div className="space-y-6">
+      {/* Deleted Banner */}
+      {flag.deletedAt && (
+        <div className="bg-red-50 border-l-4 border-red-500 p-4">
+          <div className="flex">
+            <div className="flex-shrink-0">
+              <TrashIcon className="h-5 w-5 text-red-500" aria-hidden="true" />
+            </div>
+            <div className="ml-3">
+              <p className="text-sm text-red-700">
+                This flag was deleted on {new Date(flag.deletedAt).toLocaleDateString()}.
+                Review the configuration below, or restore it to make changes.
+              </p>
+            </div>
+            <div className="ml-auto pl-3">
+              <div className="-mx-1.5 -my-1.5">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={async () => {
+                    if (window.confirm('Are you sure you want to restore this flag?')) {
+                      try {
+                        await flags.restore(flag.id);
+                        toast.success('Flag restored');
+                        // Reload to reflect changes
+                        window.location.reload();
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : 'Failed to restore flag');
+                      }
+                    }
+                  }}
+                >
+                  Restore Flag
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-col gap-4">
         <Link
@@ -232,9 +271,9 @@ export default function FlagDetail() {
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-4 bg-white p-3 rounded-lg shadow-sm border border-gray-100">
               <span className="text-sm font-medium text-gray-700 mr-2">Status</span>
-              <Toggle checked={flag.enabled} onChange={handleToggle} />
+              <Toggle checked={flag.enabled} onChange={handleToggle} disabled={!!flag.deletedAt} />
             </div>
-            {selectedEnv && (
+            {selectedEnv && !flag.deletedAt && (
               <Button as={Link} to={`/playground?flag=${flag.id}`} variant="secondary">
                 <BeakerIcon className="h-4 w-4 mr-2" />
                 Open in Playground
@@ -271,7 +310,7 @@ export default function FlagDetail() {
       )}
 
       {/* General Settings */}
-      <Card>
+      <Card className={flag.deletedAt ? 'opacity-75 pointer-events-none' : ''}>
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-gray-900">General Settings</h2>
         </div>
@@ -292,7 +331,8 @@ export default function FlagDetail() {
                         handleUpdateFlag({ name: e.target.value });
                       }
                     }}
-                    className="flex-1 rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                    disabled={!!flag.deletedAt}
+                    className="flex-1 rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm disabled:bg-gray-100"
                   />
                 </div>
               </div>
@@ -308,8 +348,9 @@ export default function FlagDetail() {
                       handleUpdateFlag({ description: e.target.value });
                     }
                   }}
+                  disabled={!!flag.deletedAt}
                   rows={2}
-                  className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                  className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm disabled:bg-gray-100"
                 />
               </div>
             </div>
@@ -332,8 +373,8 @@ export default function FlagDetail() {
                       name="defaultValue"
                       value={String(flag.defaultValue)}
                       onChange={(e) => handleUpdateFlag({ defaultValue: parseValue(e.target.value, flag.type) })}
-                      disabled={isUpdating}
-                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      disabled={isUpdating || !!flag.deletedAt}
+                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm disabled:bg-gray-100"
                     >
                       <option value="true">True</option>
                       <option value="false">False</option>
@@ -353,8 +394,9 @@ export default function FlagDetail() {
                             toast.error('Invalid JSON');
                           }
                         }}
+                        disabled={!!flag.deletedAt}
                         rows={4}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono text-xs"
+                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono text-xs disabled:bg-gray-100"
                       />
                     </div>
                   ) : (
@@ -368,7 +410,8 @@ export default function FlagDetail() {
                           handleUpdateFlag({ defaultValue: val });
                         }
                       }}
-                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      disabled={!!flag.deletedAt}
+                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm disabled:bg-gray-100"
                     />
                   )}
                   <p className="text-xs text-gray-500">Value served when no targeting rules match.</p>
@@ -380,12 +423,13 @@ export default function FlagDetail() {
       </Card>
 
       {/* Rules */}
-      <Card>
+      <Card className={flag.deletedAt ? 'opacity-75 pointer-events-none' : ''}>
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-gray-900">Targeting Rules</h2>
           <Button
             size="sm"
             onClick={() => setShowRuleModal(true)}
+            disabled={!!flag.deletedAt}
           >
             <PlusIcon className="-ml-0.5 mr-1.5 h-4 w-4" />
             Add Rule
@@ -452,6 +496,7 @@ export default function FlagDetail() {
                         size="sm"
                         className="text-gray-400 hover:text-primary-600"
                         onClick={() => setEditingRule(rule)}
+                        disabled={!!flag.deletedAt}
                       >
                         <PencilIcon className="h-5 w-5" />
                       </Button>
@@ -460,6 +505,7 @@ export default function FlagDetail() {
                         size="sm"
                         className="text-gray-400 hover:text-red-600"
                         onClick={() => handleDeleteRule(rule.id)}
+                        disabled={!!flag.deletedAt}
                       >
                         <TrashIcon className="h-5 w-5" />
                       </Button>
@@ -473,7 +519,7 @@ export default function FlagDetail() {
       </Card>
 
       {/* Rollout Percentage */}
-      <Card>
+      <Card className={flag.deletedAt ? 'opacity-75 pointer-events-none' : ''}>
         <div className="px-6 py-4 border-b border-gray-100">
           <h2 className="text-lg font-semibold text-gray-900">Rollout Percentage</h2>
           <p className="text-sm text-gray-500 mt-1">
@@ -490,6 +536,7 @@ export default function FlagDetail() {
                   max="100"
                   value={rolloutValue}
                   onChange={(e) => setRolloutValue(parseInt(e.target.value))}
+                  disabled={!!flag.deletedAt}
                   className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary-600"
                 />
                 <div className="flex items-center gap-2">
@@ -499,6 +546,7 @@ export default function FlagDetail() {
                     max="100"
                     value={rolloutValue}
                     onChange={(e) => setRolloutValue(Math.min(100, Math.max(0, parseInt(e.target.value) || 0)))}
+                    disabled={!!flag.deletedAt}
                     className="w-16 rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm text-center"
                   />
                   <span className="text-sm text-gray-500">%</span>
@@ -506,7 +554,7 @@ export default function FlagDetail() {
                 <Button
                   size="sm"
                   onClick={handleRolloutSave}
-                  disabled={rolloutSaving || rolloutValue === (flag?.rolloutPercentage ?? 100)}
+                  disabled={rolloutSaving || rolloutValue === (flag?.rolloutPercentage ?? 100) || !!flag.deletedAt}
                 >
                   {rolloutSaving ? 'Saving...' : 'Save'}
                 </Button>
@@ -524,7 +572,7 @@ export default function FlagDetail() {
       </Card>
 
       {/* Scheduled Changes */}
-      <Card>
+      <Card className={flag.deletedAt ? 'opacity-75 pointer-events-none' : ''}>
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">Scheduled Changes</h2>
@@ -535,6 +583,7 @@ export default function FlagDetail() {
           <Button
             size="sm"
             onClick={() => setShowScheduleModal(true)}
+            disabled={!!flag.deletedAt}
           >
             <CalendarIcon className="-ml-0.5 mr-1.5 h-4 w-4" />
             Schedule Change
@@ -568,6 +617,7 @@ export default function FlagDetail() {
                     variant="ghost"
                     className="text-red-600 hover:bg-red-50"
                     onClick={() => handleCancelSchedule(schedule.id)}
+                    disabled={!!flag.deletedAt}
                   >
                     <XMarkIcon className="h-4 w-4" />
                   </Button>
@@ -636,7 +686,41 @@ export default function FlagDetail() {
           }}
         />
       )}
-
+      {/* Danger Zone */}
+      {!flag.deletedAt && (
+        <Card className="border-red-200 bg-red-50">
+          <div className="px-6 py-4 border-b border-red-200">
+            <h2 className="text-lg font-semibold text-red-900">Danger Zone</h2>
+          </div>
+          <div className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-red-900">Delete this flag</p>
+                <p className="text-sm text-red-700 mt-1">
+                  Once deleted, it can be recovered within 30 days. After that, it is permanently removed.
+                </p>
+              </div>
+              <Button
+                variant="danger"
+                onClick={async () => {
+                  if (window.confirm('Are you sure you want to delete this flag?')) {
+                    try {
+                      await flags.delete(flag.id);
+                      toast.success('Flag deleted');
+                      // Navigate back to list
+                      window.location.href = '/flags';
+                    } catch (err) {
+                      toast.error('Failed to delete flag');
+                    }
+                  }
+                }}
+              >
+                Delete Flag
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
 
     </div>
   );
