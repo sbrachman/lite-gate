@@ -55,9 +55,9 @@ export default function Dashboard() {
   }
 
   const stats = [
-    { name: 'Projects', value: projects.length, icon: FolderIcon, color: 'text-blue-600', bg: 'bg-blue-50' },
-    { name: 'Feature Flags', value: flagList.length, icon: FlagIcon, color: 'text-primary-600', bg: 'bg-primary-50' },
-    { name: 'Segments', value: segmentList.length, icon: UsersIcon, color: 'text-purple-600', bg: 'bg-purple-50' },
+    { name: 'Projects', value: projects.length, icon: FolderIcon, color: 'text-blue-600', bg: 'bg-blue-50', href: '/settings' },
+    { name: 'Feature Flags', value: flagList.length, icon: FlagIcon, color: 'text-primary-600', bg: 'bg-primary-50', href: '/flags' },
+    { name: 'Segments', value: segmentList.length, icon: UsersIcon, color: 'text-purple-600', bg: 'bg-purple-50', href: '/segments' },
   ];
 
   return (
@@ -74,13 +74,18 @@ export default function Dashboard() {
       {/* Stats Grid */}
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {stats.map((stat) => (
-          <Card key={stat.name} className="p-6 transition-all hover:shadow-md border-transparent hover:border-gray-200">
+          <Card
+            key={stat.name}
+            as={Link}
+            to={stat.href}
+            className="p-6 transition-all hover:shadow-md border-transparent hover:border-gray-200 cursor-pointer group"
+          >
             <div className="flex items-center gap-4">
-              <div className={cn("p-3 rounded-xl", stat.bg)}>
+              <div className={cn("p-3 rounded-xl transition-colors", stat.bg, "group-hover:ring-2 group-hover:ring-offset-2 group-hover:ring-gray-200")}>
                 <stat.icon className={cn("h-6 w-6", stat.color)} />
               </div>
               <div>
-                <p className="text-sm font-medium text-gray-500">{stat.name}</p>
+                <p className="text-sm font-medium text-gray-500 group-hover:text-gray-700 transition-colors">{stat.name}</p>
                 <p className="text-2xl font-bold text-gray-900">{stat.value}</p>
               </div>
             </div>

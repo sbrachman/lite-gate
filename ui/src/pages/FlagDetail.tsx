@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeftIcon, PlusIcon, TrashIcon, CodeBracketIcon, Squares2X2Icon, ClockIcon, CalendarIcon, XMarkIcon, BeakerIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PlusIcon, TrashIcon, CodeBracketIcon, Squares2X2Icon, ClockIcon, CalendarIcon, XMarkIcon, BeakerIcon, PencilIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import { flags, rules, auditLogs, scheduledChanges, flagRollout, segments } from '../services/api';
 import type { FlagWithEnv, Rule, AuditLog, ScheduledChange, ScheduledChangeType, Segment } from '../types';
@@ -36,6 +36,7 @@ export default function FlagDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showRuleModal, setShowRuleModal] = useState(false);
+  const [editingRule, setEditingRule] = useState<Rule | null>(null);
 
   // New feature states
   const [activityLogs, setActivityLogs] = useState<AuditLog[]>([]);
@@ -120,6 +121,16 @@ export default function FlagDetail() {
       toast.error('Failed to delete rule');
       // In a real app we'd refetch or revert
     }
+  };
+
+  const handleRuleUpdated = (updatedRule: Rule) => {
+    if (!flag) return;
+    setFlag({
+      ...flag,
+      rules: (flag.rules || []).map((r) => (r.id === updatedRule.id ? updatedRule : r)),
+    });
+    setEditingRule(null);
+    toast.success('Rule updated');
   };
 
   const handleRolloutSave = async () => {
@@ -224,13 +235,10 @@ export default function FlagDetail() {
               <Toggle checked={flag.enabled} onChange={handleToggle} />
             </div>
             {selectedEnv && (
-              <Link
-                to={`/playground?flag=${flag.id}`}
-                className={cn(buttonVariants.secondary, "bg-white border-gray-200")}
-              >
+              <Button as={Link} to={`/playground?flag=${flag.id}`} variant="secondary">
                 <BeakerIcon className="h-4 w-4 mr-2" />
                 Open in Playground
-              </Link>
+              </Button>
             )}
           </div>
         </div>
@@ -438,14 +446,24 @@ export default function FlagDetail() {
                         </div>
                       </div>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-gray-400 hover:text-red-600"
-                      onClick={() => handleDeleteRule(rule.id)}
-                    >
-                      <TrashIcon className="h-5 w-5" />
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-gray-400 hover:text-primary-600"
+                        onClick={() => setEditingRule(rule)}
+                      >
+                        <PencilIcon className="h-5 w-5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-gray-400 hover:text-red-600"
+                        onClick={() => handleDeleteRule(rule.id)}
+                      >
+                        <TrashIcon className="h-5 w-5" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -590,6 +608,17 @@ export default function FlagDetail() {
             setShowRuleModal(false);
             toast.success('Rule created');
           }}
+        />
+      )}
+
+      {/* Edit Rule Modal */}
+      {editingRule && selectedEnv && (
+        <EditRuleModal
+          flag={flag}
+          rule={editingRule}
+          availableSegments={projectSegments}
+          onClose={() => setEditingRule(null)}
+          onUpdated={handleRuleUpdated}
         />
       )}
 
@@ -879,6 +908,294 @@ function AddRuleModal({
                 className="w-full sm:ml-3 sm:w-auto"
               >
                 {loading ? 'Creating...' : 'Create Rule'}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onClose}
+                className="mt-3 w-full sm:mt-0 sm:w-auto"
+              >
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EditRuleModal({
+  flag,
+  rule,
+  availableSegments,
+  onClose,
+  onUpdated,
+}: {
+  flag: FlagWithEnv;
+  rule: Rule;
+  availableSegments: Segment[];
+  onClose: () => void;
+  onUpdated: (rule: Rule) => void;
+}) {
+  const [name, setName] = useState(rule.name || '');
+  const [condition, setCondition] = useState(rule.condition || '');
+  const [conditionGroups, setConditionGroups] = useState<ConditionGroup[]>([]);
+  const [segmentIds, setSegmentIds] = useState<string[]>(rule.segmentIds || []);
+  const [serveValue, setServeValue] = useState(
+    flag.type === 'boolean'
+      ? String(rule.serveValue)
+      : flag.type === 'json'
+        ? JSON.stringify(rule.serveValue, null, 2)
+        : String(rule.serveValue ?? '')
+  );
+  const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<'visual' | 'advanced'>('advanced');
+  const [validationResult, setValidationResult] = useState<{
+    valid: boolean;
+    error?: string;
+  } | null>(null);
+
+  // Parse serve value based on flag type
+  const parseServeValue = (value: string, type: string): unknown => {
+    switch (type) {
+      case 'boolean':
+        return value === 'true';
+      case 'number':
+        return parseFloat(value);
+      case 'json':
+        try {
+          return JSON.parse(value);
+        } catch {
+          return value;
+        }
+      default:
+        return value;
+    }
+  };
+
+  const handleConditionChange = useCallback((celExpression: string, groups: ConditionGroup[], segIds?: string[]) => {
+    setCondition(celExpression);
+    setConditionGroups(groups);
+    setSegmentIds(segIds || []);
+    setValidationResult(null);
+  }, []);
+
+  // Debounced validation for advanced mode
+  useEffect(() => {
+    if (mode !== 'advanced' || !condition.trim()) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      validateCondition();
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [condition, mode]);
+
+  const validateCondition = async () => {
+    if (!condition) {
+      setValidationResult(null);
+      return;
+    }
+    try {
+      const result = await rules.validate(condition);
+      setValidationResult(result);
+    } catch {
+      setValidationResult({ valid: false, error: 'Failed to validate' });
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!condition.trim() && segmentIds.length === 0) {
+      toast.error('Please add at least one condition or segment');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const updatedRule = await rules.update(rule.id, {
+        name,
+        condition,
+        serveValue: parseServeValue(serveValue, flag.type),
+        segmentIds,
+      });
+      onUpdated(updatedRule);
+    } catch (err) {
+      toast.error('Failed to update rule');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto">
+      <div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+        <div className="fixed inset-0 bg-gray-500 bg-opacity-75" onClick={onClose} />
+        <div className="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
+          <form onSubmit={handleSubmit}>
+            <div className="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+              <h3 className="text-lg font-semibold leading-6 text-gray-900 mb-4">
+                Edit Targeting Rule
+              </h3>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Rule Name (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g., Premium US Users"
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700">
+                      Conditions
+                    </label>
+                    <div className="flex items-center gap-1 bg-gray-100 rounded-md p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setMode('visual')}
+                        className={clsx(
+                          'inline-flex items-center px-2.5 py-1 text-xs font-medium rounded transition-colors',
+                          mode === 'visual'
+                            ? 'bg-white text-gray-900 shadow-sm'
+                            : 'text-gray-600 hover:text-gray-900'
+                        )}
+                      >
+                        <Squares2X2Icon className="h-3.5 w-3.5 mr-1" />
+                        Visual
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMode('advanced')}
+                        className={clsx(
+                          'inline-flex items-center px-2.5 py-1 text-xs font-medium rounded transition-colors',
+                          mode === 'advanced'
+                            ? 'bg-white text-gray-900 shadow-sm'
+                            : 'text-gray-600 hover:text-gray-900'
+                        )}
+                      >
+                        <CodeBracketIcon className="h-3.5 w-3.5 mr-1" />
+                        Advanced
+                      </button>
+                    </div>
+                  </div>
+
+                  {mode === 'visual' ? (
+                    <div className="mt-2">
+                      <ConditionBuilder
+                        onChange={handleConditionChange}
+                        initialGroups={conditionGroups.length > 0 ? conditionGroups : undefined}
+                        segments={availableSegments}
+                      />
+                      {condition && (
+                        <div className="mt-3 p-2 bg-gray-50 rounded-md">
+                          <p className="text-xs text-gray-500 mb-1">Generated expression:</p>
+                          <code className="text-xs text-gray-700 font-mono break-all">
+                            {condition}
+                          </code>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div>
+                      <textarea
+                        name="condition"
+                        value={condition}
+                        onChange={(e) => {
+                          setCondition(e.target.value);
+                          setValidationResult(null);
+                        }}
+                        onBlur={validateCondition}
+                        rows={3}
+                        placeholder='user.country == "US" AND user.tier == "premium"'
+                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono"
+                      />
+                      <p className="mt-1 text-xs text-gray-500">
+                        Use CEL (Common Expression Language) syntax
+                      </p>
+                      {validationResult && (
+                        <p
+                          className={clsx(
+                            'mt-1 text-sm',
+                            validationResult.valid ? 'text-green-600' : 'text-red-600'
+                          )}
+                        >
+                          {validationResult.valid ? 'Valid expression' : validationResult.error}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">
+                      Serve Value
+                    </label>
+                    {flag.type === 'boolean' ? (
+                      <div className="mt-2 flex items-center gap-3">
+                        <input
+                          type="checkbox"
+                          id="editServeValue"
+                          checked={serveValue === 'true'}
+                          onChange={(e) => setServeValue(e.target.checked ? 'true' : 'false')}
+                          className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                        />
+                        <label htmlFor="editServeValue" className="text-sm text-gray-700">
+                          {serveValue === 'true' ? 'True' : 'False'}
+                        </label>
+                      </div>
+                    ) : flag.type === 'number' ? (
+                      <input
+                        type="number"
+                        name="serveValue"
+                        value={serveValue}
+                        onChange={(e) => setServeValue(e.target.value)}
+                        placeholder="Enter number value"
+                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                        required
+                      />
+                    ) : flag.type === 'json' ? (
+                      <textarea
+                        value={serveValue}
+                        onChange={(e) => setServeValue(e.target.value)}
+                        placeholder='{"key": "value"}'
+                        rows={3}
+                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono"
+                        required
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        value={serveValue}
+                        onChange={(e) => setServeValue(e.target.value)}
+                        placeholder="Enter value (e.g., welcome-us)"
+                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                        required
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+              <Button
+                type="submit"
+                disabled={loading || (!condition.trim() && segmentIds.length === 0) || (mode === 'advanced' && validationResult !== null && !validationResult.valid)}
+                className="w-full sm:ml-3 sm:w-auto"
+              >
+                {loading ? 'Saving...' : 'Save Changes'}
               </Button>
               <Button
                 type="button"
