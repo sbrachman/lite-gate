@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { PlusIcon, TrashIcon, PencilIcon, CheckCircleIcon, XCircleIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
-import { webhooks, projects } from '../services/api';
-import type { Webhook, WebhookDelivery, WebhookEventType, Project } from '../types';
+import { webhooks } from '../services/api';
+import type { Webhook, WebhookDelivery, WebhookEventType } from '../types';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Toggle } from '../components/ui/Toggle';
 import { clsx } from 'clsx';
+import { useProject } from '../contexts/ProjectContext';
 
 const EVENT_LABELS: Record<WebhookEventType, string> = {
   'flag.created': 'Flag Created',
@@ -30,8 +31,7 @@ const ALL_EVENTS: WebhookEventType[] = [
 ];
 
 export default function Webhooks() {
-  const [projectList, setProjectList] = useState<Project[]>([]);
-  const [selectedProject, setSelectedProject] = useState<string | null>(null);
+  const { selectedProject, loading: projectLoading } = useProject();
   const [webhookList, setWebhookList] = useState<Webhook[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -39,25 +39,10 @@ export default function Webhooks() {
   const [selectedWebhook, setSelectedWebhook] = useState<Webhook | null>(null);
   const [deliveries, setDeliveries] = useState<WebhookDelivery[]>([]);
 
-  // Load projects
-  useEffect(() => {
-    const loadProjects = async () => {
-      try {
-        const data = await projects.list();
-        setProjectList(data || []);
-        if (data && data.length > 0) {
-          setSelectedProject(data[0].id);
-        }
-      } catch (err) {
-        console.error('Failed to load projects:', err);
-      }
-    };
-    loadProjects();
-  }, []);
-
   // Load webhooks when project changes
   useEffect(() => {
     if (!selectedProject) {
+      setWebhookList([]);
       setLoading(false);
       return;
     }
@@ -65,7 +50,7 @@ export default function Webhooks() {
     const loadWebhooks = async () => {
       setLoading(true);
       try {
-        const data = await webhooks.list(selectedProject);
+        const data = await webhooks.list(selectedProject.id);
         setWebhookList(data || []);
       } catch (err) {
         console.error('Failed to load webhooks:', err);
@@ -119,7 +104,7 @@ export default function Webhooks() {
     }
   };
 
-  if (loading && !selectedProject) {
+  if (projectLoading || loading) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
@@ -138,17 +123,6 @@ export default function Webhooks() {
           </p>
         </div>
         <div className="flex items-center gap-4">
-          <select
-            value={selectedProject || ''}
-            onChange={(e) => setSelectedProject(e.target.value)}
-            className="rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
-          >
-            {projectList.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
           <Button
             onClick={() => {
               setEditingWebhook(null);
@@ -289,7 +263,7 @@ export default function Webhooks() {
       {/* Add/Edit Modal */}
       {showModal && selectedProject && (
         <WebhookModal
-          projectId={selectedProject}
+          projectId={selectedProject.id}
           webhook={editingWebhook}
           onClose={() => {
             setShowModal(false);

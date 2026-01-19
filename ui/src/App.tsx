@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
+import { ProjectProvider } from './contexts/ProjectContext';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -27,19 +28,21 @@ function App() {
   }
 
   return (
-    <Layout user={user} onLogout={logout}>
-      <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/flags" element={<Flags />} />
-        <Route path="/flags/:id" element={<FlagDetail />} />
-        <Route path="/segments" element={<Segments />} />
-        <Route path="/webhooks" element={<Webhooks />} />
-        <Route path="/playground" element={<Playground />} />
-        <Route path="/insights" element={<Insights />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Layout>
+    <ProjectProvider>
+      <Layout user={user} onLogout={logout}>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/flags" element={<Flags />} />
+          <Route path="/flags/:id" element={<FlagDetail />} />
+          <Route path="/segments" element={<Segments />} />
+          <Route path="/webhooks" element={<Webhooks />} />
+          <Route path="/playground" element={<Playground />} />
+          <Route path="/insights" element={<Insights />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Layout>
+    </ProjectProvider>
   );
 }
 

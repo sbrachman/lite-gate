@@ -118,8 +118,8 @@ test.describe('Feature Flags - Targeting Rules', () => {
 
     await page.getByRole('button', { name: /add rule/i }).click();
 
-    // Switch to Advanced mode
-    await page.getByRole('button', { name: /advanced/i }).click();
+    // Switch to Advanced mode (use exact match to avoid matching project name)
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
 
     // Edit expression directly
     const expression = 'user.email.endsWith("@example.com")';

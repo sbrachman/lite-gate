@@ -2,74 +2,43 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PlusIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
-import { projects, flags, environments } from '../services/api';
-import type { Project, Flag, Environment } from '../types';
+import { flags } from '../services/api';
+import type { Flag } from '../types';
 import { clsx } from 'clsx';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
+import { useProject } from '../contexts/ProjectContext';
 
 
 export default function Flags() {
-  const [projectList, setProjectList] = useState<Project[]>([]);
-  const [selectedProject, setSelectedProject] = useState<string | null>(null);
-  const [envList, setEnvList] = useState<Environment[]>([]);
-  const [selectedEnv, setSelectedEnv] = useState<string | null>(null);
+  const { selectedProject, environments, selectedEnvironment, selectEnvironment, loading: projectLoading } = useProject();
   const [flagList, setFlagList] = useState<Flag[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
 
   useEffect(() => {
-    const loadProjects = async () => {
+    if (!selectedProject) {
+      setFlagList([]);
+      setLoading(false);
+      return;
+    }
+
+    const loadFlags = async () => {
+      setLoading(true);
       try {
-        const data = await projects.list();
-        setProjectList(data || []);
-        if (data && data.length > 0) {
-          setSelectedProject(data[0].id);
-        }
+        const data = await flags.list(selectedProject.id);
+        setFlagList(data || []);
       } catch (error) {
-        console.error('Failed to load projects:', error);
+        console.error('Failed to load flags:', error);
       } finally {
         setLoading(false);
       }
     };
-    loadProjects();
-  }, []);
-
-  useEffect(() => {
-    if (!selectedProject) return;
-
-    const loadEnvs = async () => {
-      try {
-        const data = await environments.list(selectedProject);
-        setEnvList(data || []);
-        if (data && data.length > 0) {
-          setSelectedEnv(data[0].id);
-        }
-      } catch (error) {
-        console.error('Failed to load environments:', error);
-      }
-    };
-    loadEnvs();
-  }, [selectedProject]);
-
-  useEffect(() => {
-    if (!selectedProject) return;
-
-    const loadFlags = async () => {
-      try {
-        const data = await flags.list(selectedProject);
-        setFlagList(data || []);
-      } catch (error) {
-        console.error('Failed to load flags:', error);
-      }
-    };
     loadFlags();
   }, [selectedProject]);
-
-
 
   const filteredFlags = flagList.filter(
     (flag) =>
@@ -77,7 +46,7 @@ export default function Flags() {
       flag.key.toLowerCase().includes(search.toLowerCase())
   );
 
-  if (loading) {
+  if (projectLoading || loading) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
@@ -95,21 +64,6 @@ export default function Flags() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          {projectList.length > 0 && (
-            <div className="w-48">
-              <select
-                value={selectedProject || ''}
-                onChange={(e) => setSelectedProject(e.target.value)}
-                className="block w-full rounded-md border-0 py-1.5 pl-3 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6"
-              >
-                {projectList.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
           <Button onClick={() => setShowCreateModal(true)}>
             <PlusIcon className="-ml-1 mr-2 h-5 w-5" />
             New Flag
@@ -132,15 +86,15 @@ export default function Flags() {
             />
           </div>
 
-          {envList.length > 0 && (
+          {environments.length > 0 && (
             <div className="flex space-x-1 bg-gray-200/50 p-1 rounded-lg">
-              {envList.map((env) => (
+              {environments.map((env) => (
                 <button
                   key={env.id}
-                  onClick={() => setSelectedEnv(env.id)}
+                  onClick={() => selectEnvironment(env.id)}
                   className={clsx(
                     'px-3 py-1.5 text-xs font-medium rounded-md transition-colors',
-                    selectedEnv === env.id
+                    selectedEnvironment?.id === env.id
                       ? 'bg-white text-gray-900 shadow-sm'
                       : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200/50'
                   )}
@@ -211,7 +165,7 @@ export default function Flags() {
       {/* Create Flag Modal */}
       {showCreateModal && selectedProject && (
         <CreateFlagModal
-          projectId={selectedProject}
+          projectId={selectedProject.id}
           onClose={() => setShowCreateModal(false)}
           onCreated={(flag) => {
             setFlagList([flag, ...flagList]);

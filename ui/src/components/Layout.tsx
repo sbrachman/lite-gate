@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Dialog, Transition } from '@headlessui/react';
+import { Dialog, Transition, Listbox } from '@headlessui/react';
 import {
   Bars3Icon,
   XMarkIcon,
@@ -11,10 +11,14 @@ import {
   BellAlertIcon,
   BeakerIcon,
   ChartBarIcon,
+  ChevronUpDownIcon,
+  CheckIcon,
+  FolderIcon,
 } from '@heroicons/react/24/outline';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import type { User } from '../types';
+import { useProject } from '../contexts/ProjectContext';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -39,6 +43,15 @@ interface LayoutProps {
 export default function Layout({ user, onLogout, children }: LayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
+  const {
+    projects,
+    environments,
+    selectedProject,
+    selectedEnvironment,
+    selectProject,
+    selectEnvironment,
+    loading,
+  } = useProject();
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -189,9 +202,125 @@ export default function Layout({ user, onLogout, children }: LayoutProps) {
             <Bars3Icon className="h-6 w-6" aria-hidden="true" />
           </button>
 
-          {/* Header Content (Breadcrumbs or Page Title could go here) */}
-          <div className="flex flex-1 gap-x-4 self-stretch lg:gap-x-6 justify-end items-center">
-            {/* Add header actions here if needed */}
+          {/* Project and Environment Selectors */}
+          <div className="flex flex-1 gap-x-4 self-stretch lg:gap-x-6 items-center">
+            {!loading && projects.length > 0 && (
+              <div className="flex items-center gap-3">
+                {/* Project Selector */}
+                <Listbox value={selectedProject?.id || ''} onChange={selectProject}>
+                  <div className="relative">
+                    <Listbox.Button className="relative w-48 cursor-pointer rounded-lg bg-white py-2 pl-3 pr-10 text-left border border-gray-200 shadow-sm hover:border-gray-300 focus:outline-none focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 sm:text-sm">
+                      <span className="flex items-center gap-2 truncate">
+                        <FolderIcon className="h-4 w-4 text-gray-400" />
+                        <span className="font-medium text-gray-900">{selectedProject?.name || 'Select Project'}</span>
+                      </span>
+                      <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                        <ChevronUpDownIcon className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                      </span>
+                    </Listbox.Button>
+                    <Transition
+                      as={Fragment}
+                      leave="transition ease-in duration-100"
+                      leaveFrom="opacity-100"
+                      leaveTo="opacity-0"
+                    >
+                      <Listbox.Options className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black/5 focus:outline-none sm:text-sm">
+                        {projects.map((project) => (
+                          <Listbox.Option
+                            key={project.id}
+                            value={project.id}
+                            className={({ active }) =>
+                              cn(
+                                'relative cursor-pointer select-none py-2 pl-10 pr-4',
+                                active ? 'bg-primary-50 text-primary-900' : 'text-gray-900'
+                              )
+                            }
+                          >
+                            {({ selected }) => (
+                              <>
+                                <span className={cn('block truncate', selected ? 'font-semibold' : 'font-normal')}>
+                                  {project.name}
+                                </span>
+                                {selected && (
+                                  <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
+                                    <CheckIcon className="h-5 w-5" aria-hidden="true" />
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </Listbox.Option>
+                        ))}
+                      </Listbox.Options>
+                    </Transition>
+                  </div>
+                </Listbox>
+
+                {/* Environment Selector */}
+                {environments.length > 0 && (
+                  <>
+                    <span className="text-gray-300">/</span>
+                    <Listbox value={selectedEnvironment?.id || ''} onChange={selectEnvironment}>
+                      <div className="relative">
+                        <Listbox.Button className="relative w-40 cursor-pointer rounded-lg bg-white py-2 pl-3 pr-10 text-left border border-gray-200 shadow-sm hover:border-gray-300 focus:outline-none focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 sm:text-sm">
+                          <span className="flex items-center gap-2 truncate">
+                            {selectedEnvironment && (
+                              <span
+                                className="h-2.5 w-2.5 rounded-full flex-shrink-0"
+                                style={{ backgroundColor: selectedEnvironment.color }}
+                              />
+                            )}
+                            <span className="font-medium text-gray-900">{selectedEnvironment?.name || 'Select Env'}</span>
+                          </span>
+                          <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronUpDownIcon className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                          </span>
+                        </Listbox.Button>
+                        <Transition
+                          as={Fragment}
+                          leave="transition ease-in duration-100"
+                          leaveFrom="opacity-100"
+                          leaveTo="opacity-0"
+                        >
+                          <Listbox.Options className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black/5 focus:outline-none sm:text-sm">
+                            {environments.map((env) => (
+                              <Listbox.Option
+                                key={env.id}
+                                value={env.id}
+                                className={({ active }) =>
+                                  cn(
+                                    'relative cursor-pointer select-none py-2 pl-10 pr-4',
+                                    active ? 'bg-primary-50 text-primary-900' : 'text-gray-900'
+                                  )
+                                }
+                              >
+                                {({ selected }) => (
+                                  <>
+                                    <span className="flex items-center gap-2">
+                                      <span
+                                        className="h-2 w-2 rounded-full"
+                                        style={{ backgroundColor: env.color }}
+                                      />
+                                      <span className={cn('block truncate', selected ? 'font-semibold' : 'font-normal')}>
+                                        {env.name}
+                                      </span>
+                                    </span>
+                                    {selected && (
+                                      <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
+                                        <CheckIcon className="h-5 w-5" aria-hidden="true" />
+                                      </span>
+                                    )}
+                                  </>
+                                )}
+                              </Listbox.Option>
+                            ))}
+                          </Listbox.Options>
+                        </Transition>
+                      </div>
+                    </Listbox>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

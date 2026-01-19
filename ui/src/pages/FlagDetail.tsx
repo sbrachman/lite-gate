@@ -2,8 +2,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeftIcon, PlusIcon, TrashIcon, CodeBracketIcon, Squares2X2Icon, ClockIcon, CalendarIcon, XMarkIcon, BeakerIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
-import { flags, environments, rules, auditLogs, scheduledChanges, flagRollout, segments } from '../services/api';
-import type { FlagWithEnv, Environment, Rule, Flag, AuditLog, ScheduledChange, ScheduledChangeType, Segment } from '../types';
+import { flags, rules, auditLogs, scheduledChanges, flagRollout, segments } from '../services/api';
+import type { FlagWithEnv, Rule, AuditLog, ScheduledChange, ScheduledChangeType, Segment } from '../types';
 import { clsx } from 'clsx';
 import ConditionBuilder from '../components/ConditionBuilder';
 import type { ConditionGroup } from '../utils/cel';
@@ -12,6 +12,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button, buttonVariants } from '../components/ui/Button';
 import { Toggle } from '../components/ui/Toggle';
 import { twMerge } from 'tailwind-merge';
+import { useProject } from '../contexts/ProjectContext';
 
 function cn(...inputs: any[]) {
   return twMerge(clsx(inputs));
@@ -28,9 +29,10 @@ function formatServeValue(value: unknown, _flagType?: string): string {
 
 export default function FlagDetail() {
   const { id } = useParams<{ id: string }>();
+  const { environments: envList, selectedEnvironment, selectEnvironment, loading: contextLoading } = useProject();
+  const selectedEnv = selectedEnvironment?.id || null;
+
   const [flag, setFlag] = useState<FlagWithEnv | null>(null);
-  const [envList, setEnvList] = useState<Environment[]>([]);
-  const [selectedEnv, setSelectedEnv] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showRuleModal, setShowRuleModal] = useState(false);
@@ -43,38 +45,6 @@ export default function FlagDetail() {
   const [rolloutSaving, setRolloutSaving] = useState(false);
   const [projectSegments, setProjectSegments] = useState<Segment[]>([]);
   const [isUpdating, setIsUpdating] = useState(false);
-
-  // Load environments first
-  useEffect(() => {
-    if (!id) return;
-
-    const loadData = async () => {
-      try {
-        const flagData: Flag = await flags.get(id);
-
-        if (!flagData) {
-          setError('Flag not found');
-          setLoading(false);
-          return;
-        }
-
-        const envData = await environments.list(flagData.projectId);
-        setEnvList(envData || []);
-
-        if (envData && envData.length > 0) {
-          setSelectedEnv(envData[0].id);
-        } else {
-          setLoading(false);
-        }
-      } catch (err) {
-        console.error('Failed to load flag:', err);
-        setError(err instanceof Error ? err.message : 'Failed to load flag');
-        setLoading(false);
-      }
-    };
-
-    loadData();
-  }, [id]);
 
   // Load flag with environment state when env is selected
   useEffect(() => {
@@ -208,7 +178,7 @@ export default function FlagDetail() {
     }
   };
 
-  if (loading) {
+  if (loading || contextLoading) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
@@ -255,7 +225,7 @@ export default function FlagDetail() {
             </div>
             {selectedEnv && (
               <Link
-                to={`/playground?project=${flag.projectId}&env=${selectedEnv}&flag=${flag.id}`}
+                to={`/playground?flag=${flag.id}`}
                 className={cn(buttonVariants.secondary, "bg-white border-gray-200")}
               >
                 <BeakerIcon className="h-4 w-4 mr-2" />
@@ -273,7 +243,7 @@ export default function FlagDetail() {
             {envList.map((env) => (
               <button
                 key={env.id}
-                onClick={() => setSelectedEnv(env.id)}
+                onClick={() => selectEnvironment(env.id)}
                 className={clsx(
                   selectedEnv === env.id
                     ? 'border-primary-500 text-primary-600'

@@ -1,18 +1,16 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BeakerIcon, Squares2X2Icon, UsersIcon, AdjustmentsHorizontalIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
-import { projects, environments, flags, segments } from '../services/api';
-import { Project, Environment, Flag, Segment } from '../types';
+import { flags, segments } from '../services/api';
+import { Flag, Segment } from '../types';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import EvaluationModal from '../components/EvaluationModal';
 import { clsx } from 'clsx';
+import { useProject } from '../contexts/ProjectContext';
 
 export default function Playground() {
-    const [projectList, setProjectList] = useState<Project[]>([]);
-    const [selectedProject, setSelectedProject] = useState<string | null>(null);
-    const [envList, setEnvList] = useState<Environment[]>([]);
-    const [selectedEnv, setSelectedEnv] = useState<string | null>(null);
+    const { selectedProject, environments, selectedEnvironment, selectEnvironment, loading: projectLoading } = useProject();
     const [filter, setFilter] = useState('');
     const [tab, setTab] = useState<'flags' | 'segments'>('flags');
     const [flagList, setFlagList] = useState<Flag[]>([]);
@@ -27,65 +25,44 @@ export default function Playground() {
 
     const [searchParams] = useSearchParams();
 
+    // Handle URL parameter overrides for deep-linking
     useEffect(() => {
-        const loadProjects = async () => {
-            try {
-                const data = await projects.list();
-                setProjectList(data || []);
+        const paramFlag = searchParams.get('flag');
+        if (paramFlag && flagList.length > 0) {
+            const f = flagList.find(f => f.id === paramFlag);
+            if (f) {
+                setTab('flags');
+                setTestingTarget({ type: 'flag', id: f.id, name: f.name });
+            }
+        }
+    }, [searchParams, flagList]);
 
-                // Prioritize URL param, then data[0], then null
-                const paramProject = searchParams.get('project');
-                if (paramProject && data?.find(p => p.id === paramProject)) {
-                    setSelectedProject(paramProject);
-                } else if (data && data.length > 0) {
-                    setSelectedProject(data[0].id);
-                }
+    // Load data when project changes
+    useEffect(() => {
+        if (!selectedProject) {
+            setFlagList([]);
+            setSegmentList([]);
+            setLoading(false);
+            return;
+        }
+
+        const loadData = async () => {
+            setLoading(true);
+            try {
+                const [flagData, segmentData] = await Promise.all([
+                    flags.list(selectedProject.id),
+                    segments.list(selectedProject.id),
+                ]);
+                setFlagList(flagData || []);
+                setSegmentList(segmentData || []);
             } catch (error) {
-                console.error('Failed to load projects:', error);
+                console.error('Failed to load project data:', error);
             } finally {
                 setLoading(false);
             }
         };
-        loadProjects();
-    }, [searchParams]);
-
-    useEffect(() => {
-        if (!selectedProject) return;
-
-        const loadData = async () => {
-            try {
-                const [envData, flagData, segmentData] = await Promise.all([
-                    environments.list(selectedProject),
-                    flags.list(selectedProject),
-                    segments.list(selectedProject),
-                ]);
-                setEnvList(envData || []);
-                setFlagList(flagData || []);
-                setSegmentList(segmentData || []);
-
-                // Hnadle Environment selection
-                const paramEnv = searchParams.get('env');
-                if (paramEnv && envData?.find(e => e.id === paramEnv)) {
-                    setSelectedEnv(paramEnv);
-                } else if (envData && envData.length > 0) {
-                    // Only default if not already set (though this runs on project change)
-                    setSelectedEnv(envData[0].id);
-                }
-
-                // Handle Flag/Segment pre-selection
-                const paramFlag = searchParams.get('flag');
-                if (paramFlag && flagData?.find(f => f.id === paramFlag)) {
-                    setTab('flags');
-                    // We need the name for testingTarget, find it
-                    const f = flagData.find(f => f.id === paramFlag);
-                    if (f) setTestingTarget({ type: 'flag', id: f.id, name: f.name });
-                }
-            } catch (error) {
-                console.error('Failed to load project data:', error);
-            }
-        };
         loadData();
-    }, [selectedProject, searchParams]);
+    }, [selectedProject]);
 
     const filteredFlags = flagList.filter(f =>
         f.name.toLowerCase().includes(filter.toLowerCase()) ||
@@ -112,34 +89,43 @@ export default function Playground() {
                 {/* Sidebar Controls */}
                 <Card className="lg:col-span-1 p-4 space-y-6 h-fit">
                     <div>
-                        <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Project</label>
-                        <select
-                            value={selectedProject || ''}
-                            onChange={(e) => setSelectedProject(e.target.value)}
-                            className="block w-full rounded-md border-0 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary-600 sm:text-sm"
-                        >
-                            {projectList.map((p) => (
-                                <option key={p.id} value={p.id}>{p.name}</option>
-                            ))}
-                        </select>
+                        <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Current Project</label>
+                        <div className="px-3 py-2 bg-gray-50 rounded-md border border-gray-200">
+                            <span className="text-sm font-medium text-gray-900">{selectedProject?.name || 'No project selected'}</span>
+                        </div>
                     </div>
 
                     <div>
                         <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Environment</label>
-                        <select
-                            value={selectedEnv || ''}
-                            onChange={(e) => setSelectedEnv(e.target.value)}
-                            className="block w-full rounded-md border-0 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary-600 sm:text-sm"
-                        >
-                            {envList.map((e) => (
-                                <option key={e.id} value={e.id}>{e.name}</option>
-                            ))}
-                        </select>
+                        {environments.length > 0 ? (
+                            <div className="flex flex-wrap gap-2">
+                                {environments.map((e) => (
+                                    <button
+                                        key={e.id}
+                                        onClick={() => selectEnvironment(e.id)}
+                                        className={clsx(
+                                            "flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
+                                            selectedEnvironment?.id === e.id
+                                                ? "bg-primary-50 text-primary-700 ring-1 ring-primary-200"
+                                                : "bg-gray-50 text-gray-600 hover:bg-gray-100"
+                                        )}
+                                    >
+                                        <span
+                                            className="w-2 h-2 rounded-full"
+                                            style={{ backgroundColor: e.color }}
+                                        />
+                                        {e.name}
+                                    </button>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-sm text-gray-500 italic">No environments available</p>
+                        )}
                     </div>
 
                     <div className="pt-4 border-t border-gray-100">
                         <p className="text-xs text-gray-500 italic">
-                            Select a project and environment to see available flags and segments for testing.
+                            Select a flag or segment below to test evaluation with a custom context.
                         </p>
                     </div>
                 </Card>
@@ -180,7 +166,7 @@ export default function Playground() {
                         />
                     </div>
 
-                    {loading ? (
+                    {projectLoading || loading ? (
                         <div className="flex items-center justify-center h-64">
                             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
                         </div>
@@ -245,7 +231,7 @@ export default function Playground() {
                     onClose={() => setTestingTarget(null)}
                     target={{
                         ...testingTarget,
-                        envId: selectedEnv || undefined
+                        envId: selectedEnvironment?.id
                     }}
                 />
             )}
