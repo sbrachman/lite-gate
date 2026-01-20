@@ -21,7 +21,7 @@ func TestAuthHandler_Register(t *testing.T) {
 	mockOrgRepo := &mocks.MockOrganizationRepository{}
 	jwtManager := auth.NewJWTManager("secret", time.Hour)
 
-	h := NewAuthHandler(nil, nil, jwtManager, mockUserRepo, mockOrgRepo, "http://localhost:3000")
+	h := NewAuthHandler(nil, nil, nil, jwtManager, mockUserRepo, mockOrgRepo, "http://localhost:3000")
 
 	t.Run("Success", func(t *testing.T) {
 		input := domain.RegisterInput{
@@ -87,7 +87,7 @@ func TestAuthHandler_Login(t *testing.T) {
 	mockUserRepo := &mocks.MockUserRepository{}
 	jwtManager := auth.NewJWTManager("secret", time.Hour)
 
-	h := NewAuthHandler(nil, nil, jwtManager, mockUserRepo, nil, "http://localhost:3000")
+	h := NewAuthHandler(nil, nil, nil, jwtManager, mockUserRepo, nil, "http://localhost:3000")
 
 	// Pre-hash a password
 	password := "password123"

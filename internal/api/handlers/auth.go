@@ -18,6 +18,7 @@ import (
 type AuthHandler struct {
 	googleProvider *auth.GoogleProvider
 	githubProvider *auth.GitHubProvider
+	oidcProvider   auth.OAuthProvider
 	jwtManager     *auth.JWTManager
 	userRepo       repository.UserRepository
 	orgRepo        repository.OrganizationRepository
@@ -27,6 +28,7 @@ type AuthHandler struct {
 func NewAuthHandler(
 	googleProvider *auth.GoogleProvider,
 	githubProvider *auth.GitHubProvider,
+	oidcProvider auth.OAuthProvider,
 	jwtManager *auth.JWTManager,
 	userRepo repository.UserRepository,
 	orgRepo repository.OrganizationRepository,
@@ -35,6 +37,7 @@ func NewAuthHandler(
 	return &AuthHandler{
 		googleProvider: googleProvider,
 		githubProvider: githubProvider,
+		oidcProvider:   oidcProvider,
 		jwtManager:     jwtManager,
 		userRepo:       userRepo,
 		orgRepo:        orgRepo,
@@ -74,6 +77,31 @@ func (h *AuthHandler) GitHubLogin(w http.ResponseWriter, r *http.Request) {
 
 func (h *AuthHandler) GitHubCallback(w http.ResponseWriter, r *http.Request) {
 	h.handleCallback(w, r, h.githubProvider)
+}
+
+func (h *AuthHandler) OIDCLogin(w http.ResponseWriter, r *http.Request) {
+	if h.oidcProvider == nil {
+		http.Error(w, "OIDC not configured", http.StatusNotImplemented)
+		return
+	}
+	state := generateState()
+	http.SetCookie(w, &http.Cookie{
+		Name:     "oauth_state",
+		Value:    state,
+		Path:     "/",
+		MaxAge:   300,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, h.oidcProvider.GetAuthURL(state), http.StatusTemporaryRedirect)
+}
+
+func (h *AuthHandler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
+	if h.oidcProvider == nil {
+		http.Error(w, "OIDC not configured", http.StatusNotImplemented)
+		return
+	}
+	h.handleCallback(w, r, h.oidcProvider)
 }
 
 func (h *AuthHandler) handleCallback(w http.ResponseWriter, r *http.Request, provider auth.OAuthProvider) {

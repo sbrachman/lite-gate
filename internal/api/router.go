@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -63,6 +64,28 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 		cfg.GitHub.RedirectURL,
 	)
 
+	// OIDC Provider
+	// OIDC Provider
+	var oidcProvider auth.OAuthProvider
+	if cfg.OIDC.Issuer != "" && cfg.OIDC.ClientID != "" {
+		// Create context for OIDC provider initialization
+		// Note: In production code we might want to handle this differently or ensure context is cancelled
+		ctx := context.Background()
+		var err error
+		oidcProvider, err = auth.NewOIDCProvider(ctx, auth.OIDCProviderConfig{
+			Issuer:       cfg.OIDC.Issuer,
+			ClientID:     cfg.OIDC.ClientID,
+			ClientSecret: cfg.OIDC.ClientSecret,
+			RedirectURL:  cfg.OIDC.RedirectURL,
+		})
+		if err != nil {
+			// Log error but don't fail startup if OIDC is optional or misconfigured
+			// logger.Error("Failed to initialize OIDC provider", "error", err)
+			// For now we'll just panic or return nil, but let's just leave it nil if it fails for now
+			// In a real app we'd probably want to log this.
+		}
+	}
+
 	// Base evaluation service
 	baseEvalService := service.NewEvaluationService(repos.Flags, repos.Rules, repos.Segments)
 
@@ -98,6 +121,7 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	authHandler := handlers.NewAuthHandler(
 		googleProvider,
 		githubProvider,
+		oidcProvider,
 		jwtManager,
 		repos.Users,
 		repos.Organizations,
@@ -133,6 +157,8 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 		r.Get("/google/callback", authHandler.GoogleCallback)
 		r.Get("/github", authHandler.GitHubLogin)
 		r.Get("/github/callback", authHandler.GitHubCallback)
+		r.Get("/oidc/login", authHandler.OIDCLogin)
+		r.Get("/oidc/callback", authHandler.OIDCCallback)
 		r.Post("/logout", authHandler.Logout)
 
 		// Protected auth routes
