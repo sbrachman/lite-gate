@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -72,9 +73,10 @@ func (r *FlagRepository) Create(ctx context.Context, input domain.CreateFlagInpu
 func (r *FlagRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Flag, error) {
 	var flag domain.Flag
 	var defaultValueBytes []byte
+	var deletedAt *time.Time
 
 	err := r.db.Pool.QueryRow(ctx, `
-		SELECT id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at
+		SELECT id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at, deleted_at
 		FROM flags
 		WHERE id = $1
 	`, id).Scan(
@@ -88,6 +90,7 @@ func (r *FlagRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Fla
 		&flag.HashingAttribute,
 		&flag.CreatedAt,
 		&flag.UpdatedAt,
+		&deletedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -95,6 +98,7 @@ func (r *FlagRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Fla
 		}
 		return nil, err
 	}
+	flag.DeletedAt = deletedAt
 
 	if err := json.Unmarshal(defaultValueBytes, &flag.DefaultValue); err != nil {
 		return nil, err
@@ -106,11 +110,12 @@ func (r *FlagRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Fla
 func (r *FlagRepository) GetByKey(ctx context.Context, projectID uuid.UUID, key string) (*domain.Flag, error) {
 	var flag domain.Flag
 	var defaultValueBytes []byte
+	var deletedAt *time.Time
 
 	err := r.db.Pool.QueryRow(ctx, `
-		SELECT id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at
+		SELECT id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at, deleted_at
 		FROM flags
-		WHERE project_id = $1 AND key = $2
+		WHERE project_id = $1 AND key = $2 AND deleted_at IS NULL
 	`, projectID, key).Scan(
 		&flag.ID,
 		&flag.ProjectID,
@@ -122,6 +127,7 @@ func (r *FlagRepository) GetByKey(ctx context.Context, projectID uuid.UUID, key 
 		&flag.HashingAttribute,
 		&flag.CreatedAt,
 		&flag.UpdatedAt,
+		&deletedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -129,6 +135,7 @@ func (r *FlagRepository) GetByKey(ctx context.Context, projectID uuid.UUID, key 
 		}
 		return nil, err
 	}
+	flag.DeletedAt = deletedAt
 
 	if err := json.Unmarshal(defaultValueBytes, &flag.DefaultValue); err != nil {
 		return nil, err
@@ -138,12 +145,22 @@ func (r *FlagRepository) GetByKey(ctx context.Context, projectID uuid.UUID, key 
 }
 
 func (r *FlagRepository) ListByProject(ctx context.Context, projectID uuid.UUID) ([]domain.Flag, error) {
-	rows, err := r.db.Pool.Query(ctx, `
-		SELECT id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at
+	// By default, list only non-deleted
+	return r.ListByProjectWithFilter(ctx, projectID, false)
+}
+
+func (r *FlagRepository) ListByProjectWithFilter(ctx context.Context, projectID uuid.UUID, includeDeleted bool) ([]domain.Flag, error) {
+	query := `
+		SELECT id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at, deleted_at
 		FROM flags
 		WHERE project_id = $1
-		ORDER BY created_at DESC
-	`, projectID)
+	`
+	if !includeDeleted {
+		query += " AND deleted_at IS NULL"
+	}
+	query += " ORDER BY created_at DESC"
+
+	rows, err := r.db.Pool.Query(ctx, query, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -153,13 +170,16 @@ func (r *FlagRepository) ListByProject(ctx context.Context, projectID uuid.UUID)
 	for rows.Next() {
 		var flag domain.Flag
 		var defaultValueBytes []byte
+		var deletedAt *time.Time
 
 		if err := rows.Scan(
 			&flag.ID, &flag.ProjectID, &flag.Key, &flag.Name, &flag.Description,
 			&flag.Type, &defaultValueBytes, &flag.HashingAttribute, &flag.CreatedAt, &flag.UpdatedAt,
+			&deletedAt,
 		); err != nil {
 			return nil, err
 		}
+		flag.DeletedAt = deletedAt
 
 		if err := json.Unmarshal(defaultValueBytes, &flag.DefaultValue); err != nil {
 			return nil, err
@@ -171,24 +191,35 @@ func (r *FlagRepository) ListByProject(ctx context.Context, projectID uuid.UUID)
 	return flags, rows.Err()
 }
 
-func (r *FlagRepository) ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput) (domain.PaginatedResult[domain.Flag], error) {
+func (r *FlagRepository) ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput, includeDeleted bool) (domain.PaginatedResult[domain.Flag], error) {
 	pagination.Validate()
 
 	// Get total count
 	var totalCount int
-	err := r.db.Pool.QueryRow(ctx, `SELECT COUNT(*) FROM flags WHERE project_id = $1`, projectID).Scan(&totalCount)
+	countQuery := `SELECT COUNT(*) FROM flags WHERE project_id = $1`
+	if !includeDeleted {
+		countQuery += " AND deleted_at IS NULL"
+	}
+	err := r.db.Pool.QueryRow(ctx, countQuery, projectID).Scan(&totalCount)
 	if err != nil {
 		return domain.PaginatedResult[domain.Flag]{}, err
 	}
 
 	// Get paginated flags
-	rows, err := r.db.Pool.Query(ctx, `
-		SELECT id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at
+	query := `
+		SELECT id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at, deleted_at
 		FROM flags
 		WHERE project_id = $1
+	`
+	if !includeDeleted {
+		query += " AND deleted_at IS NULL"
+	}
+	query += `
 		ORDER BY created_at DESC
 		LIMIT $2 OFFSET $3
-	`, projectID, pagination.Limit(), pagination.Offset())
+	`
+
+	rows, err := r.db.Pool.Query(ctx, query, projectID, pagination.Limit(), pagination.Offset())
 	if err != nil {
 		return domain.PaginatedResult[domain.Flag]{}, err
 	}
@@ -198,13 +229,16 @@ func (r *FlagRepository) ListByProjectPaginated(ctx context.Context, projectID u
 	for rows.Next() {
 		var flag domain.Flag
 		var defaultValueBytes []byte
+		var deletedAt *time.Time
 
 		if err := rows.Scan(
 			&flag.ID, &flag.ProjectID, &flag.Key, &flag.Name, &flag.Description,
 			&flag.Type, &defaultValueBytes, &flag.HashingAttribute, &flag.CreatedAt, &flag.UpdatedAt,
+			&deletedAt,
 		); err != nil {
 			return domain.PaginatedResult[domain.Flag]{}, err
 		}
+		flag.DeletedAt = deletedAt
 
 		if err := json.Unmarshal(defaultValueBytes, &flag.DefaultValue); err != nil {
 			return domain.PaginatedResult[domain.Flag]{}, err
@@ -258,7 +292,7 @@ func (r *FlagRepository) Update(ctx context.Context, id uuid.UUID, input domain.
 }
 
 func (r *FlagRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	result, err := r.db.Pool.Exec(ctx, "DELETE FROM flags WHERE id = $1", id)
+	result, err := r.db.Pool.Exec(ctx, "UPDATE flags SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL", id)
 	if err != nil {
 		return err
 	}
@@ -266,6 +300,32 @@ func (r *FlagRepository) Delete(ctx context.Context, id uuid.UUID) error {
 		return domain.ErrNotFound
 	}
 	return nil
+}
+
+func (r *FlagRepository) Restore(ctx context.Context, id uuid.UUID) error {
+	// First check if it exists and is deleted
+	var projectID uuid.UUID
+	var key string
+	err := r.db.Pool.QueryRow(ctx, "SELECT project_id, key FROM flags WHERE id = $1 AND deleted_at IS NOT NULL", id).Scan(&projectID, &key)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.ErrNotFound
+		}
+		return err
+	}
+
+	// Check for conflict with active flags
+	var count int
+	err = r.db.Pool.QueryRow(ctx, "SELECT COUNT(*) FROM flags WHERE project_id = $1 AND key = $2 AND deleted_at IS NULL", projectID, key).Scan(&count)
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return fmt.Errorf("cannot restore flag: validation failed: key %q is already in use by an active flag", key)
+	}
+
+	_, err = r.db.Pool.Exec(ctx, "UPDATE flags SET deleted_at = NULL WHERE id = $1", id)
+	return err
 }
 
 func (r *FlagRepository) GetFlagEnvironment(ctx context.Context, flagID, envID uuid.UUID) (*domain.FlagEnvironment, error) {

@@ -226,6 +226,7 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 				r.Post("/toggle/{envId}", flagHandler.Toggle)
 				r.Put("/rollout/{envId}", flagHandler.SetRollout)
 				r.Get("/environments/{envId}", flagHandler.GetFlagWithRules)
+				r.Post("/restore", flagHandler.Restore)
 
 				// Rules under flag/environment
 				r.Get("/environments/{envId}/rules", ruleHandler.ListByFlagAndEnv)

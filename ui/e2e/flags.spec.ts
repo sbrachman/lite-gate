@@ -4,7 +4,9 @@ import {
   navigateToFlags,
   navigateToSettings,
   createProject,
-  createFlag
+  createFlag,
+  editRule,
+  deleteRule,
 } from './helpers';
 
 // Tests that work without project creation dependency
@@ -191,5 +193,185 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await expect(page.locator('strong').filter({ hasText: '25' })).toBeVisible({ timeout: 5000 });
     // Should NOT show "Unknown"
     await expect(page.locator('strong').filter({ hasText: 'Unknown' })).not.toBeVisible();
+  });
+
+  test('should edit an existing targeting rule', async ({ page }) => {
+    // 1. Setup: Register and create a project
+    await registerNewUser(page);
+    await navigateToSettings(page);
+    const projectName = `EditRuleProject_${Date.now()}`;
+    await createProject(page, projectName);
+
+    // 2. Go to Flags page and create a flag
+    await navigateToFlags(page);
+    const flagName = 'Edit Rule Test Flag';
+    const flagKey = `edit-rule-${Date.now()}`;
+    await createFlag(page, flagName, flagKey);
+
+    // 3. Click on the flag to go to details
+    await page.getByRole('link', { name: flagName }).click();
+    await expect(page.locator('h1')).toContainText(flagName);
+
+    // 4. Create a rule first
+    await page.getByRole('button', { name: /add rule/i }).click();
+    await expect(page.locator('h3')).toContainText('Add Targeting Rule');
+
+    // Enter a condition in advanced mode
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    const textarea = page.locator('textarea.font-mono');
+    await textarea.fill('user.country == "US"');
+    await textarea.blur();
+    await page.waitForTimeout(600);
+
+    // Set serve value
+    await page.locator('#serveValue').check();
+
+    // Save the rule
+    await page.getByRole('button', { name: /create rule/i }).click();
+    await expect(page.locator('text=Rule 1')).toBeVisible({ timeout: 10000 });
+
+    // 5. Click edit button on the rule
+    const ruleContainer = page.locator('div.border.rounded-lg', { hasText: 'Rule 1' }).first();
+    const editButton = ruleContainer.locator('button').first();
+    await editButton.click();
+
+    // 6. Verify edit modal opens with pre-populated data
+    await expect(page.locator('h3')).toContainText('Edit Targeting Rule');
+
+    // Verify condition is pre-populated (in advanced mode by default for edit)
+    const editTextarea = page.locator('textarea.font-mono');
+    await expect(editTextarea).toHaveValue('user.country == "US"');
+
+    // 7. Change the condition
+    await editTextarea.clear();
+    await editTextarea.fill('user.country == "UK"');
+    await editTextarea.blur();
+    await page.waitForTimeout(600);
+
+    // 8. Save changes
+    await page.getByRole('button', { name: /save changes/i }).click();
+
+    // 9. Verify rule is updated
+    await expect(page.locator('code').filter({ hasText: 'user.country == "UK"' })).toBeVisible({ timeout: 10000 });
+  });
+
+  test('should delete a targeting rule', async ({ page }) => {
+    // 1. Setup: Register and create a project
+    await registerNewUser(page);
+    await navigateToSettings(page);
+    const projectName = `DeleteRuleProject_${Date.now()}`;
+    await createProject(page, projectName);
+
+    // 2. Go to Flags page and create a flag
+    await navigateToFlags(page);
+    const flagName = 'Delete Rule Test Flag';
+    await createFlag(page, flagName, `delete-rule-${Date.now()}`);
+
+    // 3. Click on the flag to go to details
+    await page.getByRole('link', { name: flagName }).click();
+    await expect(page.locator('h1')).toContainText(flagName);
+
+    // 4. Create a rule
+    await page.getByRole('button', { name: /add rule/i }).click();
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    const textarea = page.locator('textarea.font-mono');
+    await textarea.fill('user.premium == true');
+    await textarea.blur();
+    await page.waitForTimeout(600);
+    await page.locator('#serveValue').check();
+    await page.getByRole('button', { name: /create rule/i }).click();
+    await expect(page.locator('text=Rule 1')).toBeVisible({ timeout: 10000 });
+
+    // 5. Click delete button on the rule
+    const ruleContainer = page.locator('div.border.rounded-lg', { hasText: 'Rule 1' }).first();
+    const deleteButton = ruleContainer.locator('button').last();
+    await deleteButton.click();
+
+    // 6. Verify rule is deleted
+    await expect(page.locator('text=Rule 1')).not.toBeVisible({ timeout: 10000 });
+    await expect(page.locator('text=No targeting rules configured')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('should edit rule name', async ({ page }) => {
+    // 1. Setup
+    await registerNewUser(page);
+    await navigateToSettings(page);
+    const projectName = `EditNameProject_${Date.now()}`;
+    await createProject(page, projectName);
+
+    // 2. Create a flag with a rule
+    await navigateToFlags(page);
+    const flagName = 'Edit Name Test Flag';
+    await createFlag(page, flagName, `edit-name-${Date.now()}`);
+    await page.getByRole('link', { name: flagName }).click();
+    await expect(page.locator('h1')).toContainText(flagName);
+
+    // 3. Create a rule with a name
+    await page.getByRole('button', { name: /add rule/i }).click();
+    await page.locator('input[placeholder="e.g., Premium US Users"]').fill('Original Name');
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    const textarea = page.locator('textarea.font-mono');
+    await textarea.fill('user.active == true');
+    await textarea.blur();
+    await page.waitForTimeout(600);
+    await page.locator('#serveValue').check();
+    await page.getByRole('button', { name: /create rule/i }).click();
+
+    // 4. Verify rule with name appears
+    await expect(page.locator('text=Original Name')).toBeVisible({ timeout: 10000 });
+
+    // 5. Edit the rule
+    const ruleContainer = page.locator('div.border.rounded-lg', { hasText: 'Original Name' }).first();
+    const editButton = ruleContainer.locator('button').first();
+    await editButton.click();
+
+    // 6. Change the name
+    const nameInput = page.locator('input[placeholder="e.g., Premium US Users"]');
+    await nameInput.clear();
+    await nameInput.fill('Updated Name');
+
+    // 7. Save changes
+    await page.getByRole('button', { name: /save changes/i }).click();
+
+    // 8. Verify name is updated
+    await expect(page.locator('text=Updated Name')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('should support soft delete (reuse key after deletion)', async ({ page }) => {
+    await registerNewUser(page);
+    await navigateToSettings(page);
+    await createProject(page, `DeleteTest_${Date.now()}`);
+    await navigateToFlags(page);
+
+    const flagName = 'To Be Deleted';
+    const flagKey = `reuse-key-${Date.now()}`;
+
+    // 1. Create flag
+    await createFlag(page, flagName, flagKey);
+    await expect(page.locator(`text=${flagName}`)).toBeVisible();
+
+    // 2. Delete flag
+    await page.getByRole('link', { name: flagName }).click();
+
+    // Scroll to Danger Zone
+    await page.locator('text=Danger Zone').scrollIntoViewIfNeeded();
+
+    // Handle confirmation dialog
+    page.on('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: /delete flag/i }).click();
+
+    // Verify deletion (redirects to list and flag is gone)
+    await expect(page).toHaveURL(/\/flags$/);
+    await expect(page.locator(`text=${flagName}`)).not.toBeVisible();
+
+    // 3. Create NEW flag with SAME KEY
+    await createFlag(page, 'Reused Key Flag', flagKey);
+
+    // Verify success - Click to go to details to confirm it opens
+    await page.getByRole('link', { name: 'Reused Key Flag' }).click();
+    await expect(page.locator('h1')).toContainText('Reused Key Flag');
+
+    // Ensure we are on the new flag's detail page
+    await expect(page).toHaveURL(new RegExp(`/flags/.*`));
   });
 });

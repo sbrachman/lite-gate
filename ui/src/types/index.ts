@@ -57,6 +57,7 @@ export interface Flag {
   defaultValue: unknown;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string;
 }
 
 export interface FlagWithEnv extends Flag {

@@ -19,6 +19,8 @@ export default function Flags() {
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
 
+  const [showDeleted, setShowDeleted] = useState(false);
+
   useEffect(() => {
     if (!selectedProject) {
       setFlagList([]);
@@ -29,7 +31,7 @@ export default function Flags() {
     const loadFlags = async () => {
       setLoading(true);
       try {
-        const data = await flags.list(selectedProject.id);
+        const data = await flags.list(selectedProject.id, showDeleted);
         setFlagList(data || []);
       } catch (error) {
         console.error('Failed to load flags:', error);
@@ -38,7 +40,7 @@ export default function Flags() {
       }
     };
     loadFlags();
-  }, [selectedProject]);
+  }, [selectedProject, showDeleted]);
 
   const filteredFlags = flagList.filter(
     (flag) =>
@@ -108,6 +110,19 @@ export default function Flags() {
               ))}
             </div>
           )}
+
+          <div className="flex items-center ml-2 border-l pl-4 border-gray-200">
+            <label className="inline-flex items-center cursor-pointer">
+              <input
+                type="checkbox"
+                className="sr-only peer"
+                checked={showDeleted}
+                onChange={(e) => setShowDeleted(e.target.checked)}
+              />
+              <div className="relative w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-600"></div>
+              <span className="ms-2 text-xs font-medium text-gray-500">Deleted</span>
+            </label>
+          </div>
         </div>
 
         {filteredFlags.length === 0 ? (
@@ -142,6 +157,9 @@ export default function Flags() {
                       <Badge variant="neutral" className="font-mono text-[10px] uppercase tracking-wider">
                         {flag.key}
                       </Badge>
+                      {flag.deletedAt && (
+                        <Badge variant="error" className="text-[10px] uppercase tracking-wider">Deleted</Badge>
+                      )}
                     </div>
                     {flag.description && (
                       <p className="mt-1 text-sm text-gray-500 truncate max-w-2xl">

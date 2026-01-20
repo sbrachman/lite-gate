@@ -84,8 +84,9 @@ func TestFlagRepository_CRUD(t *testing.T) {
 		err := repo.Delete(ctx, created.ID)
 		require.NoError(t, err)
 
-		_, err = repo.GetByID(ctx, created.ID)
-		assert.ErrorIs(t, err, domain.ErrNotFound)
+		deleted, err := repo.GetByID(ctx, created.ID)
+		assert.NoError(t, err)
+		assert.NotNil(t, deleted.DeletedAt)
 	})
 
 	t.Run("List Flags by Project", func(t *testing.T) {
@@ -103,6 +104,61 @@ func TestFlagRepository_CRUD(t *testing.T) {
 		flags, err := repo.ListByProject(ctx, projectID)
 		require.NoError(t, err)
 		assert.GreaterOrEqual(t, len(flags), 3)
+	})
+
+	t.Run("Soft Delete and Key Reuse", func(t *testing.T) {
+		key := "reusable-key-" + uuid.NewString()[:8]
+		input := domain.CreateFlagInput{
+			ProjectID:    projectID,
+			Name:         "Flag 1",
+			Key:          key,
+			Type:         domain.FlagTypeBoolean,
+			DefaultValue: json.RawMessage([]byte("false")),
+		}
+
+		// 1. Create first flag
+		created1, err := repo.Create(ctx, input)
+		require.NoError(t, err)
+
+		// 2. Soft delete it
+		err = repo.Delete(ctx, created1.ID)
+		require.NoError(t, err)
+
+		// 3. Verify it's still retrievable but marked as deleted
+		deleted, err := repo.GetByID(ctx, created1.ID)
+		assert.NoError(t, err)
+		assert.NotNil(t, deleted.DeletedAt)
+
+		// 4. Verify we can reuse the key
+		input2 := domain.CreateFlagInput{
+			ProjectID:    projectID,
+			Name:         "Flag 2 (Same Key)",
+			Key:          key, // Reusing key
+			Type:         domain.FlagTypeBoolean,
+			DefaultValue: json.RawMessage([]byte("true")),
+		}
+		created2, err := repo.Create(ctx, input2)
+		require.NoError(t, err)
+		assert.NotEqual(t, created1.ID, created2.ID)
+		assert.Equal(t, key, created2.Key)
+
+		// 5. Restore original flag should FAIL due to conflict
+		err = repo.Restore(ctx, created1.ID)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "already in use")
+
+		// 6. Delete the new flag
+		err = repo.Delete(ctx, created2.ID)
+		assert.NoError(t, err)
+
+		// 7. Now Restore original flag should SUCCEED
+		err = repo.Restore(ctx, created1.ID)
+		assert.NoError(t, err)
+
+		// 8. Verify it is active
+		restoredFlag, err := repo.GetByID(ctx, created1.ID)
+		assert.NoError(t, err)
+		assert.Nil(t, restoredFlag.DeletedAt)
 	})
 }
 

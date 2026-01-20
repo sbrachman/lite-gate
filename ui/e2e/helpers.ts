@@ -207,3 +207,79 @@ export async function createEnvironment(page: Page, envName: string, envKey: str
     // Verify it appeared in the list
     await expect(page.locator('text=' + envName).first()).toBeVisible({ timeout: 10000 });
 }
+
+/**
+ * Open the global search modal.
+ * Can be called from any page after login.
+ */
+export async function openGlobalSearch(page: Page): Promise<void> {
+    // Use Cmd+K (Mac) or Ctrl+K (other platforms)
+    await page.keyboard.press('Meta+k');
+    // Wait for search modal to appear
+    await expect(page.locator('input[placeholder="Search flags..."]').last()).toBeVisible({ timeout: 5000 });
+}
+
+/**
+ * Search for a flag using the global search modal.
+ * Opens search and types the query.
+ */
+export async function searchForFlag(page: Page, query: string): Promise<void> {
+    await openGlobalSearch(page);
+    const searchInput = page.locator('input[placeholder="Search flags..."]').last();
+    await searchInput.fill(query);
+    await page.waitForTimeout(300); // Wait for filter to apply
+}
+
+/**
+ * Navigate to a flag detail page and open the edit modal for a rule.
+ * Returns after the edit modal is visible.
+ */
+export async function editRule(page: Page, ruleIndex: number): Promise<void> {
+    // Find the rule card by index (Rule 1, Rule 2, etc.)
+    const ruleCard = page.locator(`text=Rule ${ruleIndex + 1}`).locator('..').locator('..');
+
+    // Click the edit (pencil) button
+    const editButton = ruleCard.locator('button').filter({ has: page.locator('svg.h-5.w-5') }).first();
+    await editButton.click();
+
+    // Wait for edit modal to appear
+    await expect(page.locator('h3:has-text("Edit Targeting Rule")')).toBeVisible({ timeout: 5000 });
+}
+
+/**
+ * Delete a flag from the flag list page.
+ * Must be on the flags page.
+ */
+export async function deleteFlag(page: Page, flagName: string): Promise<void> {
+    // Find the flag row
+    const flagRow = page.locator(`text=${flagName}`).locator('..').locator('..');
+
+    // Click the delete button (trash icon)
+    const deleteButton = flagRow.locator('button').filter({ has: page.locator('svg') }).last();
+    await deleteButton.click();
+
+    // Confirm deletion if there's a confirmation dialog
+    const confirmButton = page.getByRole('button', { name: /delete|confirm/i });
+    if (await confirmButton.isVisible({ timeout: 2000 }).catch(() => false)) {
+        await confirmButton.click();
+    }
+
+    // Wait for flag to be removed
+    await expect(page.locator(`text=${flagName}`)).not.toBeVisible({ timeout: 10000 });
+}
+
+/**
+ * Delete a rule from the flag detail page.
+ * Must be on the flag detail page.
+ */
+export async function deleteRule(page: Page, ruleIndex: number): Promise<void> {
+    // Find the rule card by index
+    const ruleCard = page.locator(`text=Rule ${ruleIndex + 1}`).locator('..').locator('..');
+
+    // Click the delete (trash) button
+    const deleteButton = ruleCard.locator('button').filter({ has: page.locator('svg') }).last();
+    await deleteButton.click();
+
+    // Wait for rule to be removed
+    await expect(page.locator(`text=Rule ${ruleIndex + 1}`)).not.toBeVisible({ timeout: 10000 });
+}

@@ -325,4 +325,53 @@ func TestFlagsIntegration(t *testing.T) {
 		json.NewDecoder(respEvalB.Body).Decode(&resultB)
 		assert.Equal(t, float64(100), resultB["value"])
 	})
+
+	t.Run("Flag Restore", func(t *testing.T) {
+		flagKey := "restore-me"
+
+		// 1. Create Flag
+		body, _ := json.Marshal(map[string]interface{}{
+			"name":         "Restore Me",
+			"key":          flagKey,
+			"type":         "boolean",
+			"defaultValue": false,
+		})
+		req, _ := http.NewRequest("POST", server.URL+"/api/v1/projects/"+project.ID.String()+"/flags", bytes.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		assert.Equal(t, http.StatusCreated, resp.StatusCode)
+
+		var flag domain.Flag
+		json.NewDecoder(resp.Body).Decode(&flag)
+
+		// 2. Delete it
+		reqDel, _ := http.NewRequest("DELETE", server.URL+"/api/v1/flags/"+flag.ID.String(), nil)
+		reqDel.Header.Set("Authorization", "Bearer "+token)
+		respDel, err := http.DefaultClient.Do(reqDel)
+		require.NoError(t, err)
+		assert.Equal(t, http.StatusNoContent, respDel.StatusCode)
+
+		// 3. Verify it's deleted (but accessible)
+		reqGet, _ := http.NewRequest("GET", server.URL+"/api/v1/flags/"+flag.ID.String(), nil)
+		reqGet.Header.Set("Authorization", "Bearer "+token)
+		respGet, err := http.DefaultClient.Do(reqGet)
+		require.NoError(t, err)
+		assert.Equal(t, http.StatusOK, respGet.StatusCode)
+
+		var deletedFlag domain.Flag
+		json.NewDecoder(respGet.Body).Decode(&deletedFlag)
+		assert.NotNil(t, deletedFlag.DeletedAt)
+
+		// 4. Restore it (Checking the FIX for 404)
+		reqRestore, _ := http.NewRequest("POST", server.URL+"/api/v1/flags/"+flag.ID.String()+"/restore", nil)
+		reqRestore.Header.Set("Authorization", "Bearer "+token)
+		respRestore, err := http.DefaultClient.Do(reqRestore)
+		require.NoError(t, err)
+		assert.Equal(t, http.StatusOK, respRestore.StatusCode)
+
+		var restoredFlag domain.Flag
+		json.NewDecoder(respRestore.Body).Decode(&restoredFlag)
+		assert.Nil(t, restoredFlag.DeletedAt)
+	})
 }

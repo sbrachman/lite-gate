@@ -136,7 +136,10 @@ export const environments = {
 
 // Flags
 export const flags = {
-  list: (projectId: string) => request<Flag[]>(`${API_BASE}/projects/${projectId}/flags`),
+  list: (projectId: string, includeDeleted = false) => {
+    const query = includeDeleted ? '?status=all' : '';
+    return request<Flag[]>(`${API_BASE}/projects/${projectId}/flags${query}`);
+  },
   get: (id: string) => request<Flag>(`${API_BASE}/flags/${id}`),
   getWithEnv: (id: string, envId: string) =>
     request<FlagWithEnv>(`${API_BASE}/flags/${id}/environments/${envId}`),
@@ -161,6 +164,8 @@ export const flags = {
     }),
   delete: (id: string) =>
     request<void>(`${API_BASE}/flags/${id}`, { method: 'DELETE' }),
+  restore: (id: string) =>
+    request<Flag>(`${API_BASE}/flags/${id}/restore`, { method: 'POST' }),
   toggle: (id: string, envId: string, enabled: boolean) =>
     request<{ enabled: boolean }>(`${API_BASE}/flags/${id}/toggle/${envId}`, {
       method: 'POST',

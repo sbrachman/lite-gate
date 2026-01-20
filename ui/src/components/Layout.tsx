@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Dialog, Transition, Listbox } from '@headlessui/react';
 import {
@@ -14,7 +14,9 @@ import {
   ChevronUpDownIcon,
   CheckIcon,
   FolderIcon,
+  MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
+import GlobalSearch from './GlobalSearch';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import type { User } from '../types';
@@ -42,6 +44,7 @@ interface LayoutProps {
 
 export default function Layout({ user, onLogout, children }: LayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
   const location = useLocation();
   const {
     projects,
@@ -52,6 +55,18 @@ export default function Layout({ user, onLogout, children }: LayoutProps) {
     selectEnvironment,
     loading,
   } = useProject();
+
+  // Global keyboard shortcut for search
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setShowSearch(true);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -204,6 +219,19 @@ export default function Layout({ user, onLogout, children }: LayoutProps) {
 
           {/* Project and Environment Selectors */}
           <div className="flex flex-1 gap-x-4 self-stretch lg:gap-x-6 items-center">
+            {/* Search Button */}
+            <button
+              type="button"
+              onClick={() => setShowSearch(true)}
+              className="group flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-500 shadow-sm hover:border-gray-300 hover:text-gray-700 transition-colors"
+            >
+              <MagnifyingGlassIcon className="h-4 w-4" />
+              <span className="hidden sm:inline">Search flags...</span>
+              <kbd className="hidden sm:inline-flex items-center gap-1 rounded border border-gray-200 bg-gray-50 px-1.5 text-xs font-medium text-gray-400 group-hover:border-gray-300">
+                <span className="text-xs">{navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'}</span>K
+              </kbd>
+            </button>
+
             {!loading && projects.length > 0 && (
               <div className="flex items-center gap-3">
                 {/* Project Selector */}
@@ -330,6 +358,9 @@ export default function Layout({ user, onLogout, children }: LayoutProps) {
           </div>
         </main>
       </div>
+
+      {/* Global Search Modal */}
+      <GlobalSearch open={showSearch} onClose={() => setShowSearch(false)} />
     </div>
   );
 }

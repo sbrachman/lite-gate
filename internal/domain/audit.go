@@ -17,6 +17,7 @@ const (
 	AuditActionToggle  AuditAction = "toggle"
 	AuditActionRollout AuditAction = "rollout"
 	AuditActionReorder AuditAction = "reorder"
+	AuditActionRestore AuditAction = "restore"
 )
 
 // AuditEntityType represents the type of entity in an audit log

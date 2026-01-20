@@ -75,6 +75,21 @@ func (s *AuditService) LogFlagDelete(ctx context.Context, userID uuid.UUID, flag
 	})
 }
 
+// LogFlagRestore logs a flag restoration
+func (s *AuditService) LogFlagRestore(ctx context.Context, userID uuid.UUID, flag *domain.Flag) {
+	s.log(ctx, domain.CreateAuditLogInput{
+		ProjectID:  &flag.ProjectID,
+		UserID:     &userID,
+		Action:     "restore",
+		EntityType: domain.AuditEntityFlag,
+		EntityID:   flag.ID,
+		EntityName: flag.Name,
+		Changes: map[string]interface{}{
+			"key": flag.Key,
+		},
+	})
+}
+
 // LogFlagToggle logs a flag toggle (enable/disable)
 func (s *AuditService) LogFlagToggle(ctx context.Context, userID uuid.UUID, flag *domain.Flag, envID uuid.UUID, envName string, enabled bool) {
 	s.log(ctx, domain.CreateAuditLogInput{

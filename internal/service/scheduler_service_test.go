@@ -139,7 +139,7 @@ func (m *mockFlagRepoForScheduler) GetByKey(ctx context.Context, projectID uuid.
 func (m *mockFlagRepoForScheduler) ListByProject(ctx context.Context, projectID uuid.UUID) ([]domain.Flag, error) {
 	return nil, nil
 }
-func (m *mockFlagRepoForScheduler) ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput) (domain.PaginatedResult[domain.Flag], error) {
+func (m *mockFlagRepoForScheduler) ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput, includeDeleted bool) (domain.PaginatedResult[domain.Flag], error) {
 	return domain.PaginatedResult[domain.Flag]{}, nil
 }
 func (m *mockFlagRepoForScheduler) Update(ctx context.Context, id uuid.UUID, input domain.UpdateFlagInput) (*domain.Flag, error) {
@@ -172,6 +172,10 @@ func (m *mockFlagRepoForScheduler) SetRolloutPercentage(ctx context.Context, fla
 	return nil
 }
 func (m *mockFlagRepoForScheduler) ListByEnvironment(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error) {
+	return nil, nil
+}
+func (m *mockFlagRepoForScheduler) Restore(ctx context.Context, id uuid.UUID) error { return nil }
+func (m *mockFlagRepoForScheduler) ListByProjectWithFilter(ctx context.Context, projectID uuid.UUID, includeDeleted bool) ([]domain.Flag, error) {
 	return nil, nil
 }
 

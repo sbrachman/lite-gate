@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeftIcon, PlusIcon, TrashIcon, CodeBracketIcon, Squares2X2Icon, ClockIcon, CalendarIcon, XMarkIcon, BeakerIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PlusIcon, TrashIcon, CodeBracketIcon, Squares2X2Icon, ClockIcon, CalendarIcon, XMarkIcon, BeakerIcon, PencilIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import { flags, rules, auditLogs, scheduledChanges, flagRollout, segments } from '../services/api';
 import type { FlagWithEnv, Rule, AuditLog, ScheduledChange, ScheduledChangeType, Segment } from '../types';
@@ -36,6 +36,7 @@ export default function FlagDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showRuleModal, setShowRuleModal] = useState(false);
+  const [editingRule, setEditingRule] = useState<Rule | null>(null);
 
   // New feature states
   const [activityLogs, setActivityLogs] = useState<AuditLog[]>([]);
@@ -122,6 +123,16 @@ export default function FlagDetail() {
     }
   };
 
+  const handleRuleUpdated = (updatedRule: Rule) => {
+    if (!flag) return;
+    setFlag({
+      ...flag,
+      rules: (flag.rules || []).map((r) => (r.id === updatedRule.id ? updatedRule : r)),
+    });
+    setEditingRule(null);
+    toast.success('Rule updated');
+  };
+
   const handleRolloutSave = async () => {
     if (!flag || !selectedEnv) return;
     setRolloutSaving(true);
@@ -201,6 +212,45 @@ export default function FlagDetail() {
 
   return (
     <div className="space-y-6">
+      {/* Deleted Banner */}
+      {flag.deletedAt && (
+        <div className="bg-red-50 border-l-4 border-red-500 p-4">
+          <div className="flex">
+            <div className="flex-shrink-0">
+              <TrashIcon className="h-5 w-5 text-red-500" aria-hidden="true" />
+            </div>
+            <div className="ml-3">
+              <p className="text-sm text-red-700">
+                This flag was deleted on {new Date(flag.deletedAt).toLocaleDateString()}.
+                Review the configuration below, or restore it to make changes.
+              </p>
+            </div>
+            <div className="ml-auto pl-3">
+              <div className="-mx-1.5 -my-1.5">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={async () => {
+                    if (window.confirm('Are you sure you want to restore this flag?')) {
+                      try {
+                        await flags.restore(flag.id);
+                        toast.success('Flag restored');
+                        // Reload to reflect changes
+                        window.location.reload();
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : 'Failed to restore flag');
+                      }
+                    }
+                  }}
+                >
+                  Restore Flag
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-col gap-4">
         <Link
@@ -221,16 +271,13 @@ export default function FlagDetail() {
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-4 bg-white p-3 rounded-lg shadow-sm border border-gray-100">
               <span className="text-sm font-medium text-gray-700 mr-2">Status</span>
-              <Toggle checked={flag.enabled} onChange={handleToggle} />
+              <Toggle checked={flag.enabled} onChange={handleToggle} disabled={!!flag.deletedAt} />
             </div>
-            {selectedEnv && (
-              <Link
-                to={`/playground?flag=${flag.id}`}
-                className={cn(buttonVariants.secondary, "bg-white border-gray-200")}
-              >
+            {selectedEnv && !flag.deletedAt && (
+              <Button as={Link} to={`/playground?flag=${flag.id}`} variant="secondary">
                 <BeakerIcon className="h-4 w-4 mr-2" />
                 Open in Playground
-              </Link>
+              </Button>
             )}
           </div>
         </div>
@@ -263,7 +310,7 @@ export default function FlagDetail() {
       )}
 
       {/* General Settings */}
-      <Card>
+      <Card className={flag.deletedAt ? 'opacity-75 pointer-events-none' : ''}>
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-gray-900">General Settings</h2>
         </div>
@@ -284,7 +331,8 @@ export default function FlagDetail() {
                         handleUpdateFlag({ name: e.target.value });
                       }
                     }}
-                    className="flex-1 rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                    disabled={!!flag.deletedAt}
+                    className="flex-1 rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm disabled:bg-gray-100"
                   />
                 </div>
               </div>
@@ -300,8 +348,9 @@ export default function FlagDetail() {
                       handleUpdateFlag({ description: e.target.value });
                     }
                   }}
+                  disabled={!!flag.deletedAt}
                   rows={2}
-                  className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                  className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm disabled:bg-gray-100"
                 />
               </div>
             </div>
@@ -324,8 +373,8 @@ export default function FlagDetail() {
                       name="defaultValue"
                       value={String(flag.defaultValue)}
                       onChange={(e) => handleUpdateFlag({ defaultValue: parseValue(e.target.value, flag.type) })}
-                      disabled={isUpdating}
-                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      disabled={isUpdating || !!flag.deletedAt}
+                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm disabled:bg-gray-100"
                     >
                       <option value="true">True</option>
                       <option value="false">False</option>
@@ -345,8 +394,9 @@ export default function FlagDetail() {
                             toast.error('Invalid JSON');
                           }
                         }}
+                        disabled={!!flag.deletedAt}
                         rows={4}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono text-xs"
+                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono text-xs disabled:bg-gray-100"
                       />
                     </div>
                   ) : (
@@ -360,7 +410,8 @@ export default function FlagDetail() {
                           handleUpdateFlag({ defaultValue: val });
                         }
                       }}
-                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      disabled={!!flag.deletedAt}
+                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm disabled:bg-gray-100"
                     />
                   )}
                   <p className="text-xs text-gray-500">Value served when no targeting rules match.</p>
@@ -372,12 +423,13 @@ export default function FlagDetail() {
       </Card>
 
       {/* Rules */}
-      <Card>
+      <Card className={flag.deletedAt ? 'opacity-75 pointer-events-none' : ''}>
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-gray-900">Targeting Rules</h2>
           <Button
             size="sm"
             onClick={() => setShowRuleModal(true)}
+            disabled={!!flag.deletedAt}
           >
             <PlusIcon className="-ml-0.5 mr-1.5 h-4 w-4" />
             Add Rule
@@ -438,14 +490,26 @@ export default function FlagDetail() {
                         </div>
                       </div>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-gray-400 hover:text-red-600"
-                      onClick={() => handleDeleteRule(rule.id)}
-                    >
-                      <TrashIcon className="h-5 w-5" />
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-gray-400 hover:text-primary-600"
+                        onClick={() => setEditingRule(rule)}
+                        disabled={!!flag.deletedAt}
+                      >
+                        <PencilIcon className="h-5 w-5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-gray-400 hover:text-red-600"
+                        onClick={() => handleDeleteRule(rule.id)}
+                        disabled={!!flag.deletedAt}
+                      >
+                        <TrashIcon className="h-5 w-5" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -455,7 +519,7 @@ export default function FlagDetail() {
       </Card>
 
       {/* Rollout Percentage */}
-      <Card>
+      <Card className={flag.deletedAt ? 'opacity-75 pointer-events-none' : ''}>
         <div className="px-6 py-4 border-b border-gray-100">
           <h2 className="text-lg font-semibold text-gray-900">Rollout Percentage</h2>
           <p className="text-sm text-gray-500 mt-1">
@@ -472,6 +536,7 @@ export default function FlagDetail() {
                   max="100"
                   value={rolloutValue}
                   onChange={(e) => setRolloutValue(parseInt(e.target.value))}
+                  disabled={!!flag.deletedAt}
                   className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary-600"
                 />
                 <div className="flex items-center gap-2">
@@ -481,6 +546,7 @@ export default function FlagDetail() {
                     max="100"
                     value={rolloutValue}
                     onChange={(e) => setRolloutValue(Math.min(100, Math.max(0, parseInt(e.target.value) || 0)))}
+                    disabled={!!flag.deletedAt}
                     className="w-16 rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm text-center"
                   />
                   <span className="text-sm text-gray-500">%</span>
@@ -488,7 +554,7 @@ export default function FlagDetail() {
                 <Button
                   size="sm"
                   onClick={handleRolloutSave}
-                  disabled={rolloutSaving || rolloutValue === (flag?.rolloutPercentage ?? 100)}
+                  disabled={rolloutSaving || rolloutValue === (flag?.rolloutPercentage ?? 100) || !!flag.deletedAt}
                 >
                   {rolloutSaving ? 'Saving...' : 'Save'}
                 </Button>
@@ -506,7 +572,7 @@ export default function FlagDetail() {
       </Card>
 
       {/* Scheduled Changes */}
-      <Card>
+      <Card className={flag.deletedAt ? 'opacity-75 pointer-events-none' : ''}>
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">Scheduled Changes</h2>
@@ -517,6 +583,7 @@ export default function FlagDetail() {
           <Button
             size="sm"
             onClick={() => setShowScheduleModal(true)}
+            disabled={!!flag.deletedAt}
           >
             <CalendarIcon className="-ml-0.5 mr-1.5 h-4 w-4" />
             Schedule Change
@@ -550,6 +617,7 @@ export default function FlagDetail() {
                     variant="ghost"
                     className="text-red-600 hover:bg-red-50"
                     onClick={() => handleCancelSchedule(schedule.id)}
+                    disabled={!!flag.deletedAt}
                   >
                     <XMarkIcon className="h-4 w-4" />
                   </Button>
@@ -593,6 +661,17 @@ export default function FlagDetail() {
         />
       )}
 
+      {/* Edit Rule Modal */}
+      {editingRule && selectedEnv && (
+        <EditRuleModal
+          flag={flag}
+          rule={editingRule}
+          availableSegments={projectSegments}
+          onClose={() => setEditingRule(null)}
+          onUpdated={handleRuleUpdated}
+        />
+      )}
+
 
       {/* Schedule Modal */}
       {showScheduleModal && selectedEnv && (
@@ -607,7 +686,41 @@ export default function FlagDetail() {
           }}
         />
       )}
-
+      {/* Danger Zone */}
+      {!flag.deletedAt && (
+        <Card className="border-red-200 bg-red-50">
+          <div className="px-6 py-4 border-b border-red-200">
+            <h2 className="text-lg font-semibold text-red-900">Danger Zone</h2>
+          </div>
+          <div className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-red-900">Delete this flag</p>
+                <p className="text-sm text-red-700 mt-1">
+                  Once deleted, it can be recovered within 30 days. After that, it is permanently removed.
+                </p>
+              </div>
+              <Button
+                variant="danger"
+                onClick={async () => {
+                  if (window.confirm('Are you sure you want to delete this flag?')) {
+                    try {
+                      await flags.delete(flag.id);
+                      toast.success('Flag deleted');
+                      // Navigate back to list
+                      window.location.href = '/flags';
+                    } catch (err) {
+                      toast.error('Failed to delete flag');
+                    }
+                  }
+                }}
+              >
+                Delete Flag
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
 
     </div>
   );
@@ -879,6 +992,294 @@ function AddRuleModal({
                 className="w-full sm:ml-3 sm:w-auto"
               >
                 {loading ? 'Creating...' : 'Create Rule'}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onClose}
+                className="mt-3 w-full sm:mt-0 sm:w-auto"
+              >
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EditRuleModal({
+  flag,
+  rule,
+  availableSegments,
+  onClose,
+  onUpdated,
+}: {
+  flag: FlagWithEnv;
+  rule: Rule;
+  availableSegments: Segment[];
+  onClose: () => void;
+  onUpdated: (rule: Rule) => void;
+}) {
+  const [name, setName] = useState(rule.name || '');
+  const [condition, setCondition] = useState(rule.condition || '');
+  const [conditionGroups, setConditionGroups] = useState<ConditionGroup[]>([]);
+  const [segmentIds, setSegmentIds] = useState<string[]>(rule.segmentIds || []);
+  const [serveValue, setServeValue] = useState(
+    flag.type === 'boolean'
+      ? String(rule.serveValue)
+      : flag.type === 'json'
+        ? JSON.stringify(rule.serveValue, null, 2)
+        : String(rule.serveValue ?? '')
+  );
+  const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<'visual' | 'advanced'>('advanced');
+  const [validationResult, setValidationResult] = useState<{
+    valid: boolean;
+    error?: string;
+  } | null>(null);
+
+  // Parse serve value based on flag type
+  const parseServeValue = (value: string, type: string): unknown => {
+    switch (type) {
+      case 'boolean':
+        return value === 'true';
+      case 'number':
+        return parseFloat(value);
+      case 'json':
+        try {
+          return JSON.parse(value);
+        } catch {
+          return value;
+        }
+      default:
+        return value;
+    }
+  };
+
+  const handleConditionChange = useCallback((celExpression: string, groups: ConditionGroup[], segIds?: string[]) => {
+    setCondition(celExpression);
+    setConditionGroups(groups);
+    setSegmentIds(segIds || []);
+    setValidationResult(null);
+  }, []);
+
+  // Debounced validation for advanced mode
+  useEffect(() => {
+    if (mode !== 'advanced' || !condition.trim()) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      validateCondition();
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [condition, mode]);
+
+  const validateCondition = async () => {
+    if (!condition) {
+      setValidationResult(null);
+      return;
+    }
+    try {
+      const result = await rules.validate(condition);
+      setValidationResult(result);
+    } catch {
+      setValidationResult({ valid: false, error: 'Failed to validate' });
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!condition.trim() && segmentIds.length === 0) {
+      toast.error('Please add at least one condition or segment');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const updatedRule = await rules.update(rule.id, {
+        name,
+        condition,
+        serveValue: parseServeValue(serveValue, flag.type),
+        segmentIds,
+      });
+      onUpdated(updatedRule);
+    } catch (err) {
+      toast.error('Failed to update rule');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto">
+      <div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+        <div className="fixed inset-0 bg-gray-500 bg-opacity-75" onClick={onClose} />
+        <div className="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
+          <form onSubmit={handleSubmit}>
+            <div className="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+              <h3 className="text-lg font-semibold leading-6 text-gray-900 mb-4">
+                Edit Targeting Rule
+              </h3>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Rule Name (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g., Premium US Users"
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700">
+                      Conditions
+                    </label>
+                    <div className="flex items-center gap-1 bg-gray-100 rounded-md p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setMode('visual')}
+                        className={clsx(
+                          'inline-flex items-center px-2.5 py-1 text-xs font-medium rounded transition-colors',
+                          mode === 'visual'
+                            ? 'bg-white text-gray-900 shadow-sm'
+                            : 'text-gray-600 hover:text-gray-900'
+                        )}
+                      >
+                        <Squares2X2Icon className="h-3.5 w-3.5 mr-1" />
+                        Visual
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMode('advanced')}
+                        className={clsx(
+                          'inline-flex items-center px-2.5 py-1 text-xs font-medium rounded transition-colors',
+                          mode === 'advanced'
+                            ? 'bg-white text-gray-900 shadow-sm'
+                            : 'text-gray-600 hover:text-gray-900'
+                        )}
+                      >
+                        <CodeBracketIcon className="h-3.5 w-3.5 mr-1" />
+                        Advanced
+                      </button>
+                    </div>
+                  </div>
+
+                  {mode === 'visual' ? (
+                    <div className="mt-2">
+                      <ConditionBuilder
+                        onChange={handleConditionChange}
+                        initialGroups={conditionGroups.length > 0 ? conditionGroups : undefined}
+                        segments={availableSegments}
+                      />
+                      {condition && (
+                        <div className="mt-3 p-2 bg-gray-50 rounded-md">
+                          <p className="text-xs text-gray-500 mb-1">Generated expression:</p>
+                          <code className="text-xs text-gray-700 font-mono break-all">
+                            {condition}
+                          </code>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div>
+                      <textarea
+                        name="condition"
+                        value={condition}
+                        onChange={(e) => {
+                          setCondition(e.target.value);
+                          setValidationResult(null);
+                        }}
+                        onBlur={validateCondition}
+                        rows={3}
+                        placeholder='user.country == "US" AND user.tier == "premium"'
+                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono"
+                      />
+                      <p className="mt-1 text-xs text-gray-500">
+                        Use CEL (Common Expression Language) syntax
+                      </p>
+                      {validationResult && (
+                        <p
+                          className={clsx(
+                            'mt-1 text-sm',
+                            validationResult.valid ? 'text-green-600' : 'text-red-600'
+                          )}
+                        >
+                          {validationResult.valid ? 'Valid expression' : validationResult.error}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">
+                      Serve Value
+                    </label>
+                    {flag.type === 'boolean' ? (
+                      <div className="mt-2 flex items-center gap-3">
+                        <input
+                          type="checkbox"
+                          id="editServeValue"
+                          checked={serveValue === 'true'}
+                          onChange={(e) => setServeValue(e.target.checked ? 'true' : 'false')}
+                          className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                        />
+                        <label htmlFor="editServeValue" className="text-sm text-gray-700">
+                          {serveValue === 'true' ? 'True' : 'False'}
+                        </label>
+                      </div>
+                    ) : flag.type === 'number' ? (
+                      <input
+                        type="number"
+                        name="serveValue"
+                        value={serveValue}
+                        onChange={(e) => setServeValue(e.target.value)}
+                        placeholder="Enter number value"
+                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                        required
+                      />
+                    ) : flag.type === 'json' ? (
+                      <textarea
+                        value={serveValue}
+                        onChange={(e) => setServeValue(e.target.value)}
+                        placeholder='{"key": "value"}'
+                        rows={3}
+                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono"
+                        required
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        value={serveValue}
+                        onChange={(e) => setServeValue(e.target.value)}
+                        placeholder="Enter value (e.g., welcome-us)"
+                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                        required
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+              <Button
+                type="submit"
+                disabled={loading || (!condition.trim() && segmentIds.length === 0) || (mode === 'advanced' && validationResult !== null && !validationResult.valid)}
+                className="w-full sm:ml-3 sm:w-auto"
+              >
+                {loading ? 'Saving...' : 'Save Changes'}
               </Button>
               <Button
                 type="button"

@@ -96,9 +96,15 @@ func (m *mockFlagRepoForHandler) ListByProject(ctx context.Context, projectID uu
 	return nil, nil
 }
 
-func (m *mockFlagRepoForHandler) ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput) (domain.PaginatedResult[domain.Flag], error) {
+func (m *mockFlagRepoForHandler) ListByProjectPaginated(ctx context.Context, projectID uuid.UUID, pagination domain.PaginationInput, includeDeleted bool) (domain.PaginatedResult[domain.Flag], error) {
 	return domain.PaginatedResult[domain.Flag]{}, nil
 }
+
+func (m *mockFlagRepoForHandler) ListByProjectWithFilter(ctx context.Context, projectID uuid.UUID, includeDeleted bool) ([]domain.Flag, error) {
+	return nil, nil
+}
+
+func (m *mockFlagRepoForHandler) Restore(ctx context.Context, id uuid.UUID) error { return nil }
 
 func (m *mockFlagRepoForHandler) Update(ctx context.Context, id uuid.UUID, input domain.UpdateFlagInput) (*domain.Flag, error) {
 	if m.flag != nil && m.flag.ID == id {
