@@ -19,6 +19,7 @@ type Config struct {
 
 	Google GoogleOAuth
 	GitHub GitHubOAuth
+	OIDC   OIDCConfig
 
 	// Cache configuration
 	Cache CacheConfig
@@ -29,10 +30,10 @@ type Config struct {
 
 // CacheConfig holds cache configuration.
 type CacheConfig struct {
-	Enabled       bool
-	TTLSeconds    int
-	MaxItems      int
-	CleanupSecs   int
+	Enabled     bool
+	TTLSeconds  int
+	MaxItems    int
+	CleanupSecs int
 }
 
 // RedisConfig holds Redis configuration.
@@ -50,6 +51,13 @@ type GoogleOAuth struct {
 }
 
 type GitHubOAuth struct {
+	ClientID     string
+	ClientSecret string
+	RedirectURL  string
+}
+
+type OIDCConfig struct {
+	Issuer       string
 	ClientID     string
 	ClientSecret string
 	RedirectURL  string
@@ -93,6 +101,12 @@ func Load() (*Config, error) {
 			ClientSecret: getEnv("GITHUB_CLIENT_SECRET", ""),
 			RedirectURL:  getEnv("GITHUB_REDIRECT_URL", "http://localhost:8080/auth/github/callback"),
 		},
+		OIDC: OIDCConfig{
+			Issuer:       getEnv("OIDC_ISSUER", ""),
+			ClientID:     getEnv("OIDC_CLIENT_ID", ""),
+			ClientSecret: getEnv("OIDC_CLIENT_SECRET", ""),
+			RedirectURL:  getEnv("OIDC_REDIRECT_URL", "http://localhost:8080/auth/oidc/callback"),
+		},
 		Cache: CacheConfig{
 			Enabled:     cacheEnabled,
 			TTLSeconds:  cacheTTL,
@@ -106,6 +120,7 @@ func Load() (*Config, error) {
 			DB:       redisDB,
 		},
 	}, nil
+
 }
 
 func getEnvBool(key string, defaultValue bool) bool {
