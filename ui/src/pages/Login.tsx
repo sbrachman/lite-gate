@@ -192,6 +192,18 @@ export default function Login({ onSuccess }: LoginProps) {
                 GitHub
               </a>
             </div>
+
+            <div className="mt-4">
+              <a
+                href="/auth/oidc/login"
+                className="flex justify-center items-center py-2.5 px-4 border border-slate-200 rounded-xl bg-white text-sm font-bold text-gray-700 hover:bg-slate-50 transition-colors shadow-sm w-full"
+              >
+                <svg className="h-5 w-5 mr-3 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.131A8 8 0 008 8m0 0a8 8 0 00-8 8c0 2.472.345 4.865.99 7.131M8 8a8 8 0 0116 0c0 4.975-2.25 9.429-5.757 12.39" />
+                </svg>
+                Sign in with SSO (OIDC)
+              </a>
+            </div>
           </div>
 
           {/* Test credentials hint */}

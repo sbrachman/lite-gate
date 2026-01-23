@@ -93,12 +93,6 @@ func TestStreamingHandler_Stream_SendsConnectedEvent(t *testing.T) {
 	assert.Contains(t, body, "subscriberId")
 }
 
-func TestStreamingHandler_Stream_SendsPingEvents(t *testing.T) {
-	// This test would require longer timeout to see pings (30 seconds default)
-	// Skipping for unit tests - would be covered in integration tests
-	t.Skip("Ping events require 30 second wait - covered in integration tests")
-}
-
 func TestStreamingHandler_handleEvent_BroadcastsToAllSubscribers(t *testing.T) {
 	eventBus := events.NewInMemoryBus()
 	defer eventBus.Close()
