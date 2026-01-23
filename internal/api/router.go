@@ -25,8 +25,8 @@ import (
 type Dependencies struct {
 	Repos       *postgres.Repositories
 	Cache       cache.Cache
-	RedisCache  *cache.RedisCache  // Optional, for health checks
-	RedisClient *redis.Client      // Optional, for Redis rate limiting
+	RedisCache  *cache.RedisCache // Optional, for health checks
+	RedisClient *redis.Client     // Optional, for Redis rate limiting
 	EventBus    events.Bus
 	DBPool      interface{ Ping(context.Context) error } // For health checks
 }
@@ -47,12 +47,14 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	var apiRedisRateLimiter *middleware.RedisRateLimiter
 	var sdkRedisRateLimiter *middleware.RedisRateLimiter
 
-	if deps.RedisClient != nil {
-		apiRedisRateLimiter = middleware.NewRedisRateLimiter(deps.RedisClient, 1000, time.Minute, "api")
-		sdkRedisRateLimiter = middleware.NewRedisRateLimiter(deps.RedisClient, 1000, time.Minute, "sdk")
-	} else {
-		apiRateLimiter = middleware.NewRateLimiter(1000, time.Minute) // 1000 req/min for API
-		sdkRateLimiter = middleware.NewRateLimiter(1000, time.Minute) // 1000 req/min for SDK
+	if cfg.RateLimit.Enabled {
+		if deps.RedisClient != nil {
+			apiRedisRateLimiter = middleware.NewRedisRateLimiter(deps.RedisClient, cfg.RateLimit.APIRequestsPerMin, time.Minute, "api")
+			sdkRedisRateLimiter = middleware.NewRedisRateLimiter(deps.RedisClient, cfg.RateLimit.SDKRequestsPerMin, time.Minute, "sdk")
+		} else {
+			apiRateLimiter = middleware.NewRateLimiter(cfg.RateLimit.APIRequestsPerMin, time.Minute)
+			sdkRateLimiter = middleware.NewRateLimiter(cfg.RateLimit.SDKRequestsPerMin, time.Minute)
+		}
 	}
 
 	// Global middleware
