@@ -47,6 +47,7 @@ jobs:
           
       - name: Run K6 Load Test
         run: |
+          mkdir -p load-tests/results
           k6 run load-tests/sdk-evaluation.js --vus 10 --duration 30s
         env:
           BASE_URL: http://localhost:8080
