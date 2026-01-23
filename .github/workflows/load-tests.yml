@@ -55,3 +55,10 @@ jobs:
       - name: Stop Services
         if: always()
         run: docker compose down
+        
+      - name: Upload K6 Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-load-test-report
+          path: load-tests/results/summary.html

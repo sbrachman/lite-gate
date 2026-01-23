@@ -201,10 +201,12 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(middleware.AuthMiddleware(jwtManager))
 		r.Use(middleware.RequireJSON)
-		if apiRedisRateLimiter != nil {
-			r.Use(middleware.RedisRateLimitMiddleware(apiRedisRateLimiter))
-		} else {
-			r.Use(middleware.RateLimitMiddleware(apiRateLimiter))
+		if cfg.RateLimit.Enabled {
+			if apiRedisRateLimiter != nil {
+				r.Use(middleware.RedisRateLimitMiddleware(apiRedisRateLimiter))
+			} else {
+				r.Use(middleware.RateLimitMiddleware(apiRateLimiter))
+			}
 		}
 
 		// Organizations
@@ -360,10 +362,12 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	// SDK routes (authenticated with SDK key)
 	r.Route("/sdk/v1", func(r chi.Router) {
 		r.Use(middleware.SDKAuthMiddleware(repos.Environments))
-		if sdkRedisRateLimiter != nil {
-			r.Use(middleware.SDKRedisRateLimitMiddleware(sdkRedisRateLimiter))
-		} else {
-			r.Use(middleware.SDKRateLimitMiddleware(sdkRateLimiter))
+		if cfg.RateLimit.Enabled {
+			if sdkRedisRateLimiter != nil {
+				r.Use(middleware.SDKRedisRateLimitMiddleware(sdkRedisRateLimiter))
+			} else {
+				r.Use(middleware.SDKRateLimitMiddleware(sdkRateLimiter))
+			}
 		}
 
 		r.Get("/definitions", sdkHandler.GetDefinitions)

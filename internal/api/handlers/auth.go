@@ -323,16 +323,20 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		IsPersonal: true,
 	})
 	if err != nil {
-		logger.Warn("Failed to create personal org for user", "userID", user.ID, "error", err)
-	} else {
-		// Add user as owner
-		_, err = h.orgRepo.AddMember(r.Context(), org.ID, domain.AddOrganizationMemberInput{
-			UserID: user.ID,
-			Role:   domain.OrgRoleOwner,
-		})
-		if err != nil {
-			logger.Warn("Failed to add user as org owner", "error", err)
-		}
+		logger.Error("Failed to create personal org for user", "userID", user.ID, "error", err)
+		response.Error(w, err)
+		return
+	}
+
+	// Add user as owner
+	_, err = h.orgRepo.AddMember(r.Context(), org.ID, domain.AddOrganizationMemberInput{
+		UserID: user.ID,
+		Role:   domain.OrgRoleOwner,
+	})
+	if err != nil {
+		logger.Error("Failed to add user as org owner", "error", err)
+		response.Error(w, err)
+		return
 	}
 
 	// Generate JWT
