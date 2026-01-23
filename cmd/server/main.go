@@ -93,6 +93,16 @@ func main() {
 	if redisCache != nil {
 		deps.RedisClient = redisCache.Client()
 	}
+
+	if cfg.RateLimit.Enabled {
+		logger.Info("Rate limiting enabled",
+			"api_rpm", cfg.RateLimit.APIRequestsPerMin,
+			"sdk_rpm", cfg.RateLimit.SDKRequestsPerMin,
+			"redis_enabled", deps.RedisClient != nil)
+	} else {
+		logger.Info("Rate limiting disabled")
+	}
+
 	router := api.NewRouterWithDeps(cfg, deps)
 
 	// Create server

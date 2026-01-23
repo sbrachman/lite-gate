@@ -96,8 +96,8 @@ export default function () {
 
     const evalSuccess = check(evalRes, {
       'status is 200': (r) => r.status === 200,
-      'has flagKey': (r) => JSON.parse(r.body).flagKey !== undefined,
-      'has value': (r) => JSON.parse(r.body).value !== undefined,
+      'has flagKey': (r) => r.status === 200 && JSON.parse(r.body).flagKey !== undefined,
+      'has value': (r) => r.status === 200 && JSON.parse(r.body).value !== undefined,
       'response time < 100ms': (r) => r.timings.duration < 100,
     });
 
@@ -105,6 +105,9 @@ export default function () {
     evaluationCount.add(1);
 
     if (!evalSuccess) {
+      if (evalRes.status !== 200) {
+        console.log(`Request failed: ${evalRes.status} ${evalRes.body}`);
+      }
       evaluationErrors.add(1);
     } else {
       evaluationErrors.add(0);
