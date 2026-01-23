@@ -11,12 +11,14 @@ import (
 )
 
 type SDKHandler struct {
-	evalService service.IEvaluationService
+	evalService      service.IEvaluationService
+	analyticsService *service.AnalyticsService
 }
 
-func NewSDKHandler(evalService service.IEvaluationService) *SDKHandler {
+func NewSDKHandler(evalService service.IEvaluationService, analyticsService *service.AnalyticsService) *SDKHandler {
 	return &SDKHandler{
-		evalService: evalService,
+		evalService:      evalService,
+		analyticsService: analyticsService,
 	}
 }
 
@@ -61,24 +63,9 @@ func (h *SDKHandler) GetAllFlags(w http.ResponseWriter, r *http.Request) {
 
 	var evalCtx evaluation.EvaluationContext
 	if err := response.DecodeJSON(r, &evalCtx); err != nil {
-		// Allow GET without body? No, this is POST usually.
-		// Previous code handled decode error by defaulting?
-		// "Allow GET without body" was in previous code?
-		// "if err := ...; err != nil { ... default to anonymous ... }"
-		// Let's simplified version: error if invalid.
-		// Wait, previous test might rely on defaulting?
-		// sdk_test.go line 36 sends body `{"key": "user-1"}`.
-		// Check sdk_test.go line 60 sends body.
-		// If test sends body, we are fine.
 		response.ValidationError(w, "Invalid request body")
 		return
 	}
-
-	// Backward compatibility: if "entities" is missing but payload has direct keys?
-	// But evalCtx is now map based. The JSON decoder might need help if user sends old format.
-	// But we updated SDK to send new format.
-	// We can check if Entities is empty, maybe construct default "user" entity if needed?
-	// For now assume updated client payload.
 
 	// Ensure entities map exists
 	if evalCtx.Entities == nil {
@@ -91,6 +78,22 @@ func (h *SDKHandler) GetAllFlags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Record evaluation analytics for all flags
+	if h.analyticsService != nil {
+		userKey := getUserKey(&evalCtx)
+		for _, result := range results {
+			h.analyticsService.RecordEvaluation(r.Context(), domain.RecordEvaluationInput{
+				FlagID:         result.FlagID,
+				FlagKey:        result.FlagKey,
+				EnvironmentID:  envID,
+				UserKey:        userKey,
+				VariationValue: result.Value,
+				RuleID:         result.RuleID,
+				Reason:         domain.EvaluationReason(result.Reason),
+			})
+		}
+	}
+
 	response.JSON(w, http.StatusOK, results)
 }
 
@@ -98,6 +101,8 @@ func (h *SDKHandler) GetAllFlags(w http.ResponseWriter, r *http.Request) {
 func (h *SDKHandler) EvaluateFlag(w http.ResponseWriter, r *http.Request) {
 	envID, ok := middleware.GetEnvID(r.Context())
 	if !ok {
+		response.Error(w, domain.ErrUnauthorized)
+		return
 	}
 
 	var input struct {
@@ -113,6 +118,20 @@ func (h *SDKHandler) EvaluateFlag(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		response.Error(w, err)
 		return
+	}
+
+	// Record evaluation analytics asynchronously
+	if h.analyticsService != nil {
+		userKey := getUserKey(&input.Context)
+		h.analyticsService.RecordEvaluation(r.Context(), domain.RecordEvaluationInput{
+			FlagID:         result.FlagID,
+			FlagKey:        result.FlagKey,
+			EnvironmentID:  envID,
+			UserKey:        userKey,
+			VariationValue: result.Value,
+			RuleID:         result.RuleID,
+			Reason:         domain.EvaluationReason(result.Reason),
+		})
 	}
 
 	response.JSON(w, http.StatusOK, result)
@@ -135,14 +154,46 @@ func (h *SDKHandler) EvaluateBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	results := make(map[string]interface{})
+	results := make(map[string]*domain.FlagEvaluation)
 	for _, flagKey := range input.FlagKeys {
 		result, err := h.evalService.EvaluateFlag(r.Context(), envID, flagKey, &input.Context)
 		if err != nil {
 			continue
 		}
 		results[flagKey] = result
+
+		// Record evaluation analytics
+		if h.analyticsService != nil {
+			userKey := getUserKey(&input.Context)
+			h.analyticsService.RecordEvaluation(r.Context(), domain.RecordEvaluationInput{
+				FlagID:         result.FlagID,
+				FlagKey:        result.FlagKey,
+				EnvironmentID:  envID,
+				UserKey:        userKey,
+				VariationValue: result.Value,
+				RuleID:         result.RuleID,
+				Reason:         domain.EvaluationReason(result.Reason),
+			})
+		}
 	}
 
 	response.JSON(w, http.StatusOK, results)
+}
+
+// getUserKey extracts the primary user key from the evaluation context
+func getUserKey(ctx *evaluation.EvaluationContext) string {
+	if ctx == nil || ctx.Entities == nil {
+		return "anonymous"
+	}
+	// Try to get user key first
+	if user, ok := ctx.Entities["user"]; ok && user.Key != "" {
+		return user.Key
+	}
+	// Fall back to any entity key
+	for _, entity := range ctx.Entities {
+		if entity.Key != "" {
+			return entity.Key
+		}
+	}
+	return "anonymous"
 }

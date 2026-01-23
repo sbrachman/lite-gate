@@ -44,9 +44,11 @@ func main() {
 
 	// Initialize cache
 	var appCache cache.Cache
+	var redisCache *cache.RedisCache
 	if cfg.Cache.Enabled {
 		if cfg.Redis.Enabled {
-			redisCache, err := cache.NewRedisCache(cache.RedisConfig{
+			var err error
+			redisCache, err = cache.NewRedisCache(cache.RedisConfig{
 				Addr:     cfg.Redis.Addr,
 				Password: cfg.Redis.Password,
 				DB:       cfg.Redis.DB,
@@ -81,9 +83,15 @@ func main() {
 
 	// Create router with dependencies
 	deps := &api.Dependencies{
-		Repos:    repos,
-		Cache:    appCache,
-		EventBus: eventBus,
+		Repos:      repos,
+		Cache:      appCache,
+		RedisCache: redisCache,
+		EventBus:   eventBus,
+		DBPool:     db.Pool,
+	}
+	// Set Redis client if available for rate limiting
+	if redisCache != nil {
+		deps.RedisClient = redisCache.Client()
 	}
 	router := api.NewRouterWithDeps(cfg, deps)
 

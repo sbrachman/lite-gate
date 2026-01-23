@@ -119,12 +119,18 @@ func TestEnvironment_KeyGeneration(t *testing.T) {
 	envKey := "prod"
 
 	sdkKey := GenerateSDKKey(envKey)
-	assert.True(t, strings.HasPrefix(sdkKey, "sdk_prod_"), "SDK Key should start with sdk_prod_")
-	assert.Len(t, sdkKey, len("sdk_prod_")+48, "SDK Key should provide 24 random bytes hex encoded (48 chars)")
+	assert.True(t, strings.HasPrefix(sdkKey.Raw, "sdk_prod_"), "SDK Key should start with sdk_prod_")
+	assert.Len(t, sdkKey.Raw, len("sdk_prod_")+48, "SDK Key should provide 24 random bytes hex encoded (48 chars)")
+	assert.Len(t, sdkKey.Hashed, 64, "SDK Key hash should be 64 chars (SHA-256 hex)")
 
 	clientKey := GenerateClientKey(envKey)
-	assert.True(t, strings.HasPrefix(clientKey, "pk_prod_"), "Client Key should start with pk_prod_")
-	assert.Len(t, clientKey, len("pk_prod_")+48, "Client Key should provide 24 random bytes hex encoded (48 chars)")
+	assert.True(t, strings.HasPrefix(clientKey.Raw, "pk_prod_"), "Client Key should start with pk_prod_")
+	assert.Len(t, clientKey.Raw, len("pk_prod_")+48, "Client Key should provide 24 random bytes hex encoded (48 chars)")
+	assert.Len(t, clientKey.Hashed, 64, "Client Key hash should be 64 chars (SHA-256 hex)")
+
+	// Verify hashing is deterministic
+	assert.Equal(t, HashSDKKey(sdkKey.Raw), sdkKey.Hashed)
+	assert.Equal(t, HashSDKKey(clientKey.Raw), clientKey.Hashed)
 }
 
 func TestFlagType_UnmarshalJSON(t *testing.T) {

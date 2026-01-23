@@ -31,6 +31,57 @@ services:
       timeout: 5s
       retries: 5
 
+  litegate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: litegate-server
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=postgresql://litegate:litegate@postgres:5432/litegate?sslmode=disable
+      - REDIS_ENABLED=true
+      - REDIS_ADDR=redis:6379
+      - REDIS_PASSWORD=
+      - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
+      - ENV=production
+      - LOG_LEVEL=info
+      - LOG_FORMAT=json
+      - CACHE_ENABLED=true
+      - CACHE_TTL_SECONDS=300
+      - CACHE_MAX_ITEMS=10000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  litegate-ui:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    container_name: litegate-ui
+    ports:
+      - "3000:80"
+    depends_on:
+      litegate:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:80/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   redis_data:

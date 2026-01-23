@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: litegate
+  namespace: litegate
+  labels:
+    app.kubernetes.io/name: litegate
+    app.kubernetes.io/component: ingress
+  annotations:
+    # Uncomment and modify based on your ingress controller
+    # nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # nginx.ingress.kubernetes.io/proxy-body-size: "1m"
+    # cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  ingressClassName: nginx  # Change to your ingress class
+  tls:
+    - hosts:
+        - litegate.your-domain.com  # Change to your domain
+      secretName: litegate-tls
+  rules:
+    - host: litegate.your-domain.com  # Change to your domain
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: litegate
+                port:
+                  name: http

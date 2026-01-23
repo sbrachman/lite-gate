@@ -27,7 +27,7 @@ func TestExhaustiveScenarios(t *testing.T) {
 	// Helper to register and get token
 	register := func(name, email string) string {
 		body, _ := json.Marshal(map[string]string{
-			"email": email, "password": "password123", "name": name,
+			"email": email, "password": "Password123!", "name": name,
 		})
 		resp, err := http.Post(server.URL+"/auth/register", "application/json", bytes.NewReader(body))
 		require.NoError(t, err)
@@ -90,6 +90,19 @@ func TestExhaustiveScenarios(t *testing.T) {
 			prodEnv = e
 		}
 	}
+
+	// Helper: Rotate SDK key to get raw key
+	rotateSDKKey := func(envID uuid.UUID) string {
+		req, _ := http.NewRequest("POST", server.URL+"/api/v1/environments/"+envID.String()+"/rotate-key", nil)
+		authHeaders(req)
+		resp, _ := http.DefaultClient.Do(req)
+		defer resp.Body.Close()
+		var env domain.Environment
+		json.NewDecoder(resp.Body).Decode(&env)
+		return env.RawSDKKey
+	}
+	stagingRawSDKKey := rotateSDKKey(stagingEnv.ID)
+	prodRawSDKKey := rotateSDKKey(prodEnv.ID)
 
 	t.Run("Scenario 1: Complex Multi-Segment Rollout", func(t *testing.T) {
 		// A. Create Segments
@@ -180,21 +193,21 @@ func TestExhaustiveScenarios(t *testing.T) {
 		}
 
 		// 1. Internal user should ALWAYS be true
-		res1 := sdkVerify(stagingEnv.SDKKey, "user-int-1", map[string]interface{}{"email": "alice@litegate.com"})
+		res1 := sdkVerify(stagingRawSDKKey, "user-int-1", map[string]interface{}{"email": "alice@litegate.com"})
 		assert.Equal(t, true, res1.Value)
 		assert.Equal(t, "rule_match", res1.Reason)
 
 		// 2. Non-beta user should ALWAYS be false (default)
-		res2 := sdkVerify(stagingEnv.SDKKey, "user-ext-1", map[string]interface{}{"email": "bob@gmail.com"})
+		res2 := sdkVerify(stagingRawSDKKey, "user-ext-1", map[string]interface{}{"email": "bob@gmail.com"})
 		assert.Equal(t, false, res2.Value)
 
 		// 3. Beta user should now get true (no rule-level rollout anymore)
-		resBeta := sdkVerify(stagingEnv.SDKKey, "beta-user-1", map[string]interface{}{"beta": true})
+		resBeta := sdkVerify(stagingRawSDKKey, "beta-user-1", map[string]interface{}{"beta": true})
 		assert.Equal(t, true, resBeta.Value)
 		assert.Equal(t, "rule_match", resBeta.Reason)
 
 		// 4. Production should still be disabled
-		resProd := sdkVerify(prodEnv.SDKKey, "admin@litegate.com", map[string]interface{}{"email": "admin@litegate.com"})
+		resProd := sdkVerify(prodRawSDKKey, "admin@litegate.com", map[string]interface{}{"email": "admin@litegate.com"})
 		assert.Equal(t, false, resProd.Value)
 		assert.Equal(t, "disabled", resProd.Reason)
 	})
@@ -233,7 +246,7 @@ func TestExhaustiveScenarios(t *testing.T) {
 			"context": map[string]interface{}{"entities": map[string]interface{}{"user": map[string]interface{}{"key": "u1"}}},
 		})
 		reqSDK, _ := http.NewRequest("POST", server.URL+"/sdk/v1/evaluate", bytes.NewReader(evalBody))
-		reqSDK.Header.Set("X-SDK-Key", stagingEnv.SDKKey)
+		reqSDK.Header.Set("X-SDK-Key", stagingRawSDKKey)
 		respSDK, _ := http.DefaultClient.Do(reqSDK)
 		// SDK evaluation itself doesn't check 'who' call it if the key is valid,
 		// but the key itself identifies an environment.

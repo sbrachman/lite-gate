@@ -53,6 +53,7 @@ type Repositories struct {
 	FlagVersions     repository.FlagVersionRepository
 	ScheduledChanges repository.ScheduledChangeRepository
 	Webhooks         repository.WebhookRepository
+	Analytics        repository.AnalyticsRepository
 }
 
 // NewRepositories creates all repositories
@@ -71,5 +72,6 @@ func NewRepositories(db *DB) *Repositories {
 		FlagVersions:     NewFlagVersionRepository(db),
 		ScheduledChanges: NewScheduledChangeRepository(db),
 		Webhooks:         NewWebhookRepository(db),
+		Analytics:        NewAnalyticsRepository(db),
 	}
 }

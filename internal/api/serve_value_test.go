@@ -26,7 +26,7 @@ func TestServeValueRuleCreation(t *testing.T) {
 	// Helper to register and get token
 	register := func(name, email string) string {
 		body, _ := json.Marshal(map[string]string{
-			"email": email, "password": "password123", "name": name,
+			"email": email, "password": "Password123!", "name": name,
 		})
 		resp, err := http.Post(server.URL+"/auth/register", "application/json", bytes.NewReader(body))
 		require.NoError(t, err)

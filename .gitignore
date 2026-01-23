@@ -6,3 +6,6 @@ coverage/
 
 __pycache__/
 *.pyc
+
+# Load test results
+load-tests/results/

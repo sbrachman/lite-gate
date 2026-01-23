@@ -25,6 +25,7 @@ var (
 	ErrInvalidCredentials      = errors.New("invalid email or password")
 	ErrEmailAlreadyExists      = errors.New("email already exists")
 	ErrWeakPassword            = errors.New("password is too weak")
+	ErrPasswordComplexity      = errors.New("password must contain at least one uppercase letter, one lowercase letter, one number, and one special character")
 	ErrInsufficientPermission  = errors.New("insufficient permissions")
 	ErrCannotRemoveLastOwner   = errors.New("cannot remove the last owner of an organization")
 	ErrNotOrganizationMember   = errors.New("not a member of this organization")

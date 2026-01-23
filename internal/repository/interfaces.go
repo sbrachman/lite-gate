@@ -164,3 +164,30 @@ type WebhookRepository interface {
 	UpdateDelivery(ctx context.Context, id uuid.UUID, status int, body string, success bool) error
 	ListDeliveries(ctx context.Context, webhookID uuid.UUID, limit int) ([]domain.WebhookDelivery, error)
 }
+
+// AnalyticsRepository defines the interface for analytics persistence
+type AnalyticsRepository interface {
+	// Record a single evaluation event
+	RecordEvaluation(ctx context.Context, input domain.RecordEvaluationInput) error
+
+	// Batch record evaluations (for high throughput)
+	RecordEvaluationsBatch(ctx context.Context, inputs []domain.RecordEvaluationInput) error
+
+	// Query evaluation events
+	ListEvaluations(ctx context.Context, query domain.AnalyticsQuery) ([]domain.EvaluationEvent, error)
+
+	// Get aggregated statistics
+	GetFlagStats(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time) (*domain.EvaluationStats, error)
+
+	// Get summary for a project
+	GetProjectSummary(ctx context.Context, projectID uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error)
+
+	// Get top flags by usage
+	GetTopFlags(ctx context.Context, projectID uuid.UUID, startTime, endTime time.Time, limit int) ([]domain.FlagUsage, error)
+
+	// Get evaluation time series
+	GetEvaluationTimeSeries(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time, granularity domain.PeriodType) ([]domain.TimeSeriesPoint, error)
+
+	// Cleanup old events
+	DeleteOldEvents(ctx context.Context, before time.Time) (int64, error)
+}

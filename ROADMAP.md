@@ -1,264 +1,245 @@
-# LiteGate Product Roadmap
+# LiteGate Roadmap
 
-## Goal: Production-Ready Feature Flag Platform for Startups
-
-Current State: ~40% complete for MVP
-Target: Viable LaunchDarkly/Statsig alternative for small-medium companies
+> Feature flag management platform for startups and enterprises.
+> Target: Production-ready alternative to LaunchDarkly/Unleash.
 
 ---
 
-## Phase 1: Code Quality & Stability (COMPLETED)
+## Status Overview
 
-Foundation work before adding features. Prevents technical debt accumulation.
-
-### 1.1 Structured Logging
-- [x] Add `slog` logging package (internal/logger/logger.go)
-- [x] Log all API requests with request ID, user ID, duration (middleware/logging.go)
-- [x] Log flag evaluations (flag key, result, rule matched)
-- [x] Add log levels configurable via environment
-
-### 1.2 Performance Fixes
-- [x] Replace unbounded expression cache with LRU (max 10k entries) (engine/engine.go)
-- [x] Fix N+1 queries in `ListByProject` and `ListByEnvironment` (repository/postgres/flags.go)
-- [x] Add database query logging in development mode
-
-### 1.3 API Hardening
-- [x] Add request body size limits (1MB default) (middleware/security.go)
-- [x] Add rate limiting middleware for SDK endpoints (middleware/security.go)
-- [x] Add Content-Type validation (middleware/security.go RequireJSON)
-- [ ] Add graceful shutdown handling (future)
-
-### 1.4 Pagination
-- [x] Create `PaginationInput` and `PaginatedResult` types (domain/pagination.go)
-- [x] Add pagination to List endpoints (ListByProjectPaginated)
-- [ ] Update UI to handle paginated responses (frontend work)
+| Phase | Status | Description |
+|-------|--------|-------------|
+| Core Platform | COMPLETE | Flags, rules, segments, multi-tenancy |
+| Code Quality | COMPLETE | Logging, caching, pagination, rate limiting |
+| Audit & History | COMPLETE | Audit logs, flag versioning, activity feed |
+| Scheduling & Webhooks | COMPLETE | Scheduled changes, webhook delivery |
+| SDKs | COMPLETE | Go, JavaScript, Python SDKs |
+| Production Readiness | IN PROGRESS | Deployment, observability, hardening |
+| Adoption & DX | PLANNED | CLI, Terraform, OpenAPI, examples |
 
 ---
 
-## Phase 2: Audit & History (COMPLETED)
+## Completed Features
 
-Critical for trust and debugging. Required for any serious adoption.
+### Core Platform
+- [x] Feature flags with boolean, string, number, JSON types
+- [x] Flag variations and default values
+- [x] Targeting rules with CEL expressions
+- [x] User segments with membership conditions
+- [x] Percentage rollouts with deterministic hashing (sticky bucketing)
+- [x] Multi-environment support (dev/staging/prod)
+- [x] Multi-tenant organizations and projects
+- [x] Role-based access control (owner/admin/member, project-level editor/viewer)
 
-### 2.1 Enhanced Audit Logging
-- [x] Log all flag changes (create, update, delete, toggle) (service/audit_service.go)
-- [x] Log rule changes with before/after values (diffRules, diffFlags, diffSegments)
-- [x] Log user actions (who, what, when) (CreateAuditLogInput with UserID)
-- [x] Store audit logs with retention policy (migration 006_audit_enhancements)
+### API & Backend
+- [x] RESTful API with Chi router
+- [x] JWT authentication (7-day tokens)
+- [x] OAuth integration (Google, GitHub)
+- [x] Rate limiting (1000 req/min)
+- [x] Request body size limits (1MB)
+- [x] Content-Type validation
+- [x] CORS configuration
+- [x] Graceful shutdown handling
 
-### 2.2 Flag Versioning
-- [x] Store flag snapshots on each change (domain/flag_version.go)
-- [x] Create `flag_versions` table with full state (migration 007_flag_versions)
-- [x] API endpoint: `GET /flags/{id}/versions` (handlers/flag_version.go)
-- [x] API endpoint: `POST /flags/{id}/versions/restore` (handlers/flag_version.go)
-- [x] Service for creating/restoring versions (service/flag_version_service.go)
+### Performance & Reliability
+- [x] Structured logging with slog (levels, JSON/text format)
+- [x] L1 cache (in-memory LRU, 10k entries)
+- [x] L2 cache (Redis distributed)
+- [x] Multi-level cache with write-through
+- [x] Event-driven cache invalidation
+- [x] N+1 query fixes in repositories
+- [x] Pagination for list endpoints
 
-### 2.3 Audit Log API
-- [x] API endpoints for audit logs (handlers/audit.go)
-- [x] List by project, flag, rule, segment
-- [x] Activity feed on flag detail page (FlagDetail.tsx)
-- [ ] Global activity log page (future)
+### Audit & Compliance
+- [x] Comprehensive audit logging (who, what, when)
+- [x] Before/after diffs for all changes
+- [x] Flag version history with snapshots
+- [x] Version restore capability
+- [x] Activity feed in UI
 
----
+### Scheduling & Automation
+- [x] Scheduled flag enable/disable
+- [x] Scheduled rollout percentage changes
+- [x] Background scheduler processor
+- [x] Webhooks with HMAC signatures
+- [x] Webhook delivery tracking with retries
+- [x] Webhook management UI
 
-## Phase 3: Advanced Targeting (IN PROGRESS)
+### SDKs
+- [x] **Go SDK**: Local evaluation, streaming (SSE), polling
+- [x] **JavaScript SDK**: Browser client, React hooks (`useFlag`)
+- [x] **Python SDK**: Sync/async clients, SSE support
 
-Makes the platform actually useful for real rollouts.
+### Frontend
+- [x] React/TypeScript with Vite
+- [x] Visual rule builder (CEL expression UI)
+- [x] Segment management
+- [x] Flag detail with targeting, rollout, scheduling
+- [x] Webhooks configuration
+- [x] Playground for testing evaluations
+- [x] Insights dashboard
+- [x] Global search
 
-### 3.1 Percentage Rollouts Enhancement (COMPLETED)
-- [x] Add `rolloutPercentage` field to flag_environments (migration 008)
-- [x] Sticky bucketing using deterministic hashing (evaluation/evaluator.go)
-- [x] API endpoint to set rollout: `PUT /flags/{id}/rollout/{envId}`
-- [x] Evaluation service checks flag-level rollout before rules
-- [x] UI slider for percentage (0-100%) (FlagDetail.tsx)
-- [ ] Show current rollout status in flag list (future)
-
-### 3.2 User Targeting UI (COMPLETED)
-- [x] Visual rule builder in UI (not just raw expressions)
-- [x] Common templates: "Email contains", "User ID in list", "Country equals"
-- [x] Segment picker in rule creation
-- [ ] Test targeting with sample user context (Next)
-
-### 3.3 Segments Enhancement (COMPLETED)
-- [x] UI for creating/editing segments
-- [ ] Segment membership preview (test if user matches)
-- [x] Reusable segments across flags
-- [ ] Segment sync status indicator (future)
-
----
-
-## Phase 4: JavaScript/React SDK (Week 4-5)
-
-**Critical for adoption.** No one uses raw HTTP.
-
-### 4.1 Core JS SDK (`@litegate/js-sdk`)
-- [ ] Initialize with client key
-- [ ] `getFlag(key, defaultValue)` method
-- [ ] `getAllFlags()` method
-- [ ] Automatic polling for updates (configurable interval)
-- [ ] Event emitter for flag changes
-- [ ] LocalStorage caching for offline/fast init
-- [ ] TypeScript support
-
-### 4.2 React SDK (`@litegate/react-sdk`)
-- [ ] `<LiteGateProvider>` context provider
-- [ ] `useFlag(key, defaultValue)` hook
-- [ ] `useFlags()` hook for all flags
-- [ ] `<Feature flag="key">` component
-- [ ] SSR support (initial values prop)
-- [ ] Suspense support (optional)
-
-### 4.3 SDK Infrastructure
-- [ ] SDK bootstrapping endpoint (all flags in one call)
-- [ ] ETag support for conditional requests
-- [ ] Streaming updates (SSE) - optional v2
+### Testing
+- [x] Backend unit tests (services, engine, parser)
+- [x] Integration tests with testcontainers
+- [x] E2E tests with Playwright
+- [x] SDK test suites
+- [x] CI pipeline (GitHub Actions)
 
 ---
 
-## Phase 5: Node.js/Server SDK (Week 5-6)
+## In Progress: Production Readiness
 
-For backend feature flags.
+### Observability (Priority: HIGH)
 
-### 5.1 Node.js SDK (`@litegate/node-sdk`)
-- [ ] Initialize with server SDK key
-- [ ] `evaluate(flagKey, context)` method
-- [ ] `getAllFlags(context)` method
-- [ ] Local evaluation mode (fetch definitions, evaluate locally)
-- [ ] Caching with configurable TTL
-- [ ] Graceful degradation (return defaults on error)
+| Task | Status | Notes |
+|------|--------|-------|
+| Prometheus metrics endpoint | TODO | Plugin interface exists, needs implementation |
+| Request latency histograms | TODO | |
+| Flag evaluation counters | TODO | Per-flag, per-environment |
+| Cache hit/miss rates | TODO | |
+| OpenTelemetry tracing | TODO | Dependencies imported, not wired |
+| Grafana dashboard templates | TODO | |
 
-### 5.2 Server SDK Improvements
-- [ ] Batch evaluation endpoint optimization
-- [ ] Server-side events tracking endpoint
-- [ ] SDK usage analytics (which flags evaluated)
+### Security Hardening (Priority: HIGH)
 
----
+| Task | Status | Notes |
+|------|--------|-------|
+| Hash SDK keys in database | TODO | Currently stored plain |
+| API key rotation endpoint | TODO | |
+| Email verification on signup | TODO | |
+| Password complexity rules | TODO | Currently only length check |
+| MFA/2FA support | TODO | Enterprise requirement |
+| Security scanning in CI | TODO | Add Snyk/Dependabot |
 
-## Phase 6: Scheduling & Automation (IN PROGRESS)
+### Deployment (Priority: HIGH)
 
-Key differentiator for workflows.
-
-### 6.1 Flag Scheduling (COMPLETED)
-- [x] Add `scheduled_changes` table (migration 009)
-- [x] Schedule enable/disable at specific datetime
-- [x] Schedule percentage rollout changes
-- [x] Background processor for execution (scheduler_service.go StartBackgroundProcessor)
-- [x] API endpoints: GET/POST/DELETE /flags/{id}/schedule
-- [x] Tests for scheduler service
-- [x] UI: Date/time picker for scheduling (FlagDetail.tsx)
-- [ ] Email notification when schedule executes (future)
-
-### 6.2 Webhooks (COMPLETED)
-- [x] Add `webhooks` and `webhook_deliveries` tables (migration 010)
-- [x] Trigger on: flag.created, flag.updated, flag.toggled, flag.deleted, rule events
-- [x] HMAC signature for webhook verification (X-LiteGate-Signature header)
-- [x] Webhook delivery logs with response status tracking
-- [x] API endpoints for webhook CRUD (handlers/webhook.go)
-- [x] Service for webhook delivery (service/webhook_service.go)
-- [x] Tests for webhook service
-- [x] UI for managing webhooks (pages/Webhooks.tsx)
-- [ ] Slack/Discord webhook templates (future)
-
-### 6.3 Kill Switch
-- [ ] Global "disable all flags" for environment
-- [ ] Per-flag emergency disable (bypasses rules)
-- [ ] Prominent UI button with confirmation
-- [ ] Audit log entry for kill switch activation
+| Task | Status | Notes |
+|------|--------|-------|
+| Kubernetes manifests | TODO | |
+| Helm chart | TODO | |
+| Production configuration guide | TODO | TLS, secrets, scaling |
+| Redis-backed rate limiting | TODO | Current is in-memory only |
+| Health check improvements | TODO | Readiness vs liveness probes |
+| Backup/restore procedures | TODO | |
 
 ---
 
-## Phase 7: Analytics & Insights (Week 7-8)
+## Planned: Developer Experience & Adoption
 
-Understanding flag usage and impact.
+### Documentation (Priority: HIGH)
 
-### 7.1 Flag Analytics
-- [ ] Track flag evaluation counts per flag/environment
-- [ ] Store in time-series (hourly buckets)
-- [ ] API endpoint: `GET /flags/{id}/analytics`
-- [ ] UI: Evaluation graph on flag detail page
+| Task | Status | Notes |
+|------|--------|-------|
+| OpenAPI/Swagger spec | TODO | Use swaggo for auto-generation |
+| Interactive API explorer | TODO | Host at /api/docs |
+| SDK README overhaul | TODO | Each SDK needs comprehensive docs |
+| Migration guide from LaunchDarkly | TODO | |
+| Self-hosting guide | TODO | |
+| Example projects | TODO | React, Node, Python examples |
 
-### 7.2 Stale Flag Detection
-- [ ] Identify flags not evaluated in X days
-- [ ] Identify flags always returning same value
-- [ ] "Stale flags" report page
-- [ ] Suggest flags for cleanup
+### Developer Tools (Priority: MEDIUM)
 
-### 7.3 SDK Health Dashboard
-- [ ] Track SDK connections per environment
-- [ ] Last seen timestamp per SDK instance
-- [ ] Error rate monitoring
-- [ ] UI dashboard for SDK health
+| Task | Status | Notes |
+|------|--------|-------|
+| CLI tool (`litegate`) | TODO | Flag management from terminal |
+| Terraform provider | TODO | Infrastructure as code |
+| GitHub Action | TODO | Flag validation in PRs |
+| VS Code extension | TODO | Flag key autocomplete |
 
----
+### Testing Improvements (Priority: MEDIUM)
 
-## Phase 8: Polish & Production Readiness (Week 8-9)
+| Task | Status | Notes |
+|------|--------|-------|
+| Repository layer tests | TODO | Currently 0% coverage |
+| Frontend unit tests | TODO | Vitest setup exists, needs tests |
+| Coverage reporting in CI | TODO | Add badges, enforce thresholds |
+| Fix flaky E2E tests | TODO | 4 known failing tests |
+| Load/performance testing | TODO | |
 
-Final touches for production deployment.
+### Error Handling (Priority: MEDIUM)
 
-### 8.1 Import/Export
-- [ ] Export flags as JSON
-- [ ] Import flags from JSON
-- [ ] LaunchDarkly format import (stretch goal)
-
-### 8.2 Documentation
-- [ ] API documentation (OpenAPI/Swagger)
-- [ ] SDK documentation with examples
-- [ ] Getting started guide
-- [ ] Self-hosting guide
-
-### 8.3 Production Infrastructure
-- [ ] Redis caching layer for SDK endpoints
-- [ ] Health check improvements (DB, Redis)
-- [ ] Prometheus metrics endpoint
-- [ ] Docker Compose for full stack
-- [ ] Kubernetes Helm chart (optional)
+| Task | Status | Notes |
+|------|--------|-------|
+| Error wrapping with context | TODO | Use `fmt.Errorf("%w")` consistently |
+| Field-level validation errors | TODO | Structured error responses |
+| Fix silent errors in batch evaluation | TODO | Return partial results with errors |
 
 ---
 
-## Phase 9: Future / Enterprise (Post-MVP)
+## Future: Advanced Features
 
-Not needed for initial launch but good to plan for.
+### Analytics & Insights
+- [ ] Flag evaluation time-series (hourly buckets)
+- [ ] Stale flag detection (not evaluated in X days)
+- [ ] Flags always returning same value detection
+- [ ] SDK health dashboard (connections, errors)
+- [ ] A/B testing with statistical significance
 
+### Enterprise Features
 - [ ] SSO/SAML authentication
-- [ ] Approval workflows
+- [ ] SCIM user provisioning
+- [ ] Approval workflows for flag changes
 - [ ] Custom roles and permissions
 - [ ] Multi-region support
-- [ ] A/B testing with metrics integration
-- [ ] Python SDK
-- [ ] Go SDK
+- [ ] Flag dependencies (flag X requires flag Y)
+
+### Platform Expansion
+- [ ] Import/export flags as JSON
+- [ ] LaunchDarkly import format
+- [ ] Kill switch (global disable all flags)
+- [ ] Targeting by IP/geolocation
+- [ ] Gradual rollout automation (auto-increase %)
 - [ ] Mobile SDKs (React Native, Flutter)
+- [ ] Slack/Discord webhook templates
 
 ---
 
-## Milestone Summary
+## Technical Decisions
 
-| Milestone | Phases | Outcome |
-|-----------|--------|---------|
-| **M1: Stable Backend** | 1 | Production-ready API |
-| **M2: Audit & Trust** | 2 | Compliance-ready, debuggable |
-| **M3: Usable Targeting** | 3 | Real rollout capabilities |
-| **M4: Frontend SDK** | 4 | React apps can integrate |
-| **M5: Backend SDK** | 5 | Node.js apps can integrate |
-| **M6: Automation** | 6 | Scheduling, webhooks, kill switch |
-| **M7: Insights** | 7 | Usage analytics, stale detection |
-| **M8: Launch Ready** | 8 | Documentation, import/export |
+### Resolved
+- **Background Jobs**: Goroutines + ticker (simple, no external deps)
+- **Real-time Updates**: SSE for SDK streaming (simpler than WebSockets)
+- **SDK Packaging**: Monorepo (easier cross-SDK consistency)
+- **Caching**: Optional Redis L2, memory-only works for single instance
 
----
-
-## Success Criteria for MVP Launch
-
-- [ ] 2 SDKs working (JS + Node)
-- [ ] Flag scheduling functional
-- [ ] Audit logs viewable in UI
-- [ ] Webhooks working
-- [ ] Documentation complete
-- [ ] Can demo full workflow: create flag → target users → gradual rollout → monitor → cleanup
+### Open
+- **Analytics Storage**: PostgreSQL adequate? Consider TimescaleDB for time-series
+- **Metrics Backend**: Prometheus native or support multiple exporters?
+- **API Versioning**: URL path (/v1/) or header-based?
 
 ---
 
-## Technical Decisions to Make
+## Success Criteria for v1.0
 
-1. **Background Jobs**: Use goroutines + ticker, or external job queue (Redis-based)?
-2. **Real-time Updates**: Polling vs SSE vs WebSocket for SDK updates?
-3. **Analytics Storage**: PostgreSQL time-series, or dedicated (TimescaleDB, ClickHouse)?
-4. **SDK Packaging**: Monorepo or separate repos per SDK?
-5. **Caching**: In-memory only, or Redis required?
+### Must Have
+- [ ] Production deployment documentation
+- [ ] Prometheus metrics endpoint
+- [ ] OpenAPI specification
+- [ ] SDK keys hashed in database
+- [ ] Email verification flow
+- [ ] 80%+ backend test coverage
+
+### Should Have
+- [ ] Kubernetes Helm chart
+- [ ] CLI tool for flag management
+- [ ] Migration guide from competitors
+- [ ] OpenTelemetry tracing
+
+### Nice to Have
+- [ ] Terraform provider
+- [ ] GitHub Action for PR validation
+- [ ] A/B testing support
+
+---
+
+## Contributing
+
+See [CLAUDE.md](./CLAUDE.md) for development setup and architecture details.
+
+Priority areas for contribution:
+1. Prometheus metrics implementation (`internal/plugin/prometheus.go`)
+2. SDK documentation improvements
+3. Kubernetes deployment manifests
+4. Repository layer test coverage

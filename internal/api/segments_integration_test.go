@@ -26,7 +26,7 @@ func TestSegmentsIntegration(t *testing.T) {
 
 	// Data Setup
 	register := func(name, email string) string {
-		body, _ := json.Marshal(map[string]string{"email": email, "password": "password123", "name": name})
+		body, _ := json.Marshal(map[string]string{"email": email, "password": "Password123!", "name": name})
 		resp, err := http.Post(server.URL+"/auth/register", "application/json", bytes.NewReader(body))
 		require.NoError(t, err)
 		var authResp struct {
@@ -71,6 +71,14 @@ func TestSegmentsIntegration(t *testing.T) {
 			stagingEnv = e
 		}
 	}
+
+	// Rotate SDK key to get the raw key (since hashed keys are stored in DB)
+	reqRotate, _ := http.NewRequest("POST", server.URL+"/api/v1/environments/"+stagingEnv.ID.String()+"/rotate-key", nil)
+	reqRotate.Header.Set("Authorization", "Bearer "+token)
+	respRotate, _ := http.DefaultClient.Do(reqRotate)
+	var rotatedEnv domain.Environment
+	json.NewDecoder(respRotate.Body).Decode(&rotatedEnv)
+	stagingEnv.RawSDKKey = rotatedEnv.RawSDKKey
 
 	t.Run("Segment Lifecycle & Usage in Rules", func(t *testing.T) {
 		// 1. Create Segment
@@ -139,7 +147,7 @@ func TestSegmentsIntegration(t *testing.T) {
 			},
 		})
 		reqEvalA, _ := http.NewRequest("POST", server.URL+"/sdk/v1/evaluate", bytes.NewReader(evalBodyA))
-		reqEvalA.Header.Set("X-SDK-Key", stagingEnv.SDKKey)
+		reqEvalA.Header.Set("X-SDK-Key", stagingEnv.RawSDKKey)
 		respEvalA, _ := http.DefaultClient.Do(reqEvalA)
 		var resA map[string]interface{}
 		json.NewDecoder(respEvalA.Body).Decode(&resA)
@@ -161,7 +169,7 @@ func TestSegmentsIntegration(t *testing.T) {
 			},
 		})
 		reqEvalB, _ := http.NewRequest("POST", server.URL+"/sdk/v1/evaluate", bytes.NewReader(evalBodyB))
-		reqEvalB.Header.Set("X-SDK-Key", stagingEnv.SDKKey)
+		reqEvalB.Header.Set("X-SDK-Key", stagingEnv.RawSDKKey)
 		respEvalB, _ := http.DefaultClient.Do(reqEvalB)
 		var resB map[string]interface{}
 		json.NewDecoder(respEvalB.Body).Decode(&resB)

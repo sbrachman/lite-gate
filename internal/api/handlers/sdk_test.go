@@ -21,7 +21,7 @@ func TestSDKHandler_GetAllFlags(t *testing.T) {
 
 	t.Run("Success with Client Key", func(t *testing.T) {
 		mockService := new(mocks.MockEvaluationService)
-		handler := NewSDKHandler(mockService)
+		handler := NewSDKHandler(mockService, nil)
 
 		results := map[string]*domain.FlagEvaluation{
 			"test-flag": {
@@ -55,7 +55,7 @@ func TestSDKHandler_GetAllFlags(t *testing.T) {
 
 	t.Run("Failure with Server Key", func(t *testing.T) {
 		mockService := new(mocks.MockEvaluationService)
-		handler := NewSDKHandler(mockService)
+		handler := NewSDKHandler(mockService, nil)
 
 		req, _ := http.NewRequest("POST", "/sdk/v1/flags", bytes.NewBufferString(`{"key": "user-1"}`))
 
@@ -77,7 +77,7 @@ func TestSDKHandler_GetDefinitions(t *testing.T) {
 
 	t.Run("Success with Server Key", func(t *testing.T) {
 		mockService := new(mocks.MockEvaluationService)
-		handler := NewSDKHandler(mockService)
+		handler := NewSDKHandler(mockService, nil)
 
 		definitions := []interface{}{
 			map[string]interface{}{"key": "flag-1"},
@@ -101,7 +101,7 @@ func TestSDKHandler_GetDefinitions(t *testing.T) {
 
 	t.Run("Failure with Client Key", func(t *testing.T) {
 		mockService := new(mocks.MockEvaluationService)
-		handler := NewSDKHandler(mockService)
+		handler := NewSDKHandler(mockService, nil)
 
 		req, _ := http.NewRequest("GET", "/sdk/v1/definitions", nil)
 

@@ -22,6 +22,7 @@ type AuthHandler struct {
 	userRepo       repository.UserRepository
 	orgRepo        repository.OrganizationRepository
 	frontendURL    string
+	isProduction   bool
 }
 
 func NewAuthHandler(
@@ -31,6 +32,7 @@ func NewAuthHandler(
 	userRepo repository.UserRepository,
 	orgRepo repository.OrganizationRepository,
 	frontendURL string,
+	isProduction bool,
 ) *AuthHandler {
 	return &AuthHandler{
 		googleProvider: googleProvider,
@@ -39,6 +41,7 @@ func NewAuthHandler(
 		userRepo:       userRepo,
 		orgRepo:        orgRepo,
 		frontendURL:    frontendURL,
+		isProduction:   isProduction,
 	}
 }
 
@@ -50,7 +53,8 @@ func (h *AuthHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   300,
 		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProduction,
+		SameSite: http.SameSiteStrictMode,
 	})
 	http.Redirect(w, r, h.googleProvider.GetAuthURL(state), http.StatusTemporaryRedirect)
 }
@@ -67,7 +71,8 @@ func (h *AuthHandler) GitHubLogin(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   300,
 		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProduction,
+		SameSite: http.SameSiteStrictMode,
 	})
 	http.Redirect(w, r, h.githubProvider.GetAuthURL(state), http.StatusTemporaryRedirect)
 }
@@ -167,7 +172,8 @@ func (h *AuthHandler) handleCallback(w http.ResponseWriter, r *http.Request, pro
 		Path:     "/",
 		MaxAge:   86400 * 7, // 7 days
 		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProduction,
+		SameSite: http.SameSiteStrictMode,
 	})
 
 	// Redirect to frontend with token
@@ -181,6 +187,8 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   -1,
 		HttpOnly: true,
+		Secure:   h.isProduction,
+		SameSite: http.SameSiteStrictMode,
 	})
 	response.JSON(w, http.StatusOK, map[string]string{"message": "Logged out"})
 }
@@ -233,7 +241,8 @@ func (h *AuthHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   86400 * 7,
 		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProduction,
+		SameSite: http.SameSiteStrictMode,
 		Expires:  time.Now().Add(7 * 24 * time.Hour),
 	})
 
@@ -312,7 +321,8 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   86400 * 7,
 		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProduction,
+		SameSite: http.SameSiteStrictMode,
 	})
 
 	response.JSON(w, http.StatusCreated, map[string]interface{}{
@@ -369,7 +379,8 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   86400 * 7,
 		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProduction,
+		SameSite: http.SameSiteStrictMode,
 	})
 
 	response.JSON(w, http.StatusOK, map[string]interface{}{

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"time"
 
@@ -15,9 +16,14 @@ type Environment struct {
 	Key       string    `json:"key"`
 	Name      string    `json:"name"`
 	Color     string    `json:"color"`
-	SDKKey    string    `json:"sdkKey"`
-	ClientKey string    `json:"clientKey"`
+	SDKKey    string    `json:"sdkKey"`              // Hashed SDK key (always shown as masked)
+	ClientKey string    `json:"clientKey"`           // Hashed client key (always shown as masked)
 	CreatedAt time.Time `json:"createdAt"`
+
+	// RawSDKKey and RawClientKey are only populated on creation or rotation.
+	// They should only be shown to the user once.
+	RawSDKKey    string `json:"rawSdkKey,omitempty"`
+	RawClientKey string `json:"rawClientKey,omitempty"`
 }
 
 // CreateEnvironmentInput represents input for creating an environment
@@ -48,18 +54,42 @@ func (c CreateEnvironmentInput) Validate() error {
 	return nil
 }
 
-// GenerateSDKKey generates a new SDK key (Server Secret)
-func GenerateSDKKey(envKey string) string {
-	bytes := make([]byte, 24)
-	_, _ = rand.Read(bytes)
-	return "sdk_" + envKey + "_" + hex.EncodeToString(bytes)
+// SDKKeyPair represents a raw key and its hash.
+// The raw key should only be shown once to the user.
+type SDKKeyPair struct {
+	Raw    string // The original key (show only once)
+	Hashed string // SHA-256 hash of the key (stored in database)
 }
 
-// GenerateClientKey generates a new client-side publishable key
-func GenerateClientKey(envKey string) string {
+// HashSDKKey creates a SHA-256 hash of an SDK key.
+// Used for secure storage and lookup of SDK keys.
+func HashSDKKey(key string) string {
+	hash := sha256.Sum256([]byte(key))
+	return hex.EncodeToString(hash[:])
+}
+
+// GenerateSDKKey generates a new SDK key (Server Secret).
+// Returns both the raw key (to show to user once) and the hash (to store).
+func GenerateSDKKey(envKey string) SDKKeyPair {
 	bytes := make([]byte, 24)
 	_, _ = rand.Read(bytes)
-	return "pk_" + envKey + "_" + hex.EncodeToString(bytes)
+	rawKey := "sdk_" + envKey + "_" + hex.EncodeToString(bytes)
+	return SDKKeyPair{
+		Raw:    rawKey,
+		Hashed: HashSDKKey(rawKey),
+	}
+}
+
+// GenerateClientKey generates a new client-side publishable key.
+// Returns both the raw key (to show to user once) and the hash (to store).
+func GenerateClientKey(envKey string) SDKKeyPair {
+	bytes := make([]byte, 24)
+	_, _ = rand.Read(bytes)
+	rawKey := "pk_" + envKey + "_" + hex.EncodeToString(bytes)
+	return SDKKeyPair{
+		Raw:    rawKey,
+		Hashed: HashSDKKey(rawKey),
+	}
 }
 
 // DefaultEnvironments returns the default environments for a new project

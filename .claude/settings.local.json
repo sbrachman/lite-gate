@@ -21,7 +21,9 @@
       "Bash(git -C /Users/szymon/IdeaProjects/lite-gate log --oneline)",
       "Bash(docker compose:*)",
       "Bash(DATABASE_URL=\"postgresql://litegate:litegate@localhost:5432/litegate?sslmode=disable\" make migrate-up:*)",
-      "Bash(npm run test:e2e:*)"
+      "Bash(npm run test:e2e:*)",
+      "Bash(xargs ls:*)",
+      "Bash(git -C /Users/szymon/IdeaProjects/lite-gate log --oneline -10)"
     ]
   }
 }

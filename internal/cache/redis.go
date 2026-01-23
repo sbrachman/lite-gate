@@ -265,3 +265,9 @@ func (c *RedisCache) Keys(ctx context.Context, pattern string) ([]string, error)
 
 	return allKeys, nil
 }
+
+// Client returns the underlying Redis client.
+// Useful for sharing the client with other components like rate limiters.
+func (c *RedisCache) Client() *redis.Client {
+	return c.client
+}

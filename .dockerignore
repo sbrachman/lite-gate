@@ -1,0 +1,54 @@
+# Git
+.git
+.gitignore
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+
+# Build artifacts
+bin/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test files
+*_test.go
+**/*_test.go
+testdata/
+
+# Documentation
+*.md
+docs/
+
+# UI (separate build)
+ui/
+frontend/
+
+# SDKs (separate packages)
+sdks/
+pkg/sdk/
+
+# Development files
+.env
+.env.*
+*.log
+tmp/
+
+# Docker
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+.travis.yml
+
+# Miscellaneous
+Makefile
+LICENSE
+CLAUDE.md
