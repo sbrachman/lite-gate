@@ -1,0 +1,65 @@
+name: Load Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  load-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install k6
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update
+          sudo apt-get install k6
+
+      - name: Start Services
+        run: docker compose up -d --build
+        
+      - name: Wait for Services
+        run: |
+          timeout 60 sh -c 'until curl -s http://localhost:8080/health/ready; do sleep 2; done'
+          
+      - name: Run Migrations
+        run: |
+          docker run --rm -v $(pwd)/migrations:/migrations --network host migrate/migrate \
+            -path=/migrations/ -database "postgres://litegate:litegate@localhost:5432/litegate?sslmode=disable" up
+          
+      - name: Seed Data
+        id: seed
+        run: |
+          chmod +x ./load-tests/seed-data.sh
+          # Pipe to tee to see output in logs while capturing to file
+          set -o pipefail
+          ./load-tests/seed-data.sh | tee seed_output.txt
+          
+          # Extract SDK Key from the captured file
+          SDK_KEY=$(grep "SDK Key:" seed_output.txt | tail -n 1 | awk '{print $3}')
+          echo "SDK_KEY=$SDK_KEY" >> $GITHUB_ENV
+          
+      - name: Run K6 Load Test
+        run: |
+          mkdir -p load-tests/results
+          k6 run load-tests/sdk-evaluation.js --vus 10 --duration 30s
+        env:
+          BASE_URL: http://localhost:8080
+          SDK_KEY: ${{ env.SDK_KEY }}
+          
+      - name: Stop Services
+        if: always()
+        run: docker compose down
+        
+      - name: Upload K6 Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-load-test-report
+          path: load-tests/results/summary.html

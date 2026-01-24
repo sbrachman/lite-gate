@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/litegate/lite-gate/internal/domain"
+	"github.com/litegate/lite-gate/internal/repository"
 )
 
 type UserRepository struct {
@@ -18,9 +19,18 @@ func NewUserRepository(db *DB) *UserRepository {
 	return &UserRepository{db: db}
 }
 
+func (r *UserRepository) WithTransaction(tx repository.DBExecutor) repository.UserRepository {
+	return &UserRepository{
+		db: &DB{
+			Pool:     r.db.Pool,
+			Executor: tx,
+		},
+	}
+}
+
 func (r *UserRepository) Create(ctx context.Context, input domain.CreateUserInput) (*domain.User, error) {
 	var user domain.User
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		INSERT INTO users (email, name, avatar_url, provider, provider_id)
 		VALUES ($1, $2, $3, $4, $5)
 		RETURNING id, email, name, avatar_url, provider, provider_id, created_at, last_login_at
@@ -42,7 +52,7 @@ func (r *UserRepository) Create(ctx context.Context, input domain.CreateUserInpu
 
 func (r *UserRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.User, error) {
 	var user domain.User
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		SELECT id, email, name, avatar_url, provider, provider_id, created_at, last_login_at
 		FROM users
 		WHERE id = $1
@@ -67,7 +77,7 @@ func (r *UserRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Use
 
 func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*domain.User, error) {
 	var user domain.User
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		SELECT id, email, name, avatar_url, provider, provider_id, created_at, last_login_at
 		FROM users
 		WHERE email = $1
@@ -92,7 +102,7 @@ func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*domain.
 
 func (r *UserRepository) GetByProvider(ctx context.Context, provider, providerID string) (*domain.User, error) {
 	var user domain.User
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		SELECT id, email, name, avatar_url, provider, provider_id, created_at, last_login_at
 		FROM users
 		WHERE provider = $1 AND provider_id = $2
@@ -134,7 +144,7 @@ func (r *UserRepository) Update(ctx context.Context, id uuid.UUID, input domain.
 	query += fmt.Sprintf(" WHERE id = $%d", argNum)
 	args = append(args, id)
 
-	_, err := r.db.Pool.Exec(ctx, query, args...)
+	_, err := r.db.Executor.Exec(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +153,7 @@ func (r *UserRepository) Update(ctx context.Context, id uuid.UUID, input domain.
 }
 
 func (r *UserRepository) UpdateLastLogin(ctx context.Context, id uuid.UUID) error {
-	_, err := r.db.Pool.Exec(ctx, `
+	_, err := r.db.Executor.Exec(ctx, `
 		UPDATE users SET last_login_at = NOW() WHERE id = $1
 	`, id)
 	return err
@@ -153,7 +163,7 @@ func (r *UserRepository) UpdateLastLogin(ctx context.Context, id uuid.UUID) erro
 func (r *UserRepository) GetByEmailWithPassword(ctx context.Context, email string) (*domain.User, error) {
 	var user domain.User
 	var passwordHash *string
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		SELECT id, email, name, avatar_url, provider, provider_id, password_hash, created_at, last_login_at
 		FROM users
 		WHERE email = $1
@@ -182,7 +192,7 @@ func (r *UserRepository) GetByEmailWithPassword(ctx context.Context, email strin
 func (r *UserRepository) CreateWithPassword(ctx context.Context, email, name, passwordHash string) (*domain.User, error) {
 	var user domain.User
 	var provider *string
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		INSERT INTO users (email, name, password_hash, provider)
 		VALUES ($1, $2, $3, 'email')
 		RETURNING id, email, name, avatar_url, provider, created_at, last_login_at

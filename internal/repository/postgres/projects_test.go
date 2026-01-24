@@ -107,7 +107,8 @@ func TestEnvironmentRepository_CRUD(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, created.ID, found.ID)
 
-		foundBySDK, err := repo.GetBySDKKey(ctx, created.SDKKey)
+		// Use the raw SDK key for lookup (the hashed key is stored in created.SDKKey)
+		foundBySDK, err := repo.GetBySDKKey(ctx, created.RawSDKKey)
 		require.NoError(t, err)
 		assert.Equal(t, created.ID, foundBySDK.ID)
 	})
@@ -127,7 +128,9 @@ func TestEnvironmentRepository_CRUD(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotEqual(t, oldKey, rotated.SDKKey)
 
-		found, _ := repo.GetBySDKKey(ctx, rotated.SDKKey)
+		// Use the raw SDK key for lookup
+		found, err := repo.GetBySDKKey(ctx, rotated.RawSDKKey)
+		require.NoError(t, err)
 		assert.Equal(t, rotated.ID, found.ID)
 	})
 

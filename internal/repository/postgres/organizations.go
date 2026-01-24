@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/litegate/lite-gate/internal/domain"
+	"github.com/litegate/lite-gate/internal/repository"
 )
 
 // OrganizationRepository implements the OrganizationRepository interface
@@ -20,10 +21,19 @@ func NewOrganizationRepository(db *DB) *OrganizationRepository {
 	return &OrganizationRepository{db: db}
 }
 
+func (r *OrganizationRepository) WithTransaction(tx repository.DBExecutor) repository.OrganizationRepository {
+	return &OrganizationRepository{
+		db: &DB{
+			Pool:     r.db.Pool,
+			Executor: tx,
+		},
+	}
+}
+
 // Create creates a new organization
 func (r *OrganizationRepository) Create(ctx context.Context, input domain.CreateOrganizationInput) (*domain.Organization, error) {
 	var org domain.Organization
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		INSERT INTO organizations (name, slug, is_personal)
 		VALUES ($1, $2, $3)
 		RETURNING id, name, slug, is_personal, created_at, updated_at
@@ -40,7 +50,7 @@ func (r *OrganizationRepository) Create(ctx context.Context, input domain.Create
 // GetByID retrieves an organization by ID
 func (r *OrganizationRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Organization, error) {
 	var org domain.Organization
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		SELECT id, name, slug, is_personal, created_at, updated_at
 		FROM organizations WHERE id = $1
 	`, id).Scan(&org.ID, &org.Name, &org.Slug, &org.IsPersonal, &org.CreatedAt, &org.UpdatedAt)
@@ -57,7 +67,7 @@ func (r *OrganizationRepository) GetByID(ctx context.Context, id uuid.UUID) (*do
 // GetBySlug retrieves an organization by slug
 func (r *OrganizationRepository) GetBySlug(ctx context.Context, slug string) (*domain.Organization, error) {
 	var org domain.Organization
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		SELECT id, name, slug, is_personal, created_at, updated_at
 		FROM organizations WHERE slug = $1
 	`, slug).Scan(&org.ID, &org.Name, &org.Slug, &org.IsPersonal, &org.CreatedAt, &org.UpdatedAt)
@@ -73,7 +83,7 @@ func (r *OrganizationRepository) GetBySlug(ctx context.Context, slug string) (*d
 
 // ListByUser lists all organizations for a user
 func (r *OrganizationRepository) ListByUser(ctx context.Context, userID uuid.UUID) ([]domain.Organization, error) {
-	rows, err := r.db.Pool.Query(ctx, `
+	rows, err := r.db.Executor.Query(ctx, `
 		SELECT o.id, o.name, o.slug, o.is_personal, o.created_at, o.updated_at
 		FROM organizations o
 		INNER JOIN organization_members om ON o.id = om.organization_id
@@ -117,7 +127,7 @@ func (r *OrganizationRepository) Update(ctx context.Context, id uuid.UUID, input
 	args = append(args, id)
 
 	var org domain.Organization
-	err := r.db.Pool.QueryRow(ctx, query, args...).Scan(
+	err := r.db.Executor.QueryRow(ctx, query, args...).Scan(
 		&org.ID, &org.Name, &org.Slug, &org.IsPersonal, &org.CreatedAt, &org.UpdatedAt,
 	)
 	if err != nil {
@@ -131,7 +141,7 @@ func (r *OrganizationRepository) Update(ctx context.Context, id uuid.UUID, input
 
 // Delete deletes an organization
 func (r *OrganizationRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	result, err := r.db.Pool.Exec(ctx, "DELETE FROM organizations WHERE id = $1", id)
+	result, err := r.db.Executor.Exec(ctx, "DELETE FROM organizations WHERE id = $1", id)
 	if err != nil {
 		return err
 	}
@@ -144,7 +154,7 @@ func (r *OrganizationRepository) Delete(ctx context.Context, id uuid.UUID) error
 // AddMember adds a member to an organization
 func (r *OrganizationRepository) AddMember(ctx context.Context, orgID uuid.UUID, input domain.AddOrganizationMemberInput) (*domain.OrganizationMember, error) {
 	var member domain.OrganizationMember
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		INSERT INTO organization_members (organization_id, user_id, role)
 		VALUES ($1, $2, $3)
 		RETURNING id, organization_id, user_id, role, created_at
@@ -160,7 +170,7 @@ func (r *OrganizationRepository) AddMember(ctx context.Context, orgID uuid.UUID,
 // GetMember gets a member from an organization
 func (r *OrganizationRepository) GetMember(ctx context.Context, orgID, userID uuid.UUID) (*domain.OrganizationMember, error) {
 	var member domain.OrganizationMember
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		SELECT id, organization_id, user_id, role, created_at
 		FROM organization_members
 		WHERE organization_id = $1 AND user_id = $2
@@ -177,7 +187,7 @@ func (r *OrganizationRepository) GetMember(ctx context.Context, orgID, userID uu
 
 // ListMembers lists all members of an organization
 func (r *OrganizationRepository) ListMembers(ctx context.Context, orgID uuid.UUID) ([]domain.OrganizationMember, error) {
-	rows, err := r.db.Pool.Query(ctx, `
+	rows, err := r.db.Executor.Query(ctx, `
 		SELECT om.id, om.organization_id, om.user_id, om.role, om.created_at,
 		       u.id, u.email, u.name, u.avatar_url, u.provider, u.created_at, u.last_login_at
 		FROM organization_members om
@@ -208,7 +218,7 @@ func (r *OrganizationRepository) ListMembers(ctx context.Context, orgID uuid.UUI
 
 // UpdateMemberRole updates a member's role in an organization
 func (r *OrganizationRepository) UpdateMemberRole(ctx context.Context, orgID, userID uuid.UUID, role domain.OrganizationRole) error {
-	result, err := r.db.Pool.Exec(ctx, `
+	result, err := r.db.Executor.Exec(ctx, `
 		UPDATE organization_members
 		SET role = $1
 		WHERE organization_id = $2 AND user_id = $3
@@ -226,7 +236,7 @@ func (r *OrganizationRepository) UpdateMemberRole(ctx context.Context, orgID, us
 func (r *OrganizationRepository) RemoveMember(ctx context.Context, orgID, userID uuid.UUID) error {
 	// Check if this is the last owner
 	var ownerCount int
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		SELECT COUNT(*) FROM organization_members
 		WHERE organization_id = $1 AND role = 'owner'
 	`, orgID).Scan(&ownerCount)
@@ -236,7 +246,7 @@ func (r *OrganizationRepository) RemoveMember(ctx context.Context, orgID, userID
 
 	// Check if the user being removed is an owner
 	var userRole domain.OrganizationRole
-	err = r.db.Pool.QueryRow(ctx, `
+	err = r.db.Executor.QueryRow(ctx, `
 		SELECT role FROM organization_members
 		WHERE organization_id = $1 AND user_id = $2
 	`, orgID, userID).Scan(&userRole)
@@ -251,7 +261,7 @@ func (r *OrganizationRepository) RemoveMember(ctx context.Context, orgID, userID
 		return domain.ErrCannotRemoveLastOwner
 	}
 
-	result, err := r.db.Pool.Exec(ctx, `
+	result, err := r.db.Executor.Exec(ctx, `
 		DELETE FROM organization_members
 		WHERE organization_id = $1 AND user_id = $2
 	`, orgID, userID)
@@ -267,7 +277,7 @@ func (r *OrganizationRepository) RemoveMember(ctx context.Context, orgID, userID
 // GetUserRole gets a user's role in an organization
 func (r *OrganizationRepository) GetUserRole(ctx context.Context, orgID, userID uuid.UUID) (*domain.OrganizationRole, error) {
 	var role domain.OrganizationRole
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		SELECT role FROM organization_members
 		WHERE organization_id = $1 AND user_id = $2
 	`, orgID, userID).Scan(&role)

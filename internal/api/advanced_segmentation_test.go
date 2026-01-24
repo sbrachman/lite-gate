@@ -27,7 +27,7 @@ func TestAdvancedSegmentationIntegration(t *testing.T) {
 	// 1. Setup: Register, Project, Env
 	register := func(name, email string) string {
 		body, _ := json.Marshal(map[string]string{
-			"email": email, "password": "password123", "name": name,
+			"email": email, "password": "Password123!", "name": name,
 		})
 		resp, err := http.Post(server.URL+"/auth/register", "application/json", bytes.NewReader(body))
 		require.NoError(t, err)
@@ -79,6 +79,17 @@ func TestAdvancedSegmentationIntegration(t *testing.T) {
 		json.NewDecoder(resp.Body).Decode(&envs)
 		return envs
 	}
+
+	rotateSDKKey := func(envID uuid.UUID) string {
+		req, _ := http.NewRequest("POST", server.URL+"/api/v1/environments/"+envID.String()+"/rotate-key", nil)
+		authHeaders(req)
+		resp, _ := http.DefaultClient.Do(req)
+		defer resp.Body.Close()
+		var env domain.Environment
+		json.NewDecoder(resp.Body).Decode(&env)
+		return env.RawSDKKey
+	}
+
 	envs := getEnvs()
 	var devEnv domain.Environment
 	for _, e := range envs {
@@ -86,6 +97,7 @@ func TestAdvancedSegmentationIntegration(t *testing.T) {
 			devEnv = e
 		}
 	}
+	devEnvRawSDKKey := rotateSDKKey(devEnv.ID)
 
 	// 2. Create Segment "Beta Testers"
 	// Rule 1: user.email endsWith "@beta.com"
@@ -153,7 +165,7 @@ func TestAdvancedSegmentationIntegration(t *testing.T) {
 			},
 		})
 		req, _ := http.NewRequest("POST", server.URL+"/sdk/v1/evaluate", bytes.NewReader(evalBody))
-		req.Header.Set("X-SDK-Key", devEnv.SDKKey)
+		req.Header.Set("X-SDK-Key", devEnvRawSDKKey)
 		resp, _ := http.DefaultClient.Do(req)
 		defer resp.Body.Close()
 		var res domain.FlagEvaluation

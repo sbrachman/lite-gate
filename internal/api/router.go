@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/litegate/lite-gate/internal/api/handlers"
 	"github.com/litegate/lite-gate/internal/api/middleware"
 	"github.com/litegate/lite-gate/internal/api/response"
@@ -17,13 +18,17 @@ import (
 	"github.com/litegate/lite-gate/internal/events"
 	"github.com/litegate/lite-gate/internal/repository/postgres"
 	"github.com/litegate/lite-gate/internal/service"
+	"github.com/redis/go-redis/v9"
 )
 
 // Dependencies holds all the dependencies needed by the router.
 type Dependencies struct {
-	Repos    *postgres.Repositories
-	Cache    cache.Cache
-	EventBus events.Bus
+	Repos       *postgres.Repositories
+	Cache       cache.Cache
+	RedisCache  *cache.RedisCache // Optional, for health checks
+	RedisClient *redis.Client     // Optional, for Redis rate limiting
+	EventBus    events.Bus
+	DBPool      interface{ Ping(context.Context) error } // For health checks
 }
 
 // NewRouter creates and configures the HTTP router (backward compatible).
@@ -36,9 +41,21 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	repos := deps.Repos
 	r := chi.NewRouter()
 
-	// Rate limiters
-	apiRateLimiter := middleware.NewRateLimiter(1000, time.Minute) // 1000 req/min for API
-	sdkRateLimiter := middleware.NewRateLimiter(1000, time.Minute) // 1000 req/min for SDK
+	// Rate limiters - use Redis if available, otherwise in-memory
+	var apiRateLimiter *middleware.RateLimiter
+	var sdkRateLimiter *middleware.RateLimiter
+	var apiRedisRateLimiter *middleware.RedisRateLimiter
+	var sdkRedisRateLimiter *middleware.RedisRateLimiter
+
+	if cfg.RateLimit.Enabled {
+		if deps.RedisClient != nil {
+			apiRedisRateLimiter = middleware.NewRedisRateLimiter(deps.RedisClient, cfg.RateLimit.APIRequestsPerMin, time.Minute, "api")
+			sdkRedisRateLimiter = middleware.NewRedisRateLimiter(deps.RedisClient, cfg.RateLimit.SDKRequestsPerMin, time.Minute, "sdk")
+		} else {
+			apiRateLimiter = middleware.NewRateLimiter(cfg.RateLimit.APIRequestsPerMin, time.Minute)
+			sdkRateLimiter = middleware.NewRateLimiter(cfg.RateLimit.SDKRequestsPerMin, time.Minute)
+		}
+	}
 
 	// Global middleware
 	r.Use(chimiddleware.RealIP)
@@ -116,6 +133,7 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	flagVersionService := service.NewFlagVersionService(repos.FlagVersions, repos.Flags, auditService)
 	schedulerService := service.NewSchedulerService(repos.ScheduledChanges, repos.Flags, auditService)
 	webhookService := service.NewWebhookService(repos.Webhooks)
+	analyticsService := service.NewAnalyticsService(repos.Analytics)
 
 	// Handlers
 	authHandler := handlers.NewAuthHandler(
@@ -125,7 +143,9 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 		jwtManager,
 		repos.Users,
 		repos.Organizations,
+		repos.DB,
 		cfg.FrontendURL,
+		cfg.IsProduction(),
 	)
 	orgHandler := handlers.NewOrganizationHandler(repos.Organizations, repos.Permissions, auditService)
 	projectHandler := handlers.NewProjectHandler(repos.Projects, repos.Environments, auditService)
@@ -135,16 +155,25 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	segmentHandler := handlers.NewSegmentHandler(repos.Segments, auditService, evalService)
 	auditHandler := handlers.NewAuditHandler(repos.AuditLogs)
 
-	sdkHandler := handlers.NewSDKHandler(evalService)
+	sdkHandler := handlers.NewSDKHandler(evalService, analyticsService)
 	streamingHandler := handlers.NewStreamingHandler(deps.EventBus)
 	flagVersionHandler := handlers.NewFlagVersionHandler(flagVersionService)
 	scheduleHandler := handlers.NewScheduleHandler(schedulerService)
 	webhookHandler := handlers.NewWebhookHandler(webhookService)
+	analyticsHandler := handlers.NewAnalyticsHandler(analyticsService)
 
-	// Health check
+	// Health checks
+	var dbPool *pgxpool.Pool
+	if pool, ok := deps.DBPool.(*pgxpool.Pool); ok {
+		dbPool = pool
+	}
+	healthHandler := handlers.NewHealthHandler(dbPool, deps.RedisCache)
+
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		response.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
+	r.Get("/health/live", healthHandler.Live)
+	r.Get("/health/ready", healthHandler.Ready)
 
 	// Auth routes (public)
 	r.Route("/auth", func(r chi.Router) {
@@ -173,7 +202,13 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(middleware.AuthMiddleware(jwtManager))
 		r.Use(middleware.RequireJSON)
-		r.Use(middleware.RateLimitMiddleware(apiRateLimiter))
+		if cfg.RateLimit.Enabled {
+			if apiRedisRateLimiter != nil {
+				r.Use(middleware.RedisRateLimitMiddleware(apiRedisRateLimiter))
+			} else {
+				r.Use(middleware.RateLimitMiddleware(apiRateLimiter))
+			}
+		}
 
 		// Organizations
 		r.Route("/organizations", func(r chi.Router) {
@@ -228,6 +263,10 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 				// Webhooks under project
 				r.Get("/webhooks", webhookHandler.ListWebhooks)
 				r.Post("/webhooks", webhookHandler.CreateWebhook)
+
+				// Analytics for project
+				r.Get("/analytics", analyticsHandler.GetProjectSummary)
+				r.Get("/analytics/top-flags", analyticsHandler.GetTopFlags)
 			})
 		})
 
@@ -274,6 +313,11 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 				// Audit logs for flag
 				r.Get("/audit", auditHandler.ListByFlag)
 
+				// Analytics for flag
+				r.Get("/analytics", analyticsHandler.GetFlagStats)
+				r.Get("/analytics/timeseries", analyticsHandler.GetFlagTimeSeries)
+				r.Get("/analytics/evaluations", analyticsHandler.GetRecentEvaluations)
+
 				// Evaluate flag (Playground)
 				r.Post("/evaluate/{envId}", flagHandler.Evaluate)
 			})
@@ -319,7 +363,13 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	// SDK routes (authenticated with SDK key)
 	r.Route("/sdk/v1", func(r chi.Router) {
 		r.Use(middleware.SDKAuthMiddleware(repos.Environments))
-		r.Use(middleware.SDKRateLimitMiddleware(sdkRateLimiter))
+		if cfg.RateLimit.Enabled {
+			if sdkRedisRateLimiter != nil {
+				r.Use(middleware.SDKRedisRateLimitMiddleware(sdkRedisRateLimiter))
+			} else {
+				r.Use(middleware.SDKRateLimitMiddleware(sdkRateLimiter))
+			}
+		}
 
 		r.Get("/definitions", sdkHandler.GetDefinitions)
 		r.Post("/flags", sdkHandler.GetAllFlags)

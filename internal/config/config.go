@@ -26,6 +26,17 @@ type Config struct {
 
 	// Redis configuration (optional)
 	Redis RedisConfig
+
+	// Rate Limit configuration
+	RateLimit RateLimitConfig
+
+	// Analytics configuration
+	Analytics AnalyticsConfig
+}
+
+// AnalyticsConfig holds analytics retention configuration.
+type AnalyticsConfig struct {
+	RetentionDays int
 }
 
 // CacheConfig holds cache configuration.
@@ -42,6 +53,12 @@ type RedisConfig struct {
 	Addr     string
 	Password string
 	DB       int
+}
+
+type RateLimitConfig struct {
+	Enabled           bool
+	APIRequestsPerMin int
+	SDKRequestsPerMin int
 }
 
 type GoogleOAuth struct {
@@ -82,6 +99,12 @@ func Load() (*Config, error) {
 	redisEnabled := getEnvBool("REDIS_ENABLED", false)
 	redisDB, _ := strconv.Atoi(getEnv("REDIS_DB", "0"))
 
+	rateLimitEnabled := getEnvBool("RATE_LIMIT_ENABLED", true)
+	apiRateLimit, _ := strconv.Atoi(getEnv("RATE_LIMIT_API_RPM", "1000"))
+	sdkRateLimit, _ := strconv.Atoi(getEnv("RATE_LIMIT_SDK_RPM", "1000"))
+
+	analyticsRetention, _ := strconv.Atoi(getEnv("ANALYTICS_RETENTION_DAYS", "30"))
+
 	return &Config{
 		Port:        port,
 		Env:         env,
@@ -119,8 +142,15 @@ func Load() (*Config, error) {
 			Password: getEnv("REDIS_PASSWORD", ""),
 			DB:       redisDB,
 		},
+		RateLimit: RateLimitConfig{
+			Enabled:           rateLimitEnabled,
+			APIRequestsPerMin: apiRateLimit,
+			SDKRequestsPerMin: sdkRateLimit,
+		},
+		Analytics: AnalyticsConfig{
+			RetentionDays: analyticsRetention,
+		},
 	}, nil
-
 }
 
 func getEnvBool(key string, defaultValue bool) bool {

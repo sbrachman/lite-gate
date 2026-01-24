@@ -27,7 +27,7 @@ func TestFeatureLaunchLifecycleIntegration(t *testing.T) {
 	// Helper: Register User
 	register := func(name, email string) string {
 		body, _ := json.Marshal(map[string]string{
-			"email": email, "password": "password123", "name": name,
+			"email": email, "password": "Password123!", "name": name,
 		})
 		resp, err := http.Post(server.URL+"/auth/register", "application/json", bytes.NewReader(body))
 		require.NoError(t, err)
@@ -89,6 +89,19 @@ func TestFeatureLaunchLifecycleIntegration(t *testing.T) {
 	}
 	require.NotEqual(t, uuid.Nil, stagingEnv.ID)
 	require.NotEqual(t, uuid.Nil, prodEnv.ID)
+
+	// Helper: Rotate SDK key to get raw key
+	rotateSDKKey := func(envID uuid.UUID) string {
+		req, _ := http.NewRequest("POST", server.URL+"/api/v1/environments/"+envID.String()+"/rotate-key", nil)
+		authHeaders(req)
+		resp, _ := http.DefaultClient.Do(req)
+		defer resp.Body.Close()
+		var env domain.Environment
+		json.NewDecoder(resp.Body).Decode(&env)
+		return env.RawSDKKey
+	}
+	stagingRawSDKKey := rotateSDKKey(stagingEnv.ID)
+	prodRawSDKKey := rotateSDKKey(prodEnv.ID)
 
 	// 5. Create Boolean Flag "new-checkout-flow"
 	// Default value is FALSE
@@ -156,7 +169,7 @@ func TestFeatureLaunchLifecycleIntegration(t *testing.T) {
 		},
 	})
 	reqEval1, _ := http.NewRequest("POST", server.URL+"/sdk/v1/evaluate", bytes.NewReader(evalStagingMatch))
-	reqEval1.Header.Set("X-SDK-Key", stagingEnv.SDKKey)
+	reqEval1.Header.Set("X-SDK-Key", stagingRawSDKKey)
 	respEval1, _ := http.DefaultClient.Do(reqEval1)
 	var res1 domain.FlagEvaluation
 	json.NewDecoder(respEval1.Body).Decode(&res1)
@@ -178,7 +191,7 @@ func TestFeatureLaunchLifecycleIntegration(t *testing.T) {
 		},
 	})
 	reqEval2, _ := http.NewRequest("POST", server.URL+"/sdk/v1/evaluate", bytes.NewReader(evalStagingNoMatch))
-	reqEval2.Header.Set("X-SDK-Key", stagingEnv.SDKKey)
+	reqEval2.Header.Set("X-SDK-Key", stagingRawSDKKey)
 	respEval2, _ := http.DefaultClient.Do(reqEval2)
 	var res2 domain.FlagEvaluation
 	json.NewDecoder(respEval2.Body).Decode(&res2)
@@ -200,7 +213,7 @@ func TestFeatureLaunchLifecycleIntegration(t *testing.T) {
 		},
 	})
 	reqEval3, _ := http.NewRequest("POST", server.URL+"/sdk/v1/evaluate", bytes.NewReader(evalProd))
-	reqEval3.Header.Set("X-SDK-Key", prodEnv.SDKKey)
+	reqEval3.Header.Set("X-SDK-Key", prodRawSDKKey)
 	respEval3, _ := http.DefaultClient.Do(reqEval3)
 	var res3 domain.FlagEvaluation
 	json.NewDecoder(respEval3.Body).Decode(&res3)

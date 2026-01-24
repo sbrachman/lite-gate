@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litegate-config
+  namespace: litegate
+  labels:
+    app.kubernetes.io/name: litegate
+    app.kubernetes.io/component: config
+data:
+  # Server configuration
+  PORT: "8080"
+  ENV: "production"
+  LOG_LEVEL: "info"
+  LOG_FORMAT: "json"
+
+  # Cache configuration
+  CACHE_ENABLED: "true"
+  CACHE_TTL_SECONDS: "300"
+  CACHE_MAX_ITEMS: "10000"
+  CACHE_CLEANUP_SECONDS: "60"
+
+  # Redis configuration (if using Redis)
+  REDIS_ENABLED: "true"
+  REDIS_DB: "0"

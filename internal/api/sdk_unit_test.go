@@ -25,7 +25,7 @@ func TestSDKIntegration(t *testing.T) {
 	segmentRepo := new(mocks.MockSegmentRepository)
 
 	evalService := service.NewEvaluationService(flagRepo, ruleRepo, segmentRepo)
-	sdkHandler := handlers.NewSDKHandler(evalService)
+	sdkHandler := handlers.NewSDKHandler(evalService, nil)
 
 	r := chi.NewRouter()
 	r.Route("/sdk/v1", func(r chi.Router) {

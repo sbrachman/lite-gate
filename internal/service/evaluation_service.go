@@ -122,6 +122,7 @@ func (s *EvaluationService) evaluateFlagInternal(
 	evalCtx *evaluation.EvaluationContext,
 ) (*domain.FlagEvaluation, error) {
 	result := &domain.FlagEvaluation{
+		FlagID:  flag.ID,
 		FlagKey: flag.Key,
 		Value:   flag.DefaultValue,
 		Reason:  "default",

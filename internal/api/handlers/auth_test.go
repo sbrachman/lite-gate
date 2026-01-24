@@ -21,13 +21,13 @@ func TestAuthHandler_Register(t *testing.T) {
 	mockOrgRepo := &mocks.MockOrganizationRepository{}
 	jwtManager := auth.NewJWTManager("secret", time.Hour)
 
-	h := NewAuthHandler(nil, nil, nil, jwtManager, mockUserRepo, mockOrgRepo, "http://localhost:3000")
+	h := NewAuthHandler(nil, nil, nil, jwtManager, mockUserRepo, mockOrgRepo, &mocks.MockTransactor{}, "http://localhost:3000", false)
 
 	t.Run("Success", func(t *testing.T) {
 		input := domain.RegisterInput{
 			Email:    "new@example.com",
 			Name:     "New User",
-			Password: "password123",
+			Password: "Password123!", // Must meet complexity requirements
 		}
 
 		mockUserRepo.GetByEmailFunc = func(ctx context.Context, email string) (*domain.User, error) {
@@ -64,7 +64,7 @@ func TestAuthHandler_Register(t *testing.T) {
 		input := domain.RegisterInput{
 			Email:    "existing@example.com",
 			Name:     "Existing User",
-			Password: "password123",
+			Password: "Password123!", // Must meet complexity requirements
 		}
 
 		mockUserRepo.GetByEmailFunc = func(ctx context.Context, email string) (*domain.User, error) {
@@ -85,12 +85,13 @@ func TestAuthHandler_Register(t *testing.T) {
 
 func TestAuthHandler_Login(t *testing.T) {
 	mockUserRepo := &mocks.MockUserRepository{}
+	mockOrgRepo := &mocks.MockOrganizationRepository{}
 	jwtManager := auth.NewJWTManager("secret", time.Hour)
 
-	h := NewAuthHandler(nil, nil, nil, jwtManager, mockUserRepo, nil, "http://localhost:3000")
+	h := NewAuthHandler(nil, nil, nil, jwtManager, mockUserRepo, mockOrgRepo, nil, "http://localhost:3000", false)
 
 	// Pre-hash a password
-	password := "password123"
+	password := "Password123!"
 	hashed, _ := auth.HashPassword(password)
 
 	t.Run("Success", func(t *testing.T) {

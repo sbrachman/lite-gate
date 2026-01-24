@@ -36,7 +36,7 @@ func (r *AuditLogRepository) Create(ctx context.Context, input domain.CreateAudi
 	}
 
 	var audit domain.AuditLog
-	err = r.db.Pool.QueryRow(ctx, `
+	err = r.db.Executor.QueryRow(ctx, `
 		INSERT INTO audit_logs (project_id, user_id, action, entity_type, entity_id, entity_name, changes, metadata)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id, project_id, user_id, action, entity_type, entity_id, entity_name, changes, metadata, created_at
@@ -59,7 +59,7 @@ func (r *AuditLogRepository) Create(ctx context.Context, input domain.CreateAudi
 }
 
 func (r *AuditLogRepository) ListByEntity(ctx context.Context, entityType domain.AuditEntityType, entityID uuid.UUID, limit int) ([]domain.AuditLog, error) {
-	rows, err := r.db.Pool.Query(ctx, `
+	rows, err := r.db.Executor.Query(ctx, `
 		SELECT
 			al.id, al.project_id, al.user_id, al.action, al.entity_type, al.entity_id, al.entity_name, al.changes, al.metadata, al.created_at,
 			u.id, u.email, u.name, u.avatar_url
@@ -78,7 +78,7 @@ func (r *AuditLogRepository) ListByEntity(ctx context.Context, entityType domain
 }
 
 func (r *AuditLogRepository) ListByFlag(ctx context.Context, flagID uuid.UUID, limit int) ([]domain.AuditLog, error) {
-	rows, err := r.db.Pool.Query(ctx, `
+	rows, err := r.db.Executor.Query(ctx, `
 		SELECT
 			al.id, al.project_id, al.user_id, al.action, al.entity_type, al.entity_id, al.entity_name, al.changes, al.metadata, al.created_at,
 			u.id, u.email, u.name, u.avatar_url
@@ -98,7 +98,7 @@ func (r *AuditLogRepository) ListByFlag(ctx context.Context, flagID uuid.UUID, l
 }
 
 func (r *AuditLogRepository) ListByProject(ctx context.Context, projectID uuid.UUID, limit int) ([]domain.AuditLog, error) {
-	rows, err := r.db.Pool.Query(ctx, `
+	rows, err := r.db.Executor.Query(ctx, `
 		SELECT
 			al.id, al.project_id, al.user_id, al.action, al.entity_type, al.entity_id, al.entity_name, al.changes, al.metadata, al.created_at,
 			u.id, u.email, u.name, u.avatar_url
@@ -117,7 +117,7 @@ func (r *AuditLogRepository) ListByProject(ctx context.Context, projectID uuid.U
 }
 
 func (r *AuditLogRepository) ListRecent(ctx context.Context, limit int) ([]domain.AuditLog, error) {
-	rows, err := r.db.Pool.Query(ctx, `
+	rows, err := r.db.Executor.Query(ctx, `
 		SELECT
 			al.id, al.project_id, al.user_id, al.action, al.entity_type, al.entity_id, al.entity_name, al.changes, al.metadata, al.created_at,
 			u.id, u.email, u.name, u.avatar_url

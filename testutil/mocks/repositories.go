@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/litegate/lite-gate/internal/domain"
+	"github.com/litegate/lite-gate/internal/repository"
 )
 
 // MockFlagRepository implements repository.FlagRepository for testing
@@ -240,6 +241,7 @@ type MockUserRepository struct {
 	CreateWithPasswordFunc     func(ctx context.Context, email, name, passwordHash string) (*domain.User, error)
 	UpdateFunc                 func(ctx context.Context, id uuid.UUID, input domain.UpdateUserInput) (*domain.User, error)
 	UpdateLastLoginFunc        func(ctx context.Context, id uuid.UUID) error
+	WithTransactionFunc        func(tx repository.DBExecutor) repository.UserRepository
 }
 
 func (m *MockUserRepository) Create(ctx context.Context, input domain.CreateUserInput) (*domain.User, error) {
@@ -296,6 +298,13 @@ func (m *MockUserRepository) UpdateLastLogin(ctx context.Context, id uuid.UUID) 
 		return m.UpdateLastLoginFunc(ctx, id)
 	}
 	return nil
+}
+
+func (m *MockUserRepository) WithTransaction(tx repository.DBExecutor) repository.UserRepository {
+	if m.WithTransactionFunc != nil {
+		return m.WithTransactionFunc(tx)
+	}
+	return m
 }
 
 // MockEnvironmentRepository implements repository.EnvironmentRepository for testing
@@ -380,6 +389,7 @@ type MockOrganizationRepository struct {
 	UpdateMemberRoleFunc func(ctx context.Context, orgID, userID uuid.UUID, role domain.OrganizationRole) error
 	RemoveMemberFunc     func(ctx context.Context, orgID, userID uuid.UUID) error
 	GetUserRoleFunc      func(ctx context.Context, orgID, userID uuid.UUID) (*domain.OrganizationRole, error)
+	WithTransactionFunc  func(tx repository.DBExecutor) repository.OrganizationRepository
 }
 
 func (m *MockOrganizationRepository) Create(ctx context.Context, input domain.CreateOrganizationInput) (*domain.Organization, error) {
@@ -464,6 +474,13 @@ func (m *MockOrganizationRepository) GetUserRole(ctx context.Context, orgID, use
 		return m.GetUserRoleFunc(ctx, orgID, userID)
 	}
 	return nil, nil
+}
+
+func (m *MockOrganizationRepository) WithTransaction(tx repository.DBExecutor) repository.OrganizationRepository {
+	if m.WithTransactionFunc != nil {
+		return m.WithTransactionFunc(tx)
+	}
+	return m
 }
 
 // MockPermissionRepository implements repository.PermissionRepository for testing
@@ -740,4 +757,16 @@ func (m *MockAuditLogRepository) ListRecent(ctx context.Context, limit int) ([]d
 		return m.ListRecentFunc(ctx, limit)
 	}
 	return []domain.AuditLog{}, nil
+}
+
+// MockTransactor implements repository.Transactor for testing
+type MockTransactor struct {
+	TransactionFunc func(ctx context.Context, fn func(tx repository.DBExecutor) error) error
+}
+
+func (m *MockTransactor) Transaction(ctx context.Context, fn func(tx repository.DBExecutor) error) error {
+	if m.TransactionFunc != nil {
+		return m.TransactionFunc(ctx, fn)
+	}
+	return fn(nil) // Default: call fn with nil (tests can mock tx if needed)
 }

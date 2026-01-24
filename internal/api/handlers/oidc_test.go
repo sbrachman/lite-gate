@@ -51,7 +51,7 @@ func TestAuthHandler_OIDCLogin(t *testing.T) {
 	mockOIDC := new(MockOAuthProvider)
 	jwtManager := auth.NewJWTManager("secret", time.Hour)
 
-	h := NewAuthHandler(nil, nil, mockOIDC, jwtManager, nil, nil, "http://localhost:3000")
+	h := NewAuthHandler(nil, nil, mockOIDC, jwtManager, nil, nil, &mocks.MockTransactor{}, "http://localhost:3000", false)
 
 	// Setup expectations
 	authURL := "https://idp.com/auth?state=xyz"
@@ -83,7 +83,7 @@ func TestAuthHandler_OIDCCallback(t *testing.T) {
 	mockOIDC := new(MockOAuthProvider)
 	jwtManager := auth.NewJWTManager("secret", time.Hour)
 
-	h := NewAuthHandler(nil, nil, mockOIDC, jwtManager, mockUserRepo, mockOrgRepo, "http://localhost:3000")
+	h := NewAuthHandler(nil, nil, mockOIDC, jwtManager, mockUserRepo, mockOrgRepo, &mocks.MockTransactor{}, "http://localhost:3000", false)
 
 	t.Run("Success - Existing User", func(t *testing.T) {
 		// Mock OIDC responses

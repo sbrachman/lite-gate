@@ -8,9 +8,10 @@ import (
 	"github.com/litegate/lite-gate/internal/repository"
 )
 
-// DB wraps a PostgreSQL connection pool
+// DB wraps a PostgreSQL connection pool and providing transaction support
 type DB struct {
-	Pool *pgxpool.Pool
+	Pool     *pgxpool.Pool
+	Executor repository.DBExecutor
 }
 
 // New creates a new database connection pool
@@ -30,7 +31,25 @@ func New(ctx context.Context, databaseURL string) (*DB, error) {
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
-	return &DB{Pool: pool}, nil
+	return &DB{
+		Pool:     pool,
+		Executor: pool,
+	}, nil
+}
+
+// Transaction executes the given function within a database transaction.
+func (db *DB) Transaction(ctx context.Context, fn func(txExecutor repository.DBExecutor) error) error {
+	tx, err := db.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	if err := fn(tx); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
 }
 
 // Close closes the database connection pool
@@ -40,6 +59,7 @@ func (db *DB) Close() {
 
 // Repositories holds all repository implementations
 type Repositories struct {
+	DB               *DB
 	Projects         repository.ProjectRepository
 	Environments     repository.EnvironmentRepository
 	Flags            repository.FlagRepository
@@ -53,11 +73,13 @@ type Repositories struct {
 	FlagVersions     repository.FlagVersionRepository
 	ScheduledChanges repository.ScheduledChangeRepository
 	Webhooks         repository.WebhookRepository
+	Analytics        repository.AnalyticsRepository
 }
 
 // NewRepositories creates all repositories
 func NewRepositories(db *DB) *Repositories {
 	return &Repositories{
+		DB:               db,
 		Projects:         NewProjectRepository(db),
 		Environments:     NewEnvironmentRepository(db),
 		Flags:            NewFlagRepository(db),
@@ -71,5 +93,6 @@ func NewRepositories(db *DB) *Repositories {
 		FlagVersions:     NewFlagVersionRepository(db),
 		ScheduledChanges: NewScheduledChangeRepository(db),
 		Webhooks:         NewWebhookRepository(db),
+		Analytics:        NewAnalyticsRepository(db),
 	}
 }

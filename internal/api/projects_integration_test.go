@@ -28,7 +28,7 @@ func TestProjectsIntegration(t *testing.T) {
 	register := func(name, email string) string {
 		body := map[string]string{
 			"email":    email,
-			"password": "password123",
+			"password": "Password123!",
 			"name":     name,
 		}
 		jsonBody, _ := json.Marshal(body)

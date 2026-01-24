@@ -27,7 +27,7 @@ func TestAuthIntegration(t *testing.T) {
 		// 1. Register
 		body := map[string]string{
 			"email":    "test@example.com",
-			"password": "password123",
+			"password": "Password123!",
 			"name":     "Test User",
 		}
 		jsonBody, _ := json.Marshal(body)

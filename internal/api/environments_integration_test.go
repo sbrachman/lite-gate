@@ -25,7 +25,7 @@ func TestEnvironmentsIntegration(t *testing.T) {
 
 	// Setup Helper
 	register := func(name, email string) string {
-		body, _ := json.Marshal(map[string]string{"email": email, "password": "password123", "name": name})
+		body, _ := json.Marshal(map[string]string{"email": email, "password": "Password123!", "name": name})
 		resp, err := http.Post(server.URL+"/auth/register", "application/json", bytes.NewReader(body))
 		require.NoError(t, err)
 		var authResp struct {
@@ -79,14 +79,22 @@ func TestEnvironmentsIntegration(t *testing.T) {
 	assert.NotEmpty(t, stagingEnv.SDKKey)
 
 	t.Run("SDK Key Rotation and Access", func(t *testing.T) {
+		// First rotate to get a raw key we can use
+		reqInitRotate, _ := http.NewRequest("POST", server.URL+"/api/v1/environments/"+stagingEnv.ID.String()+"/rotate-key", nil)
+		reqInitRotate.Header.Set("Authorization", "Bearer "+token)
+		respInitRotate, _ := http.DefaultClient.Do(reqInitRotate)
+		var initEnv domain.Environment
+		json.NewDecoder(respInitRotate.Body).Decode(&initEnv)
+		currentRawKey := initEnv.RawSDKKey
+
 		// 1. Verify Access with Current Key
 		req, _ := http.NewRequest("GET", server.URL+"/sdk/v1/definitions", nil)
-		req.Header.Set("X-SDK-Key", stagingEnv.SDKKey)
+		req.Header.Set("X-SDK-Key", currentRawKey)
 		resp, err := http.DefaultClient.Do(req)
 		require.NoError(t, err)
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
 
-		// 2. Rotate Key
+		// 2. Rotate Key again
 		reqRotate, _ := http.NewRequest("POST", server.URL+"/api/v1/environments/"+stagingEnv.ID.String()+"/rotate-key", nil)
 		reqRotate.Header.Set("Authorization", "Bearer "+token)
 		respRotate, err := http.DefaultClient.Do(reqRotate)
@@ -95,17 +103,17 @@ func TestEnvironmentsIntegration(t *testing.T) {
 
 		var newEnv domain.Environment
 		json.NewDecoder(respRotate.Body).Decode(&newEnv)
-		assert.NotEqual(t, stagingEnv.SDKKey, newEnv.SDKKey)
+		assert.NotEqual(t, currentRawKey, newEnv.RawSDKKey)
 
 		// 3. Verify OLD Key is Invalid
 		reqOld, _ := http.NewRequest("GET", server.URL+"/sdk/v1/definitions", nil)
-		reqOld.Header.Set("X-SDK-Key", stagingEnv.SDKKey)
+		reqOld.Header.Set("X-SDK-Key", currentRawKey)
 		respOld, _ := http.DefaultClient.Do(reqOld)
 		assert.Equal(t, http.StatusUnauthorized, respOld.StatusCode)
 
 		// 4. Verify NEW Key is Valid
 		reqNew, _ := http.NewRequest("GET", server.URL+"/sdk/v1/definitions", nil)
-		reqNew.Header.Set("X-SDK-Key", newEnv.SDKKey)
+		reqNew.Header.Set("X-SDK-Key", newEnv.RawSDKKey)
 		respNew, _ := http.DefaultClient.Do(reqNew)
 		assert.Equal(t, http.StatusOK, respNew.StatusCode)
 	})

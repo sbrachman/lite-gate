@@ -22,7 +22,9 @@ type AuthHandler struct {
 	jwtManager     *auth.JWTManager
 	userRepo       repository.UserRepository
 	orgRepo        repository.OrganizationRepository
+	transactor     repository.Transactor
 	frontendURL    string
+	isProduction   bool
 }
 
 func NewAuthHandler(
@@ -32,7 +34,9 @@ func NewAuthHandler(
 	jwtManager *auth.JWTManager,
 	userRepo repository.UserRepository,
 	orgRepo repository.OrganizationRepository,
+	transactor repository.Transactor,
 	frontendURL string,
+	isProduction bool,
 ) *AuthHandler {
 	return &AuthHandler{
 		googleProvider: googleProvider,
@@ -41,7 +45,9 @@ func NewAuthHandler(
 		jwtManager:     jwtManager,
 		userRepo:       userRepo,
 		orgRepo:        orgRepo,
+		transactor:     transactor,
 		frontendURL:    frontendURL,
+		isProduction:   isProduction,
 	}
 }
 
@@ -53,7 +59,8 @@ func (h *AuthHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   300,
 		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProduction,
+		SameSite: http.SameSiteStrictMode,
 	})
 	http.Redirect(w, r, h.googleProvider.GetAuthURL(state), http.StatusTemporaryRedirect)
 }
@@ -70,7 +77,8 @@ func (h *AuthHandler) GitHubLogin(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   300,
 		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProduction,
+		SameSite: http.SameSiteStrictMode,
 	})
 	http.Redirect(w, r, h.githubProvider.GetAuthURL(state), http.StatusTemporaryRedirect)
 }
@@ -195,7 +203,8 @@ func (h *AuthHandler) handleCallback(w http.ResponseWriter, r *http.Request, pro
 		Path:     "/",
 		MaxAge:   86400 * 7, // 7 days
 		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProduction,
+		SameSite: http.SameSiteStrictMode,
 	})
 
 	// Redirect to frontend with token
@@ -209,6 +218,8 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   -1,
 		HttpOnly: true,
+		Secure:   h.isProduction,
+		SameSite: http.SameSiteStrictMode,
 	})
 	response.JSON(w, http.StatusOK, map[string]string{"message": "Logged out"})
 }
@@ -261,7 +272,8 @@ func (h *AuthHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   86400 * 7,
 		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProduction,
+		SameSite: http.SameSiteStrictMode,
 		Expires:  time.Now().Add(7 * 24 * time.Hour),
 	})
 
@@ -299,35 +311,53 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Create user
-	user, err := h.userRepo.CreateWithPassword(r.Context(), input.Email, input.Name, passwordHash)
-	if err != nil {
-		response.Error(w, err)
-		return
-	}
+	var user *domain.User
+	var token string
 
-	// Auto-create personal organization
-	orgSlug := "personal-" + strings.ReplaceAll(user.ID.String(), "-", "")[:16]
-	org, err := h.orgRepo.Create(r.Context(), domain.CreateOrganizationInput{
-		Name:       input.Name + "'s Organization",
-		Slug:       orgSlug,
-		IsPersonal: true,
-	})
-	if err != nil {
-		logger.Warn("Failed to create personal org for user", "userID", user.ID, "error", err)
-	} else {
+	err = h.transactor.Transaction(r.Context(), func(tx repository.DBExecutor) error {
+		txUserRepo := h.userRepo.WithTransaction(tx)
+		txOrgRepo := h.orgRepo.WithTransaction(tx)
+
+		// Create user
+		var createErr error
+		user, createErr = txUserRepo.CreateWithPassword(r.Context(), input.Email, input.Name, passwordHash)
+		if createErr != nil {
+			return createErr
+		}
+
+		// Auto-create personal organization
+		orgSlug := "personal-" + strings.ReplaceAll(user.ID.String(), "-", "")[:16]
+		org, createErr := txOrgRepo.Create(r.Context(), domain.CreateOrganizationInput{
+			Name:       input.Name + "'s Organization",
+			Slug:       orgSlug,
+			IsPersonal: true,
+		})
+		if createErr != nil {
+			logger.Error("Failed to create personal org for user", "userID", user.ID, "error", createErr)
+			return createErr
+		}
+
 		// Add user as owner
-		_, err = h.orgRepo.AddMember(r.Context(), org.ID, domain.AddOrganizationMemberInput{
+		_, createErr = txOrgRepo.AddMember(r.Context(), org.ID, domain.AddOrganizationMemberInput{
 			UserID: user.ID,
 			Role:   domain.OrgRoleOwner,
 		})
-		if err != nil {
-			logger.Warn("Failed to add user as org owner", "error", err)
+		if createErr != nil {
+			logger.Error("Failed to add user as org owner", "error", createErr)
+			return createErr
 		}
-	}
 
-	// Generate JWT
-	token, err := h.jwtManager.GenerateToken(user.ID, user.Email)
+		// Generate JWT (inside TX is fine, but usually done after.
+		// Here token generation doesn't touch DB so it's safe)
+		var tokenErr error
+		token, tokenErr = h.jwtManager.GenerateToken(user.ID, user.Email)
+		if tokenErr != nil {
+			return tokenErr
+		}
+
+		return nil
+	})
+
 	if err != nil {
 		response.Error(w, err)
 		return
@@ -340,7 +370,8 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   86400 * 7,
 		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProduction,
+		SameSite: http.SameSiteStrictMode,
 	})
 
 	response.JSON(w, http.StatusCreated, map[string]interface{}{
@@ -397,7 +428,8 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   86400 * 7,
 		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProduction,
+		SameSite: http.SameSiteStrictMode,
 	})
 
 	response.JSON(w, http.StatusOK, map[string]interface{}{

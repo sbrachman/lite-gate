@@ -26,7 +26,7 @@ test.describe('Data Isolation (UI)', () => {
         const timestamp = Date.now();
         const user1Email = `user1_${timestamp}@example.com`;
         const user2Email = `user2_${timestamp}@example.com`;
-        const password = 'password123';
+        const password = 'Password123!';
 
         // 1. Register User 1
         await registerUser(page, 'User One', user1Email, password);

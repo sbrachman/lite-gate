@@ -27,7 +27,7 @@ func (r *EnvironmentRepository) Create(ctx context.Context, input domain.CreateE
 		INSERT INTO environments (project_id, key, name, color, sdk_key, client_key)
 		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id, project_id, key, name, color, sdk_key, client_key, created_at
-	`, input.ProjectID, input.Key, input.Name, input.Color, sdkKey, clientKey).Scan(
+	`, input.ProjectID, input.Key, input.Name, input.Color, sdkKey.Hashed, clientKey.Hashed).Scan(
 		&env.ID,
 		&env.ProjectID,
 		&env.Key,
@@ -40,6 +40,11 @@ func (r *EnvironmentRepository) Create(ctx context.Context, input domain.CreateE
 	if err != nil {
 		return nil, err
 	}
+
+	// Set raw keys so they can be shown once to the user
+	env.RawSDKKey = sdkKey.Raw
+	env.RawClientKey = clientKey.Raw
+
 	return &env, nil
 }
 
@@ -69,12 +74,15 @@ func (r *EnvironmentRepository) GetByID(ctx context.Context, id uuid.UUID) (*dom
 }
 
 func (r *EnvironmentRepository) GetBySDKKey(ctx context.Context, sdkKey string) (*domain.Environment, error) {
+	// Hash the incoming key to match against stored hashed keys
+	hashedKey := domain.HashSDKKey(sdkKey)
+
 	var env domain.Environment
 	err := r.db.Pool.QueryRow(ctx, `
 		SELECT id, project_id, key, name, color, sdk_key, client_key, created_at
 		FROM environments
 		WHERE sdk_key = $1
-	`, sdkKey).Scan(
+	`, hashedKey).Scan(
 		&env.ID,
 		&env.ProjectID,
 		&env.Key,
@@ -94,12 +102,15 @@ func (r *EnvironmentRepository) GetBySDKKey(ctx context.Context, sdkKey string) 
 }
 
 func (r *EnvironmentRepository) GetByClientKey(ctx context.Context, clientKey string) (*domain.Environment, error) {
+	// Hash the incoming key to match against stored hashed keys
+	hashedKey := domain.HashSDKKey(clientKey)
+
 	var env domain.Environment
 	err := r.db.Pool.QueryRow(ctx, `
 		SELECT id, project_id, key, name, color, sdk_key, client_key, created_at
 		FROM environments
 		WHERE client_key = $1
-	`, clientKey).Scan(
+	`, hashedKey).Scan(
 		&env.ID,
 		&env.ProjectID,
 		&env.Key,
@@ -206,7 +217,7 @@ func (r *EnvironmentRepository) RotateSDKKey(ctx context.Context, id uuid.UUID) 
 		SET sdk_key = $1, client_key = $2
 		WHERE id = $3
 		RETURNING id, project_id, key, name, color, sdk_key, client_key, created_at
-	`, newSDKKey, newClientKey, id).Scan(
+	`, newSDKKey.Hashed, newClientKey.Hashed, id).Scan(
 		&env.ID,
 		&env.ProjectID,
 		&env.Key,
@@ -219,6 +230,11 @@ func (r *EnvironmentRepository) RotateSDKKey(ctx context.Context, id uuid.UUID) 
 	if err != nil {
 		return nil, err
 	}
+
+	// Set raw keys so they can be shown once to the user
+	env.RawSDKKey = newSDKKey.Raw
+	env.RawClientKey = newClientKey.Raw
+
 	return env, nil
 }
 

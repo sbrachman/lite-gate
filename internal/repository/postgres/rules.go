@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/litegate/lite-gate/internal/domain"
+	"github.com/litegate/lite-gate/internal/repository"
 )
 
 type RuleRepository struct {
@@ -19,10 +20,19 @@ func NewRuleRepository(db *DB) *RuleRepository {
 	return &RuleRepository{db: db}
 }
 
+func (r *RuleRepository) WithTransaction(tx repository.DBExecutor) repository.RuleRepository {
+	return &RuleRepository{
+		db: &DB{
+			Pool:     r.db.Pool,
+			Executor: tx,
+		},
+	}
+}
+
 func (r *RuleRepository) Create(ctx context.Context, input domain.CreateRuleInput) (*domain.Rule, error) {
 	// Get next priority
 	var maxPriority int
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		SELECT COALESCE(MAX(priority), -1) + 1
 		FROM rules
 		WHERE flag_id = $1 AND environment_id = $2
@@ -41,7 +51,7 @@ func (r *RuleRepository) Create(ctx context.Context, input domain.CreateRuleInpu
 	}
 
 	var rule domain.Rule
-	err = r.db.Pool.QueryRow(ctx, `
+	err = r.db.Executor.QueryRow(ctx, `
 		INSERT INTO rules (flag_id, environment_id, priority, name, condition, serve_value)
 		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id, flag_id, environment_id, priority, name, condition, serve_value, created_at
@@ -62,7 +72,7 @@ func (r *RuleRepository) Create(ctx context.Context, input domain.CreateRuleInpu
 	// Add segment associations
 	if len(input.SegmentIDs) > 0 {
 		for _, segmentID := range input.SegmentIDs {
-			_, err = r.db.Pool.Exec(ctx, `
+			_, err = r.db.Executor.Exec(ctx, `
 				INSERT INTO rule_segments (rule_id, segment_id)
 				VALUES ($1, $2)
 			`, rule.ID, segmentID)
@@ -78,7 +88,7 @@ func (r *RuleRepository) Create(ctx context.Context, input domain.CreateRuleInpu
 
 func (r *RuleRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Rule, error) {
 	var rule domain.Rule
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		SELECT id, flag_id, environment_id, priority, name, condition, serve_value, created_at
 		FROM rules
 		WHERE id = $1
@@ -110,7 +120,7 @@ func (r *RuleRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Rul
 }
 
 func (r *RuleRepository) ListByFlagAndEnv(ctx context.Context, flagID, envID uuid.UUID) ([]domain.Rule, error) {
-	rows, err := r.db.Pool.Query(ctx, `
+	rows, err := r.db.Executor.Query(ctx, `
 		SELECT id, flag_id, environment_id, priority, name, condition, serve_value, created_at
 		FROM rules
 		WHERE flag_id = $1 AND environment_id = $2
@@ -179,7 +189,7 @@ func (r *RuleRepository) Update(ctx context.Context, id uuid.UUID, input domain.
 	query += fmt.Sprintf(" WHERE id = $%d", argNum)
 	args = append(args, id)
 
-	_, err := r.db.Pool.Exec(ctx, query, args...)
+	_, err := r.db.Executor.Exec(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -187,14 +197,14 @@ func (r *RuleRepository) Update(ctx context.Context, id uuid.UUID, input domain.
 	// Update segment associations if provided
 	if input.SegmentIDs != nil {
 		// Delete existing associations
-		_, err = r.db.Pool.Exec(ctx, "DELETE FROM rule_segments WHERE rule_id = $1", id)
+		_, err = r.db.Executor.Exec(ctx, "DELETE FROM rule_segments WHERE rule_id = $1", id)
 		if err != nil {
 			return nil, err
 		}
 
 		// Add new associations
 		for _, segmentID := range input.SegmentIDs {
-			_, err = r.db.Pool.Exec(ctx, `
+			_, err = r.db.Executor.Exec(ctx, `
 				INSERT INTO rule_segments (rule_id, segment_id)
 				VALUES ($1, $2)
 			`, id, segmentID)
@@ -208,42 +218,38 @@ func (r *RuleRepository) Update(ctx context.Context, id uuid.UUID, input domain.
 }
 
 func (r *RuleRepository) Reorder(ctx context.Context, flagID, envID uuid.UUID, ruleIDs []uuid.UUID) error {
-	tx, err := r.db.Pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-
-	// First pass: Set all priorities to negative temporary values to avoid unique constraint violations
-	// This is necessary because swapping priorities (e.g., 0↔1) would otherwise violate the unique constraint
-	for i, ruleID := range ruleIDs {
-		_, err = tx.Exec(ctx, `
-			UPDATE rules
-			SET priority = $1
-			WHERE id = $2 AND flag_id = $3 AND environment_id = $4
-		`, -(i + 1), ruleID, flagID, envID) // Use negative values: -1, -2, -3, etc.
-		if err != nil {
-			return err
+	return r.db.Transaction(ctx, func(tx repository.DBExecutor) error {
+		// First pass: Set all priorities to negative temporary values to avoid unique constraint violations
+		// This is necessary because swapping priorities (e.g., 0↔1) would otherwise violate the unique constraint
+		for i, ruleID := range ruleIDs {
+			_, err := tx.Exec(ctx, `
+				UPDATE rules
+				SET priority = $1
+				WHERE id = $2 AND flag_id = $3 AND environment_id = $4
+			`, -(i + 1), ruleID, flagID, envID) // Use negative values: -1, -2, -3, etc.
+			if err != nil {
+				return err
+			}
 		}
-	}
 
-	// Second pass: Set final positive priorities
-	for i, ruleID := range ruleIDs {
-		_, err = tx.Exec(ctx, `
-			UPDATE rules
-			SET priority = $1
-			WHERE id = $2 AND flag_id = $3 AND environment_id = $4
-		`, i, ruleID, flagID, envID)
-		if err != nil {
-			return err
+		// Second pass: Set final positive priorities
+		for i, ruleID := range ruleIDs {
+			_, err := tx.Exec(ctx, `
+				UPDATE rules
+				SET priority = $1
+				WHERE id = $2 AND flag_id = $3 AND environment_id = $4
+			`, i, ruleID, flagID, envID)
+			if err != nil {
+				return err
+			}
 		}
-	}
 
-	return tx.Commit(ctx)
+		return nil
+	})
 }
 
 func (r *RuleRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	result, err := r.db.Pool.Exec(ctx, "DELETE FROM rules WHERE id = $1", id)
+	result, err := r.db.Executor.Exec(ctx, "DELETE FROM rules WHERE id = $1", id)
 	if err != nil {
 		return err
 	}
@@ -254,7 +260,7 @@ func (r *RuleRepository) Delete(ctx context.Context, id uuid.UUID) error {
 }
 
 func (r *RuleRepository) getSegmentIDs(ctx context.Context, ruleID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := r.db.Pool.Query(ctx, `
+	rows, err := r.db.Executor.Query(ctx, `
 		SELECT segment_id FROM rule_segments WHERE rule_id = $1
 	`, ruleID)
 	if err != nil {

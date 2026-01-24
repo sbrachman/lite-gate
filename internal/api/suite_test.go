@@ -140,5 +140,5 @@ func GetTestDB(t *testing.T) *postgres.Repositories {
 		}
 	}
 
-	return postgres.NewRepositories(&postgres.DB{Pool: testDBPool})
+	return postgres.NewRepositories(&postgres.DB{Pool: testDBPool, Executor: testDBPool})
 }

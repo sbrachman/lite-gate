@@ -27,7 +27,7 @@ func TestFlagsIntegration(t *testing.T) {
 	// 1. Setup Data: User, Org, Project, Env
 	register := func(name, email string) string {
 		body, _ := json.Marshal(map[string]string{
-			"email": email, "password": "password123", "name": name,
+			"email": email, "password": "Password123!", "name": name,
 		})
 		resp, err := http.Post(server.URL+"/auth/register", "application/json", bytes.NewReader(body))
 		require.NoError(t, err)
@@ -70,6 +70,16 @@ func TestFlagsIntegration(t *testing.T) {
 		json.NewDecoder(resp.Body).Decode(&envs)
 		return envs
 	}
+
+	rotateSDKKey := func(envID uuid.UUID) string {
+		req, _ := http.NewRequest("POST", server.URL+"/api/v1/environments/"+envID.String()+"/rotate-key", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, _ := http.DefaultClient.Do(req)
+		var env domain.Environment
+		json.NewDecoder(resp.Body).Decode(&env)
+		return env.RawSDKKey
+	}
+
 	envs := getEnvs()
 	var stagingEnv domain.Environment
 	for _, e := range envs {
@@ -77,6 +87,7 @@ func TestFlagsIntegration(t *testing.T) {
 			stagingEnv = e
 		}
 	}
+	stagingRawSDKKey := rotateSDKKey(stagingEnv.ID)
 
 	t.Run("Flag CRUD & Evaluation", func(t *testing.T) {
 		flagKey := "feature-x"
@@ -133,7 +144,7 @@ func TestFlagsIntegration(t *testing.T) {
 			},
 		})
 		reqEvalA, _ := http.NewRequest("POST", server.URL+"/sdk/v1/evaluate", bytes.NewReader(evalBodyA))
-		reqEvalA.Header.Set("X-SDK-Key", stagingEnv.SDKKey)
+		reqEvalA.Header.Set("X-SDK-Key", stagingRawSDKKey)
 		respEvalA, _ := http.DefaultClient.Do(reqEvalA)
 		assert.Equal(t, http.StatusOK, respEvalA.StatusCode)
 		var resultA map[string]interface{}
@@ -157,7 +168,7 @@ func TestFlagsIntegration(t *testing.T) {
 			},
 		})
 		reqEvalB, _ := http.NewRequest("POST", server.URL+"/sdk/v1/evaluate", bytes.NewReader(evalBodyB))
-		reqEvalB.Header.Set("X-SDK-Key", stagingEnv.SDKKey)
+		reqEvalB.Header.Set("X-SDK-Key", stagingRawSDKKey)
 		respEvalB, _ := http.DefaultClient.Do(reqEvalB)
 		var resultB map[string]interface{}
 		json.NewDecoder(respEvalB.Body).Decode(&resultB)
@@ -216,7 +227,7 @@ func TestFlagsIntegration(t *testing.T) {
 			},
 		})
 		reqEvalA, _ := http.NewRequest("POST", server.URL+"/sdk/v1/evaluate", bytes.NewReader(evalBodyA))
-		reqEvalA.Header.Set("X-SDK-Key", stagingEnv.SDKKey)
+		reqEvalA.Header.Set("X-SDK-Key", stagingRawSDKKey)
 		respEvalA, _ := http.DefaultClient.Do(reqEvalA)
 		var resultA map[string]interface{}
 		json.NewDecoder(respEvalA.Body).Decode(&resultA)
@@ -238,7 +249,7 @@ func TestFlagsIntegration(t *testing.T) {
 			},
 		})
 		reqEvalB, _ := http.NewRequest("POST", server.URL+"/sdk/v1/evaluate", bytes.NewReader(evalBodyB))
-		reqEvalB.Header.Set("X-SDK-Key", stagingEnv.SDKKey)
+		reqEvalB.Header.Set("X-SDK-Key", stagingRawSDKKey)
 		respEvalB, _ := http.DefaultClient.Do(reqEvalB)
 		var resultB map[string]interface{}
 		json.NewDecoder(respEvalB.Body).Decode(&resultB)
@@ -298,7 +309,7 @@ func TestFlagsIntegration(t *testing.T) {
 			},
 		})
 		reqEvalA, _ := http.NewRequest("POST", server.URL+"/sdk/v1/evaluate", bytes.NewReader(evalBodyA))
-		reqEvalA.Header.Set("X-SDK-Key", stagingEnv.SDKKey)
+		reqEvalA.Header.Set("X-SDK-Key", stagingRawSDKKey)
 		respEvalA, _ := http.DefaultClient.Do(reqEvalA)
 		var resultA map[string]interface{}
 		json.NewDecoder(respEvalA.Body).Decode(&resultA)
@@ -319,7 +330,7 @@ func TestFlagsIntegration(t *testing.T) {
 			},
 		})
 		reqEvalB, _ := http.NewRequest("POST", server.URL+"/sdk/v1/evaluate", bytes.NewReader(evalBodyB))
-		reqEvalB.Header.Set("X-SDK-Key", stagingEnv.SDKKey)
+		reqEvalB.Header.Set("X-SDK-Key", stagingRawSDKKey)
 		respEvalB, _ := http.DefaultClient.Do(reqEvalB)
 		var resultB map[string]interface{}
 		json.NewDecoder(respEvalB.Body).Decode(&resultB)

@@ -90,6 +90,7 @@ type FlagWithEnvironment struct {
 
 // FlagEvaluation represents the result of evaluating a flag
 type FlagEvaluation struct {
+	FlagID   uuid.UUID   `json:"flagId"`
 	FlagKey  string      `json:"flagKey"`
 	Value    interface{} `json:"value"`
 	RuleID   *uuid.UUID  `json:"ruleId,omitempty"`

@@ -137,10 +137,47 @@ test.describe('Scenario 1: Feature Launch Lifecycle', () => {
         // 7. Verify via SDK API
         await test.step('Verify via SDK API', async () => {
             await page.goto('/settings');
-            await page.getByRole('button', { name: 'EcommercePlatform' }).first().click();
 
-            const stagingKey = await page.locator('code:text-matches("^sdk_staging_")').first().innerText();
-            const prodKey = await page.locator('code:text-matches("^sdk_production_")').first().innerText();
+            // Ensure no dropdowns/menus are open from previous steps
+            await page.keyboard.press('Escape');
+            await page.waitForTimeout(500);
+
+            await page.getByRole('button', { name: 'EcommercePlatform' }).first().click();
+            await page.waitForTimeout(1000);
+
+
+
+            const rotateEnvKey = async (envName: string) => {
+                // Find the environment row by locating the paragraph containing the env name
+                const envNameParagraph = page.locator(`p:text-is("${envName}")`).first();
+                const row = envNameParagraph.locator('xpath=ancestor::div[contains(@class, "group")]').first();
+                await row.scrollIntoViewIfNeeded();
+
+                // Click rotate button
+                const rotateButton = row.getByTitle('Rotate Key');
+                await expect(rotateButton).toBeVisible({ timeout: 5000 });
+
+                // Mock window.confirm to return true (bypass native dialog)
+                await page.evaluate(() => {
+                    window.confirm = () => true;
+                });
+
+                // Use dispatchEvent to trigger React's onClick handler directly
+                await rotateButton.dispatchEvent('click');
+
+                await expect(page.locator('text=SDK key rotated successfully')).toBeVisible({ timeout: 15000 });
+
+                // Wait for DOM to update after rotation
+                await page.waitForTimeout(500);
+
+                // Re-query for the fresh SDK key value after rotation
+                const freshRow = page.locator(`p:text-is("${envName}")`).first().locator('xpath=ancestor::div[contains(@class, "group")]').first();
+                const newKey = await freshRow.locator('code').innerText();
+                return newKey;
+            };
+
+            const stagingKey = await rotateEnvKey('Staging');
+            const prodKey = await rotateEnvKey('Production');
 
             const stagingResponse = await request.post('http://localhost:8080/sdk/v1/evaluate', {
                 headers: { 'X-SDK-Key': stagingKey },

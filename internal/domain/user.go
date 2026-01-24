@@ -4,6 +4,7 @@ import (
 	"errors"
 	"regexp"
 	"time"
+	"unicode"
 
 	"github.com/google/uuid"
 )
@@ -60,12 +61,45 @@ func (r RegisterInput) Validate() error {
 	if r.Password == "" {
 		return errors.New("password is required")
 	}
-	if len(r.Password) < 8 {
-		return errors.New("password must be at least 8 characters")
+	if err := ValidatePasswordStrength(r.Password); err != nil {
+		return err
 	}
 	if r.Name == "" {
 		return errors.New("name is required")
 	}
+	return nil
+}
+
+// ValidatePasswordStrength validates that a password meets complexity requirements.
+// Requirements:
+// - Minimum 8 characters
+// - At least one uppercase letter
+// - At least one lowercase letter
+// - At least one digit
+// - At least one special character
+func ValidatePasswordStrength(password string) error {
+	if len(password) < 8 {
+		return ErrWeakPassword
+	}
+
+	var hasUpper, hasLower, hasDigit, hasSpecial bool
+	for _, c := range password {
+		switch {
+		case unicode.IsUpper(c):
+			hasUpper = true
+		case unicode.IsLower(c):
+			hasLower = true
+		case unicode.IsDigit(c):
+			hasDigit = true
+		case unicode.IsPunct(c) || unicode.IsSymbol(c):
+			hasSpecial = true
+		}
+	}
+
+	if !hasUpper || !hasLower || !hasDigit || !hasSpecial {
+		return ErrPasswordComplexity
+	}
+
 	return nil
 }
 
