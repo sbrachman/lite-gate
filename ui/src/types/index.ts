@@ -42,6 +42,9 @@ export interface Environment {
   name: string;
   color: string;
   sdkKey: string;
+  rawSdkKey?: string;
+  clientKey: string;
+  rawClientKey?: string;
   createdAt: string;
 }
 

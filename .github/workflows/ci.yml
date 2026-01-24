@@ -114,6 +114,14 @@ jobs:
         working-directory: ui
         run: npx playwright install --with-deps chromium
 
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('ui/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
       - name: Build Frontend
         working-directory: ui
         run: npm run build
@@ -126,8 +134,8 @@ jobs:
       - name: Run Database Migrations
         run: migrate -path ./migrations -database "${{ env.DATABASE_URL }}" up
 
-      - name: Download Go Modules
-        run: go mod download
+      - name: Build Backend
+        run: go build -o server cmd/server/main.go
 
       - name: Run E2E Tests
         working-directory: ui

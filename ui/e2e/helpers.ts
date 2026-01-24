@@ -7,8 +7,9 @@ import { expect } from '@playwright/test';
  */
 export async function registerNewUser(page: Page): Promise<string> {
     const timestamp = Date.now();
-    const email = `testuser_${timestamp}@example.com`;
-    const password = 'password123';
+    const random = Math.floor(Math.random() * 1000000);
+    const email = `testuser_${timestamp}_${random}@example.com`;
+    const password = 'Password123!';
 
     await page.goto('/');
     await page.evaluate(() => localStorage.clear());

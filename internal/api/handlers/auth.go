@@ -22,6 +22,7 @@ type AuthHandler struct {
 	jwtManager     *auth.JWTManager
 	userRepo       repository.UserRepository
 	orgRepo        repository.OrganizationRepository
+	transactor     repository.Transactor
 	frontendURL    string
 	isProduction   bool
 }
@@ -33,6 +34,7 @@ func NewAuthHandler(
 	jwtManager *auth.JWTManager,
 	userRepo repository.UserRepository,
 	orgRepo repository.OrganizationRepository,
+	transactor repository.Transactor,
 	frontendURL string,
 	isProduction bool,
 ) *AuthHandler {
@@ -43,6 +45,7 @@ func NewAuthHandler(
 		jwtManager:     jwtManager,
 		userRepo:       userRepo,
 		orgRepo:        orgRepo,
+		transactor:     transactor,
 		frontendURL:    frontendURL,
 		isProduction:   isProduction,
 	}
@@ -308,39 +311,53 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Create user
-	user, err := h.userRepo.CreateWithPassword(r.Context(), input.Email, input.Name, passwordHash)
-	if err != nil {
-		response.Error(w, err)
-		return
-	}
+	var user *domain.User
+	var token string
 
-	// Auto-create personal organization
-	orgSlug := "personal-" + strings.ReplaceAll(user.ID.String(), "-", "")[:16]
-	org, err := h.orgRepo.Create(r.Context(), domain.CreateOrganizationInput{
-		Name:       input.Name + "'s Organization",
-		Slug:       orgSlug,
-		IsPersonal: true,
+	err = h.transactor.Transaction(r.Context(), func(tx repository.DBExecutor) error {
+		txUserRepo := h.userRepo.WithTransaction(tx)
+		txOrgRepo := h.orgRepo.WithTransaction(tx)
+
+		// Create user
+		var createErr error
+		user, createErr = txUserRepo.CreateWithPassword(r.Context(), input.Email, input.Name, passwordHash)
+		if createErr != nil {
+			return createErr
+		}
+
+		// Auto-create personal organization
+		orgSlug := "personal-" + strings.ReplaceAll(user.ID.String(), "-", "")[:16]
+		org, createErr := txOrgRepo.Create(r.Context(), domain.CreateOrganizationInput{
+			Name:       input.Name + "'s Organization",
+			Slug:       orgSlug,
+			IsPersonal: true,
+		})
+		if createErr != nil {
+			logger.Error("Failed to create personal org for user", "userID", user.ID, "error", createErr)
+			return createErr
+		}
+
+		// Add user as owner
+		_, createErr = txOrgRepo.AddMember(r.Context(), org.ID, domain.AddOrganizationMemberInput{
+			UserID: user.ID,
+			Role:   domain.OrgRoleOwner,
+		})
+		if createErr != nil {
+			logger.Error("Failed to add user as org owner", "error", createErr)
+			return createErr
+		}
+
+		// Generate JWT (inside TX is fine, but usually done after.
+		// Here token generation doesn't touch DB so it's safe)
+		var tokenErr error
+		token, tokenErr = h.jwtManager.GenerateToken(user.ID, user.Email)
+		if tokenErr != nil {
+			return tokenErr
+		}
+
+		return nil
 	})
-	if err != nil {
-		logger.Error("Failed to create personal org for user", "userID", user.ID, "error", err)
-		response.Error(w, err)
-		return
-	}
 
-	// Add user as owner
-	_, err = h.orgRepo.AddMember(r.Context(), org.ID, domain.AddOrganizationMemberInput{
-		UserID: user.ID,
-		Role:   domain.OrgRoleOwner,
-	})
-	if err != nil {
-		logger.Error("Failed to add user as org owner", "error", err)
-		response.Error(w, err)
-		return
-	}
-
-	// Generate JWT
-	token, err := h.jwtManager.GenerateToken(user.ID, user.Email)
 	if err != nil {
 		response.Error(w, err)
 		return

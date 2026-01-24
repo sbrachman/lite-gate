@@ -16,6 +16,7 @@ import (
 	"github.com/litegate/lite-gate/internal/events"
 	"github.com/litegate/lite-gate/internal/logger"
 	"github.com/litegate/lite-gate/internal/repository/postgres"
+	"github.com/litegate/lite-gate/internal/service"
 )
 
 func main() {
@@ -28,9 +29,21 @@ func main() {
 	// Initialize structured logging
 	logger.Init(cfg.LogLevel, cfg.LogFormat)
 
+	logger.Info("Starting LiteGate server",
+		"env", cfg.Env,
+		"port", cfg.Port,
+		"log_level", cfg.LogLevel,
+		"cache_enabled", cfg.Cache.Enabled,
+		"analytics_retention_days", cfg.Analytics.RetentionDays,
+	)
+
 	// Connect to database
 	ctx := context.Background()
-	db, err := postgres.New(ctx, cfg.DatabaseURL)
+	// Scrub password from URL for logging
+	dbURL := cfg.DatabaseURL
+	logger.Info("Connecting to database...")
+
+	db, err := postgres.New(ctx, dbURL)
 	if err != nil {
 		logger.Error("Failed to connect to database", "error", err)
 		os.Exit(1)
@@ -41,6 +54,16 @@ func main() {
 
 	// Create repositories
 	repos := postgres.NewRepositories(db)
+
+	// Initialize services
+	auditSvc := service.NewAuditService(repos.AuditLogs)
+	schedulerSvc := service.NewSchedulerService(repos.ScheduledChanges, repos.Flags, auditSvc)
+	analyticsCleanupSvc := service.NewAnalyticsCleanupService(repos.Analytics, cfg.Analytics.RetentionDays)
+
+	// Start background workers
+	schedulerSvc.StartBackgroundProcessor(ctx, 1*time.Minute)
+	analyticsCleanupSvc.StartBackgroundCleanup(ctx, 24*time.Hour)
+	logger.Info("Background services started")
 
 	// Initialize cache
 	var appCache cache.Cache

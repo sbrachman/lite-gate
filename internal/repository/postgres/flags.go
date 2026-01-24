@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/litegate/lite-gate/internal/domain"
+	"github.com/litegate/lite-gate/internal/repository"
 )
 
 type FlagRepository struct {
@@ -20,50 +21,53 @@ func NewFlagRepository(db *DB) *FlagRepository {
 	return &FlagRepository{db: db}
 }
 
-func (r *FlagRepository) Create(ctx context.Context, input domain.CreateFlagInput) (*domain.Flag, error) {
-	tx, err := r.db.Pool.Begin(ctx)
-	if err != nil {
-		return nil, err
+func (r *FlagRepository) WithTransaction(tx repository.DBExecutor) repository.FlagRepository {
+	return &FlagRepository{
+		db: &DB{
+			Pool:     r.db.Pool,
+			Executor: tx,
+		},
 	}
-	defer tx.Rollback(ctx)
+}
 
+func (r *FlagRepository) Create(ctx context.Context, input domain.CreateFlagInput) (*domain.Flag, error) {
 	var flag domain.Flag
 	var defaultValueBytes []byte
 
-	err = tx.QueryRow(ctx, `
-		INSERT INTO flags (project_id, key, name, description, type, default_value, hashing_attribute)
-		VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
-		RETURNING id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at
-	`, input.ProjectID, input.Key, input.Name, input.Description, input.Type, input.DefaultValue, input.HashingAttribute).Scan(
-		&flag.ID,
-		&flag.ProjectID,
-		&flag.Key,
-		&flag.Name,
-		&flag.Description,
-		&flag.Type,
-		&defaultValueBytes,
-		&flag.HashingAttribute,
-		&flag.CreatedAt,
-		&flag.UpdatedAt,
-	)
+	err := r.db.Transaction(ctx, func(tx repository.DBExecutor) error {
+		err := tx.QueryRow(ctx, `
+			INSERT INTO flags (project_id, key, name, description, type, default_value, hashing_attribute)
+			VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
+			RETURNING id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at
+		`, input.ProjectID, input.Key, input.Name, input.Description, input.Type, input.DefaultValue, input.HashingAttribute).Scan(
+			&flag.ID,
+			&flag.ProjectID,
+			&flag.Key,
+			&flag.Name,
+			&flag.Description,
+			&flag.Type,
+			&defaultValueBytes,
+			&flag.HashingAttribute,
+			&flag.CreatedAt,
+			&flag.UpdatedAt,
+		)
+		if err != nil {
+			return err
+		}
+
+		if err := json.Unmarshal(defaultValueBytes, &flag.DefaultValue); err != nil {
+			return err
+		}
+
+		// Create flag_environments for all environments in the project
+		_, err = tx.Exec(ctx, `
+			INSERT INTO flag_environments (flag_id, environment_id, enabled)
+			SELECT $1, id, false FROM environments WHERE project_id = $2
+		`, flag.ID, input.ProjectID)
+		return err
+	})
+
 	if err != nil {
-		return nil, err
-	}
-
-	if err := json.Unmarshal(defaultValueBytes, &flag.DefaultValue); err != nil {
-		return nil, err
-	}
-
-	// Create flag_environments for all environments in the project
-	_, err = tx.Exec(ctx, `
-		INSERT INTO flag_environments (flag_id, environment_id, enabled)
-		SELECT $1, id, false FROM environments WHERE project_id = $2
-	`, flag.ID, input.ProjectID)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
 
@@ -75,7 +79,7 @@ func (r *FlagRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Fla
 	var defaultValueBytes []byte
 	var deletedAt *time.Time
 
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		SELECT id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at, deleted_at
 		FROM flags
 		WHERE id = $1
@@ -112,7 +116,7 @@ func (r *FlagRepository) GetByKey(ctx context.Context, projectID uuid.UUID, key 
 	var defaultValueBytes []byte
 	var deletedAt *time.Time
 
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		SELECT id, project_id, key, name, description, type, default_value, hashing_attribute, created_at, updated_at, deleted_at
 		FROM flags
 		WHERE project_id = $1 AND key = $2 AND deleted_at IS NULL
@@ -160,7 +164,7 @@ func (r *FlagRepository) ListByProjectWithFilter(ctx context.Context, projectID 
 	}
 	query += " ORDER BY created_at DESC"
 
-	rows, err := r.db.Pool.Query(ctx, query, projectID)
+	rows, err := r.db.Executor.Query(ctx, query, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -200,7 +204,7 @@ func (r *FlagRepository) ListByProjectPaginated(ctx context.Context, projectID u
 	if !includeDeleted {
 		countQuery += " AND deleted_at IS NULL"
 	}
-	err := r.db.Pool.QueryRow(ctx, countQuery, projectID).Scan(&totalCount)
+	err := r.db.Executor.QueryRow(ctx, countQuery, projectID).Scan(&totalCount)
 	if err != nil {
 		return domain.PaginatedResult[domain.Flag]{}, err
 	}
@@ -219,7 +223,7 @@ func (r *FlagRepository) ListByProjectPaginated(ctx context.Context, projectID u
 		LIMIT $2 OFFSET $3
 	`
 
-	rows, err := r.db.Pool.Query(ctx, query, projectID, pagination.Limit(), pagination.Offset())
+	rows, err := r.db.Executor.Query(ctx, query, projectID, pagination.Limit(), pagination.Offset())
 	if err != nil {
 		return domain.PaginatedResult[domain.Flag]{}, err
 	}
@@ -283,7 +287,7 @@ func (r *FlagRepository) Update(ctx context.Context, id uuid.UUID, input domain.
 	query += fmt.Sprintf(" WHERE id = $%d", argNum)
 	args = append(args, id)
 
-	_, err := r.db.Pool.Exec(ctx, query, args...)
+	_, err := r.db.Executor.Exec(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -292,7 +296,7 @@ func (r *FlagRepository) Update(ctx context.Context, id uuid.UUID, input domain.
 }
 
 func (r *FlagRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	result, err := r.db.Pool.Exec(ctx, "UPDATE flags SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL", id)
+	result, err := r.db.Executor.Exec(ctx, "UPDATE flags SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL", id)
 	if err != nil {
 		return err
 	}
@@ -306,7 +310,7 @@ func (r *FlagRepository) Restore(ctx context.Context, id uuid.UUID) error {
 	// First check if it exists and is deleted
 	var projectID uuid.UUID
 	var key string
-	err := r.db.Pool.QueryRow(ctx, "SELECT project_id, key FROM flags WHERE id = $1 AND deleted_at IS NOT NULL", id).Scan(&projectID, &key)
+	err := r.db.Executor.QueryRow(ctx, "SELECT project_id, key FROM flags WHERE id = $1 AND deleted_at IS NOT NULL", id).Scan(&projectID, &key)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrNotFound
@@ -316,7 +320,7 @@ func (r *FlagRepository) Restore(ctx context.Context, id uuid.UUID) error {
 
 	// Check for conflict with active flags
 	var count int
-	err = r.db.Pool.QueryRow(ctx, "SELECT COUNT(*) FROM flags WHERE project_id = $1 AND key = $2 AND deleted_at IS NULL", projectID, key).Scan(&count)
+	err = r.db.Executor.QueryRow(ctx, "SELECT COUNT(*) FROM flags WHERE project_id = $1 AND key = $2 AND deleted_at IS NULL", projectID, key).Scan(&count)
 	if err != nil {
 		return err
 	}
@@ -324,13 +328,13 @@ func (r *FlagRepository) Restore(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("cannot restore flag: validation failed: key %q is already in use by an active flag", key)
 	}
 
-	_, err = r.db.Pool.Exec(ctx, "UPDATE flags SET deleted_at = NULL WHERE id = $1", id)
+	_, err = r.db.Executor.Exec(ctx, "UPDATE flags SET deleted_at = NULL WHERE id = $1", id)
 	return err
 }
 
 func (r *FlagRepository) GetFlagEnvironment(ctx context.Context, flagID, envID uuid.UUID) (*domain.FlagEnvironment, error) {
 	var fe domain.FlagEnvironment
-	err := r.db.Pool.QueryRow(ctx, `
+	err := r.db.Executor.QueryRow(ctx, `
 		SELECT id, flag_id, environment_id, enabled, rollout_percentage
 		FROM flag_environments
 		WHERE flag_id = $1 AND environment_id = $2
@@ -345,7 +349,7 @@ func (r *FlagRepository) GetFlagEnvironment(ctx context.Context, flagID, envID u
 }
 
 func (r *FlagRepository) SetFlagEnabled(ctx context.Context, flagID, envID uuid.UUID, enabled bool) error {
-	_, err := r.db.Pool.Exec(ctx, `
+	_, err := r.db.Executor.Exec(ctx, `
 		UPDATE flag_environments
 		SET enabled = $1
 		WHERE flag_id = $2 AND environment_id = $3
@@ -354,7 +358,7 @@ func (r *FlagRepository) SetFlagEnabled(ctx context.Context, flagID, envID uuid.
 }
 
 func (r *FlagRepository) SetRolloutPercentage(ctx context.Context, flagID, envID uuid.UUID, percentage *int) error {
-	_, err := r.db.Pool.Exec(ctx, `
+	_, err := r.db.Executor.Exec(ctx, `
 		UPDATE flag_environments
 		SET rollout_percentage = $1
 		WHERE flag_id = $2 AND environment_id = $3
@@ -363,7 +367,7 @@ func (r *FlagRepository) SetRolloutPercentage(ctx context.Context, flagID, envID
 }
 
 func (r *FlagRepository) ListByEnvironment(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error) {
-	rows, err := r.db.Pool.Query(ctx, `
+	rows, err := r.db.Executor.Query(ctx, `
 		SELECT
 			f.id, f.project_id, f.key, f.name, f.description, f.type, f.default_value, f.hashing_attribute, f.created_at, f.updated_at,
 			fe.id, fe.enabled, fe.rollout_percentage

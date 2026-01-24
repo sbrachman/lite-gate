@@ -143,6 +143,7 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 		jwtManager,
 		repos.Users,
 		repos.Organizations,
+		repos.DB,
 		cfg.FrontendURL,
 		cfg.IsProduction(),
 	)

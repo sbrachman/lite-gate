@@ -5,8 +5,22 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/litegate/lite-gate/internal/domain"
 )
+
+// DBExecutor defines common database operations for both Pool and Tx
+type DBExecutor interface {
+	Exec(ctx context.Context, sql string, arguments ...interface{}) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...interface{}) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...interface{}) pgx.Row
+}
+
+// Transactor defines the interface for database transactions
+type Transactor interface {
+	Transaction(ctx context.Context, fn func(tx DBExecutor) error) error
+}
 
 // ProjectRepository defines the interface for project persistence
 type ProjectRepository interface {
@@ -84,6 +98,7 @@ type UserRepository interface {
 	CreateWithPassword(ctx context.Context, email, name, passwordHash string) (*domain.User, error)
 	Update(ctx context.Context, id uuid.UUID, input domain.UpdateUserInput) (*domain.User, error)
 	UpdateLastLogin(ctx context.Context, id uuid.UUID) error
+	WithTransaction(tx DBExecutor) UserRepository
 }
 
 // AuditLogRepository defines the interface for audit log persistence
@@ -111,6 +126,7 @@ type OrganizationRepository interface {
 	UpdateMemberRole(ctx context.Context, orgID, userID uuid.UUID, role domain.OrganizationRole) error
 	RemoveMember(ctx context.Context, orgID, userID uuid.UUID) error
 	GetUserRole(ctx context.Context, orgID, userID uuid.UUID) (*domain.OrganizationRole, error)
+	WithTransaction(tx DBExecutor) OrganizationRepository
 }
 
 // ProjectMemberRepository defines the interface for project member persistence

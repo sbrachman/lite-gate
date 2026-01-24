@@ -78,7 +78,10 @@ func TestMain(m *testing.M) {
 		log.Fatalf("Unable to connect to database after retries: %v", pingErr)
 	}
 
-	testDB = &DB{Pool: pool}
+	testDB = &DB{
+		Pool:     pool,
+		Executor: pool,
+	}
 
 	// Run migrations
 	if err := runMigrations(ctx, pool); err != nil {

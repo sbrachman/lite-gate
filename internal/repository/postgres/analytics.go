@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -83,13 +84,13 @@ func (r *AnalyticsRepository) ListEvaluations(ctx context.Context, query domain.
 	argNum := 4
 
 	if query.FlagID != nil {
-		whereClause += " AND flag_id = $" + string(rune('0'+argNum))
+		whereClause += fmt.Sprintf(" AND flag_id = $%d", argNum)
 		args = append(args, *query.FlagID)
 		argNum++
 	}
 
 	if query.EnvironmentID != nil {
-		whereClause += " AND environment_id = $" + string(rune('0'+argNum))
+		whereClause += fmt.Sprintf(" AND environment_id = $%d", argNum)
 		args = append(args, *query.EnvironmentID)
 		argNum++
 	}

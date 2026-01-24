@@ -29,6 +29,14 @@ type Config struct {
 
 	// Rate Limit configuration
 	RateLimit RateLimitConfig
+
+	// Analytics configuration
+	Analytics AnalyticsConfig
+}
+
+// AnalyticsConfig holds analytics retention configuration.
+type AnalyticsConfig struct {
+	RetentionDays int
 }
 
 // CacheConfig holds cache configuration.
@@ -95,6 +103,8 @@ func Load() (*Config, error) {
 	apiRateLimit, _ := strconv.Atoi(getEnv("RATE_LIMIT_API_RPM", "1000"))
 	sdkRateLimit, _ := strconv.Atoi(getEnv("RATE_LIMIT_SDK_RPM", "1000"))
 
+	analyticsRetention, _ := strconv.Atoi(getEnv("ANALYTICS_RETENTION_DAYS", "30"))
+
 	return &Config{
 		Port:        port,
 		Env:         env,
@@ -137,8 +147,10 @@ func Load() (*Config, error) {
 			APIRequestsPerMin: apiRateLimit,
 			SDKRequestsPerMin: sdkRateLimit,
 		},
+		Analytics: AnalyticsConfig{
+			RetentionDays: analyticsRetention,
+		},
 	}, nil
-
 }
 
 func getEnvBool(key string, defaultValue bool) bool {

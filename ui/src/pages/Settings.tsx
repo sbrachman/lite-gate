@@ -235,7 +235,7 @@ export default function Settings() {
                         <div className="flex-1 max-w-lg">
                           <div className="flex items-center gap-2 p-1.5 bg-gray-50 rounded-lg border border-gray-100 group-hover:bg-white group-hover:border-gray-200 transition-all">
                             <code className="flex-1 text-[11px] font-mono text-gray-600 px-2 truncate">
-                              {env.sdkKey}
+                              {env.rawSdkKey || env.sdkKey}
                             </code>
                             <div className="flex items-center gap-1">
                               <button
