@@ -10,3 +10,4 @@ __pycache__/
 # Load test results
 load-tests/results/
 .claude/settings.local.json
+server
