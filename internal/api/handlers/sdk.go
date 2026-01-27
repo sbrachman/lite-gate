@@ -7,18 +7,29 @@ import (
 	"github.com/litegate/lite-gate/internal/api/response"
 	"github.com/litegate/lite-gate/internal/domain"
 	"github.com/litegate/lite-gate/internal/evaluation"
+	"github.com/litegate/lite-gate/internal/repository"
 	"github.com/litegate/lite-gate/internal/service"
 )
 
 type SDKHandler struct {
 	evalService      service.IEvaluationService
 	analyticsService *service.AnalyticsService
+	envRepo          repository.EnvironmentRepository
 }
 
 func NewSDKHandler(evalService service.IEvaluationService, analyticsService *service.AnalyticsService) *SDKHandler {
 	return &SDKHandler{
 		evalService:      evalService,
 		analyticsService: analyticsService,
+	}
+}
+
+// NewSDKHandlerWithEnvRepo creates an SDK handler with environment repository for analytics.
+func NewSDKHandlerWithEnvRepo(evalService service.IEvaluationService, analyticsService *service.AnalyticsService, envRepo repository.EnvironmentRepository) *SDKHandler {
+	return &SDKHandler{
+		evalService:      evalService,
+		analyticsService: analyticsService,
+		envRepo:          envRepo,
 	}
 }
 
@@ -196,4 +207,50 @@ func getUserKey(ctx *evaluation.EvaluationContext) string {
 		}
 	}
 	return "anonymous"
+}
+
+// ReceiveAnalyticsEvents receives batched evaluation events from SDKs.
+// POST /sdk/v1/analytics/events
+func (h *SDKHandler) ReceiveAnalyticsEvents(w http.ResponseWriter, r *http.Request) {
+	envID, ok := middleware.GetEnvID(r.Context())
+	if !ok {
+		response.Error(w, domain.ErrUnauthorized)
+		return
+	}
+
+	projectID, ok := middleware.GetProjectID(r.Context())
+	if !ok {
+		if h.envRepo != nil {
+			env, err := h.envRepo.GetByID(r.Context(), envID)
+			if err != nil {
+				response.Error(w, domain.ErrUnauthorized)
+				return
+			}
+			projectID = env.ProjectID
+		} else {
+			response.ValidationError(w, "Could not determine project from environment")
+			return
+		}
+	}
+
+	var batch domain.SDKEventBatch
+	if err := response.DecodeJSON(r, &batch); err != nil {
+		response.ValidationError(w, "Invalid request body")
+		return
+	}
+
+	if len(batch.Events) == 0 {
+		response.JSON(w, http.StatusOK, map[string]string{"status": "ok", "message": "no events to process"})
+		return
+	}
+
+	if err := h.analyticsService.ReceiveEvents(r.Context(), envID, projectID, batch); err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusOK, map[string]interface{}{
+		"status":    "ok",
+		"processed": len(batch.Events),
+	})
 }

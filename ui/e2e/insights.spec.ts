@@ -14,18 +14,24 @@ test.describe('Insights Dashboard', () => {
         await expect(page).toHaveURL('/insights');
 
         // Verify Header
-        await expect(page.locator('h1')).toContainText('Insights & Analytics');
+        await expect(page.locator('h1')).toContainText('Flag Analytics');
 
-        // Verify mock stats exist
+        // Verify stats cards exist
         await expect(page.locator('text=Total Evaluations')).toBeVisible();
-        await expect(page.locator('text=Avg. Latency')).toBeVisible();
+        await expect(page.locator('text=Unique Users')).toBeVisible();
+        await expect(page.locator('text=Active Flags')).toBeVisible();
     });
 
-    test('should display mock charts', async ({ page }) => {
+    test('should display analytics sections', async ({ page }) => {
         await page.goto('/insights');
 
-        // Verify chart elements
-        await expect(page.locator('text=Request Volume (24h)')).toBeVisible();
-        await expect(page.locator('text=Top Active Flags')).toBeVisible();
+        // Verify main sections
+        await expect(page.locator('text=Flags by Usage')).toBeVisible();
+        await expect(page.locator('text=Select a Flag')).toBeVisible();
+
+        // Verify period selector buttons exist
+        await expect(page.locator('button:has-text("1h")')).toBeVisible();
+        await expect(page.locator('button:has-text("24h")')).toBeVisible();
+        await expect(page.locator('button:has-text("7d")')).toBeVisible();
     });
 });

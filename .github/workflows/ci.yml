@@ -135,7 +135,7 @@ jobs:
         run: migrate -path ./migrations -database "${{ env.DATABASE_URL }}" up
 
       - name: Build Backend
-        run: go build -o server cmd/server/main.go
+        run: mkdir -p bin && go build -o bin/litegate cmd/server/main.go
 
       - name: Run E2E Tests
         working-directory: ui

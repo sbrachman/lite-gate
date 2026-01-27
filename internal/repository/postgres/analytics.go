@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -20,114 +19,39 @@ func NewAnalyticsRepository(db *DB) *AnalyticsRepository {
 	return &AnalyticsRepository{db: db}
 }
 
-// RecordEvaluation records a single evaluation event.
-func (r *AnalyticsRepository) RecordEvaluation(ctx context.Context, input domain.RecordEvaluationInput) error {
-	variationJSON, err := json.Marshal(input.VariationValue)
+// UpsertSummary upserts an aggregated summary.
+func (r *AnalyticsRepository) UpsertSummary(ctx context.Context, flagID, envID uuid.UUID, periodStart time.Time, periodType domain.PeriodType, evaluations int64, variation string, reason string) error {
+	variationJSON, err := json.Marshal(map[string]int64{variation: evaluations})
+	if err != nil {
+		return err
+	}
+	reasonJSON, err := json.Marshal(map[string]int64{reason: evaluations})
 	if err != nil {
 		return err
 	}
 
 	_, err = r.db.Pool.Exec(ctx, `
-		INSERT INTO evaluation_events (
-			flag_id, environment_id, user_key, variation_value,
-			rule_id, reason, flag_key, environment_key
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-	`, input.FlagID, input.EnvironmentID, input.UserKey, variationJSON,
-		input.RuleID, string(input.Reason), input.FlagKey, input.EnvironmentKey)
+		INSERT INTO evaluation_summaries (
+			flag_id, environment_id, period_start, period_type,
+			total_evaluations, unique_users, variation_counts, reason_counts
+		) VALUES (
+			$1, $2, $3, $4, $5, 0, $6::jsonb, $7::jsonb
+		)
+		ON CONFLICT (flag_id, environment_id, period_start, period_type)
+		DO UPDATE SET
+			total_evaluations = evaluation_summaries.total_evaluations + EXCLUDED.total_evaluations,
+			variation_counts = (
+				SELECT jsonb_object_agg(key, COALESCE((evaluation_summaries.variation_counts->>key)::bigint, 0) + COALESCE((EXCLUDED.variation_counts->>key)::bigint, 0))
+				FROM jsonb_object_keys(evaluation_summaries.variation_counts || EXCLUDED.variation_counts) AS key
+			),
+			reason_counts = (
+				SELECT jsonb_object_agg(key, COALESCE((evaluation_summaries.reason_counts->>key)::bigint, 0) + COALESCE((EXCLUDED.reason_counts->>key)::bigint, 0))
+				FROM jsonb_object_keys(evaluation_summaries.reason_counts || EXCLUDED.reason_counts) AS key
+			),
+			updated_at = NOW()
+	`, flagID, envID, periodStart.Truncate(time.Hour), string(periodType), evaluations, variationJSON, reasonJSON)
 
 	return err
-}
-
-// RecordEvaluationsBatch records multiple evaluation events in a single transaction.
-func (r *AnalyticsRepository) RecordEvaluationsBatch(ctx context.Context, inputs []domain.RecordEvaluationInput) error {
-	if len(inputs) == 0 {
-		return nil
-	}
-
-	tx, err := r.db.Pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-
-	for _, input := range inputs {
-		variationJSON, err := json.Marshal(input.VariationValue)
-		if err != nil {
-			return err
-		}
-
-		_, err = tx.Exec(ctx, `
-			INSERT INTO evaluation_events (
-				flag_id, environment_id, user_key, variation_value,
-				rule_id, reason, flag_key, environment_key
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		`, input.FlagID, input.EnvironmentID, input.UserKey, variationJSON,
-			input.RuleID, string(input.Reason), input.FlagKey, input.EnvironmentKey)
-
-		if err != nil {
-			return err
-		}
-	}
-
-	return tx.Commit(ctx)
-}
-
-// ListEvaluations returns evaluation events matching the query.
-func (r *AnalyticsRepository) ListEvaluations(ctx context.Context, query domain.AnalyticsQuery) ([]domain.EvaluationEvent, error) {
-	limit := query.Limit
-	if limit <= 0 || limit > 1000 {
-		limit = 100
-	}
-
-	args := []interface{}{query.StartTime, query.EndTime, limit}
-	whereClause := "WHERE evaluated_at >= $1 AND evaluated_at <= $2"
-	argNum := 4
-
-	if query.FlagID != nil {
-		whereClause += fmt.Sprintf(" AND flag_id = $%d", argNum)
-		args = append(args, *query.FlagID)
-		argNum++
-	}
-
-	if query.EnvironmentID != nil {
-		whereClause += fmt.Sprintf(" AND environment_id = $%d", argNum)
-		args = append(args, *query.EnvironmentID)
-		argNum++
-	}
-
-	rows, err := r.db.Pool.Query(ctx, `
-		SELECT id, flag_id, environment_id, user_key, variation_value,
-		       rule_id, reason, evaluated_at, flag_key, environment_key
-		FROM evaluation_events
-		`+whereClause+`
-		ORDER BY evaluated_at DESC
-		LIMIT $3
-	`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var events []domain.EvaluationEvent
-	for rows.Next() {
-		var e domain.EvaluationEvent
-		var variationJSON []byte
-		var reason string
-
-		err := rows.Scan(
-			&e.ID, &e.FlagID, &e.EnvironmentID, &e.UserKey, &variationJSON,
-			&e.RuleID, &reason, &e.EvaluatedAt, &e.FlagKey, &e.EnvironmentKey,
-		)
-		if err != nil {
-			return nil, err
-		}
-
-		json.Unmarshal(variationJSON, &e.VariationValue)
-		e.Reason = domain.EvaluationReason(reason)
-		events = append(events, e)
-	}
-
-	return events, rows.Err()
 }
 
 // GetFlagStats returns aggregated statistics for a flag in an environment.
@@ -137,26 +61,26 @@ func (r *AnalyticsRepository) GetFlagStats(ctx context.Context, flagID, envID uu
 	stats.EnvironmentID = envID
 	stats.PeriodStart = startTime
 
-	// Get total evaluations and unique users
 	err := r.db.Pool.QueryRow(ctx, `
 		SELECT
-			COUNT(*) as total_evaluations,
-			COUNT(DISTINCT user_key) as unique_users
-		FROM evaluation_events
+			COALESCE(SUM(total_evaluations), 0) as total_evaluations,
+			COALESCE(SUM(unique_users), 0) as unique_users
+		FROM evaluation_summaries
 		WHERE flag_id = $1 AND environment_id = $2
-		  AND evaluated_at >= $3 AND evaluated_at <= $4
+		  AND period_start >= $3 AND period_start < $4
 	`, flagID, envID, startTime, endTime).Scan(&stats.TotalEvaluations, &stats.UniqueUsers)
 	if err != nil {
 		return nil, err
 	}
 
-	// Get variation counts
+	// Aggregate variation counts
 	rows, err := r.db.Pool.Query(ctx, `
-		SELECT variation_value::text, COUNT(*) as count
-		FROM evaluation_events
+		SELECT key, SUM(value::bigint) as total
+		FROM evaluation_summaries,
+		     jsonb_each_text(variation_counts)
 		WHERE flag_id = $1 AND environment_id = $2
-		  AND evaluated_at >= $3 AND evaluated_at <= $4
-		GROUP BY variation_value
+		  AND period_start >= $3 AND period_start < $4
+		GROUP BY key
 	`, flagID, envID, startTime, endTime)
 	if err != nil {
 		return nil, err
@@ -165,21 +89,22 @@ func (r *AnalyticsRepository) GetFlagStats(ctx context.Context, flagID, envID uu
 
 	stats.VariationCounts = make(map[string]int64)
 	for rows.Next() {
-		var variation string
+		var key string
 		var count int64
-		if err := rows.Scan(&variation, &count); err != nil {
+		if err := rows.Scan(&key, &count); err != nil {
 			return nil, err
 		}
-		stats.VariationCounts[variation] = count
+		stats.VariationCounts[key] = count
 	}
 
-	// Get reason counts
+	// Aggregate reason counts
 	rows2, err := r.db.Pool.Query(ctx, `
-		SELECT reason, COUNT(*) as count
-		FROM evaluation_events
+		SELECT key, SUM(value::bigint) as total
+		FROM evaluation_summaries,
+		     jsonb_each_text(reason_counts)
 		WHERE flag_id = $1 AND environment_id = $2
-		  AND evaluated_at >= $3 AND evaluated_at <= $4
-		GROUP BY reason
+		  AND period_start >= $3 AND period_start < $4
+		GROUP BY key
 	`, flagID, envID, startTime, endTime)
 	if err != nil {
 		return nil, err
@@ -188,38 +113,124 @@ func (r *AnalyticsRepository) GetFlagStats(ctx context.Context, flagID, envID uu
 
 	stats.ReasonCounts = make(map[string]int64)
 	for rows2.Next() {
-		var reason string
+		var key string
 		var count int64
-		if err := rows2.Scan(&reason, &count); err != nil {
+		if err := rows2.Scan(&key, &count); err != nil {
 			return nil, err
 		}
-		stats.ReasonCounts[reason] = count
+		stats.ReasonCounts[key] = count
 	}
 
 	return &stats, nil
 }
 
+// GetBatchFlagStats returns aggregated statistics for multiple flags.
+func (r *AnalyticsRepository) GetBatchFlagStats(ctx context.Context, flagIDs []uuid.UUID, envID uuid.UUID, startTime, endTime time.Time) (map[uuid.UUID]*domain.EvaluationStats, error) {
+	if len(flagIDs) == 0 {
+		return make(map[uuid.UUID]*domain.EvaluationStats), nil
+	}
+
+	result := make(map[uuid.UUID]*domain.EvaluationStats, len(flagIDs))
+	for _, fid := range flagIDs {
+		result[fid] = &domain.EvaluationStats{
+			FlagID:          fid,
+			EnvironmentID:   envID,
+			PeriodStart:     startTime,
+			VariationCounts: make(map[string]int64),
+			ReasonCounts:    make(map[string]int64),
+		}
+	}
+
+	// Get totals
+	rows, err := r.db.Pool.Query(ctx, `
+		SELECT
+			flag_id,
+			COALESCE(SUM(total_evaluations), 0) as total_evaluations,
+			COALESCE(SUM(unique_users), 0) as unique_users
+		FROM evaluation_summaries
+		WHERE flag_id = ANY($1) AND environment_id = $2
+		  AND period_start >= $3 AND period_start < $4
+		GROUP BY flag_id
+	`, flagIDs, envID, startTime, endTime)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var flagID uuid.UUID
+		var total, unique int64
+		if err := rows.Scan(&flagID, &total, &unique); err != nil {
+			return nil, err
+		}
+		if stats, ok := result[flagID]; ok {
+			stats.TotalEvaluations = total
+			stats.UniqueUsers = unique
+		}
+	}
+
+	// Get variation counts
+	rows2, err := r.db.Pool.Query(ctx, `
+		SELECT flag_id, key, SUM(value::bigint) as total
+		FROM evaluation_summaries,
+		     jsonb_each_text(variation_counts)
+		WHERE flag_id = ANY($1) AND environment_id = $2
+		  AND period_start >= $3 AND period_start < $4
+		GROUP BY flag_id, key
+	`, flagIDs, envID, startTime, endTime)
+	if err != nil {
+		return nil, err
+	}
+	defer rows2.Close()
+
+	for rows2.Next() {
+		var flagID uuid.UUID
+		var key string
+		var count int64
+		if err := rows2.Scan(&flagID, &key, &count); err != nil {
+			return nil, err
+		}
+		if stats, ok := result[flagID]; ok {
+			stats.VariationCounts[key] = count
+		}
+	}
+
+	return result, nil
+}
+
 // GetProjectSummary returns a summary of analytics for a project.
-func (r *AnalyticsRepository) GetProjectSummary(ctx context.Context, projectID uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error) {
+func (r *AnalyticsRepository) GetProjectSummary(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error) {
 	var summary domain.AnalyticsSummary
 
-	// Get total evaluations and unique users
-	err := r.db.Pool.QueryRow(ctx, `
-		SELECT
-			COUNT(*) as total_evaluations,
-			COUNT(DISTINCT user_key) as unique_users,
-			COUNT(DISTINCT e.flag_id) as active_flags
-		FROM evaluation_events e
-		JOIN environments env ON e.environment_id = env.id
-		WHERE env.project_id = $1
-		  AND e.evaluated_at >= $2 AND e.evaluated_at <= $3
-	`, projectID, startTime, endTime).Scan(&summary.TotalEvaluations, &summary.UniqueUsers, &summary.ActiveFlags)
+	var err error
+	if envID != nil {
+		err = r.db.Pool.QueryRow(ctx, `
+			SELECT
+				COALESCE(SUM(s.total_evaluations), 0) as total_evaluations,
+				COALESCE(SUM(s.unique_users), 0) as unique_users,
+				COUNT(DISTINCT s.flag_id) as active_flags
+			FROM evaluation_summaries s
+			JOIN environments env ON s.environment_id = env.id
+			WHERE env.project_id = $1 AND s.environment_id = $2
+			  AND s.period_start >= $3 AND s.period_start < $4
+		`, projectID, *envID, startTime, endTime).Scan(&summary.TotalEvaluations, &summary.UniqueUsers, &summary.ActiveFlags)
+	} else {
+		err = r.db.Pool.QueryRow(ctx, `
+			SELECT
+				COALESCE(SUM(s.total_evaluations), 0) as total_evaluations,
+				COALESCE(SUM(s.unique_users), 0) as unique_users,
+				COUNT(DISTINCT s.flag_id) as active_flags
+			FROM evaluation_summaries s
+			JOIN environments env ON s.environment_id = env.id
+			WHERE env.project_id = $1
+			  AND s.period_start >= $2 AND s.period_start < $3
+		`, projectID, startTime, endTime).Scan(&summary.TotalEvaluations, &summary.UniqueUsers, &summary.ActiveFlags)
+	}
 	if err != nil {
 		return nil, err
 	}
 
-	// Get top flags
-	topFlags, err := r.GetTopFlags(ctx, projectID, startTime, endTime, 10)
+	topFlags, err := r.GetTopFlags(ctx, projectID, envID, startTime, endTime, 10)
 	if err != nil {
 		return nil, err
 	}
@@ -229,25 +240,49 @@ func (r *AnalyticsRepository) GetProjectSummary(ctx context.Context, projectID u
 }
 
 // GetTopFlags returns the most used flags in a project.
-func (r *AnalyticsRepository) GetTopFlags(ctx context.Context, projectID uuid.UUID, startTime, endTime time.Time, limit int) ([]domain.FlagUsage, error) {
+func (r *AnalyticsRepository) GetTopFlags(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time, limit int) ([]domain.FlagUsage, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 10
 	}
 
-	rows, err := r.db.Pool.Query(ctx, `
-		SELECT
-			f.id, f.key, f.name,
-			COUNT(*) as evaluations,
-			COUNT(DISTINCT e.user_key) as unique_users
-		FROM evaluation_events e
-		JOIN flags f ON e.flag_id = f.id
-		JOIN environments env ON e.environment_id = env.id
-		WHERE env.project_id = $1
-		  AND e.evaluated_at >= $2 AND e.evaluated_at <= $3
-		GROUP BY f.id, f.key, f.name
-		ORDER BY evaluations DESC
-		LIMIT $4
-	`, projectID, startTime, endTime, limit)
+	var query string
+	var args []interface{}
+
+	if envID != nil {
+		query = `
+			SELECT
+				f.id, f.key, f.name,
+				COALESCE(SUM(s.total_evaluations), 0) as evaluations,
+				COALESCE(SUM(s.unique_users), 0) as unique_users
+			FROM flags f
+			JOIN environments env ON f.project_id = env.project_id
+			LEFT JOIN evaluation_summaries s ON f.id = s.flag_id AND s.environment_id = env.id
+			  AND s.period_start >= $3 AND s.period_start < $4
+			WHERE env.project_id = $1 AND env.id = $2
+			GROUP BY f.id, f.key, f.name
+			ORDER BY evaluations DESC
+			LIMIT $5
+		`
+		args = []interface{}{projectID, *envID, startTime, endTime, limit}
+	} else {
+		query = `
+			SELECT
+				f.id, f.key, f.name,
+				COALESCE(SUM(s.total_evaluations), 0) as evaluations,
+				COALESCE(SUM(s.unique_users), 0) as unique_users
+			FROM flags f
+			JOIN environments env ON f.project_id = env.project_id
+			LEFT JOIN evaluation_summaries s ON f.id = s.flag_id AND s.environment_id = env.id
+			  AND s.period_start >= $2 AND s.period_start < $3
+			WHERE env.project_id = $1
+			GROUP BY f.id, f.key, f.name
+			ORDER BY evaluations DESC
+			LIMIT $4
+		`
+		args = []interface{}{projectID, startTime, endTime, limit}
+	}
+
+	rows, err := r.db.Pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -281,11 +316,11 @@ func (r *AnalyticsRepository) GetEvaluationTimeSeries(ctx context.Context, flagI
 
 	rows, err := r.db.Pool.Query(ctx, `
 		SELECT
-			date_trunc($1, evaluated_at) as bucket,
-			COUNT(*) as count
-		FROM evaluation_events
+			date_trunc($1, period_start) as bucket,
+			SUM(total_evaluations) as count
+		FROM evaluation_summaries
 		WHERE flag_id = $2 AND environment_id = $3
-		  AND evaluated_at >= $4 AND evaluated_at <= $5
+		  AND period_start >= $4 AND period_start < $5
 		GROUP BY bucket
 		ORDER BY bucket ASC
 	`, interval, flagID, envID, startTime, endTime)
@@ -306,13 +341,70 @@ func (r *AnalyticsRepository) GetEvaluationTimeSeries(ctx context.Context, flagI
 	return points, rows.Err()
 }
 
-// DeleteOldEvents deletes evaluation events older than the specified time.
-func (r *AnalyticsRepository) DeleteOldEvents(ctx context.Context, before time.Time) (int64, error) {
+// DeleteOldSummaries deletes summaries older than the specified time.
+func (r *AnalyticsRepository) DeleteOldSummaries(ctx context.Context, before time.Time) (int64, error) {
 	result, err := r.db.Pool.Exec(ctx, `
-		DELETE FROM evaluation_events WHERE evaluated_at < $1
+		DELETE FROM evaluation_summaries WHERE period_start < $1
 	`, before)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+// AggregateHourlyToDaily rolls up hourly summaries into daily summaries.
+func (r *AnalyticsRepository) AggregateHourlyToDaily(ctx context.Context, before time.Time) error {
+	_, err := r.db.Pool.Exec(ctx, `
+		INSERT INTO evaluation_summaries (
+			flag_id, environment_id, period_start, period_type,
+			total_evaluations, unique_users, variation_counts, reason_counts
+		)
+		SELECT
+			flag_id, environment_id,
+			date_trunc('day', period_start) as day_start,
+			'day' as period_type,
+			SUM(total_evaluations),
+			SUM(unique_users),
+			(
+				SELECT jsonb_object_agg(key, total)
+				FROM (
+					SELECT key, SUM(value::bigint) as total
+					FROM evaluation_summaries s2,
+					     jsonb_each_text(s2.variation_counts)
+					WHERE s2.flag_id = s.flag_id
+					  AND s2.environment_id = s.environment_id
+					  AND date_trunc('day', s2.period_start) = date_trunc('day', s.period_start)
+					  AND s2.period_type = 'hour'
+					GROUP BY key
+				) agg
+			),
+			(
+				SELECT jsonb_object_agg(key, total)
+				FROM (
+					SELECT key, SUM(value::bigint) as total
+					FROM evaluation_summaries s2,
+					     jsonb_each_text(s2.reason_counts)
+					WHERE s2.flag_id = s.flag_id
+					  AND s2.environment_id = s.environment_id
+					  AND date_trunc('day', s2.period_start) = date_trunc('day', s.period_start)
+					  AND s2.period_type = 'hour'
+					GROUP BY key
+				) agg
+			)
+		FROM evaluation_summaries s
+		WHERE period_type = 'hour' AND period_start < $1
+		GROUP BY flag_id, environment_id, date_trunc('day', period_start)
+		ON CONFLICT (flag_id, environment_id, period_start, period_type) DO NOTHING
+	`, before)
+	if err != nil {
+		return err
+	}
+
+	// Delete the hourly summaries that were rolled up
+	_, err = r.db.Pool.Exec(ctx, `
+		DELETE FROM evaluation_summaries
+		WHERE period_type = 'hour' AND period_start < $1
+	`, before)
+
+	return err
 }

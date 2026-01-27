@@ -14,34 +14,47 @@ import (
 
 // MockAnalyticsRepository for testing
 type MockAnalyticsRepository struct {
-	mu                    sync.Mutex
-	recordedBatches       [][]domain.RecordEvaluationInput
-	flagStats             *domain.EvaluationStats
-	projectSummary        *domain.AnalyticsSummary
-	topFlags              []domain.FlagUsage
-	timeSeries            []domain.TimeSeriesPoint
-	evaluations           []domain.EvaluationEvent
-	deletedCount          int64
-	recordBatchErr        error
-	getFlagStatsErr       error
-	getProjectSummaryErr  error
-	getTopFlagsErr        error
-	getTimeSeriesErr      error
-	listEvaluationsErr    error
-	deleteOldEventsErr    error
+	mu                   sync.Mutex
+	upsertedSummaries    []upsertCall
+	flagStats            *domain.EvaluationStats
+	batchStats           map[uuid.UUID]*domain.EvaluationStats
+	projectSummary       *domain.AnalyticsSummary
+	topFlags             []domain.FlagUsage
+	timeSeries           []domain.TimeSeriesPoint
+	deletedCount         int64
+	upsertErr            error
+	getFlagStatsErr      error
+	getProjectSummaryErr error
+	getTopFlagsErr       error
+	getTimeSeriesErr     error
+	deleteOldErr         error
 }
 
-func (m *MockAnalyticsRepository) RecordEvaluation(ctx context.Context, input domain.RecordEvaluationInput) error {
-	return m.RecordEvaluationsBatch(ctx, []domain.RecordEvaluationInput{input})
+type upsertCall struct {
+	FlagID      uuid.UUID
+	EnvID       uuid.UUID
+	PeriodStart time.Time
+	PeriodType  domain.PeriodType
+	Evaluations int64
+	Variation   string
+	Reason      string
 }
 
-func (m *MockAnalyticsRepository) RecordEvaluationsBatch(ctx context.Context, inputs []domain.RecordEvaluationInput) error {
+func (m *MockAnalyticsRepository) UpsertSummary(ctx context.Context, flagID, envID uuid.UUID, periodStart time.Time, periodType domain.PeriodType, evaluations int64, variation string, reason string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.recordBatchErr != nil {
-		return m.recordBatchErr
+	if m.upsertErr != nil {
+		return m.upsertErr
 	}
-	m.recordedBatches = append(m.recordedBatches, inputs)
+	m.upsertedSummaries = append(m.upsertedSummaries, upsertCall{
+		FlagID:      flagID,
+		EnvID:       envID,
+		PeriodStart: periodStart,
+		PeriodType:  periodType,
+		Evaluations: evaluations,
+		Variation:   variation,
+		Reason:      reason,
+	})
 	return nil
 }
 
@@ -52,14 +65,18 @@ func (m *MockAnalyticsRepository) GetFlagStats(ctx context.Context, flagID, envI
 	return m.flagStats, nil
 }
 
-func (m *MockAnalyticsRepository) GetProjectSummary(ctx context.Context, projectID uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error) {
+func (m *MockAnalyticsRepository) GetBatchFlagStats(ctx context.Context, flagIDs []uuid.UUID, envID uuid.UUID, startTime, endTime time.Time) (map[uuid.UUID]*domain.EvaluationStats, error) {
+	return m.batchStats, nil
+}
+
+func (m *MockAnalyticsRepository) GetProjectSummary(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error) {
 	if m.getProjectSummaryErr != nil {
 		return nil, m.getProjectSummaryErr
 	}
 	return m.projectSummary, nil
 }
 
-func (m *MockAnalyticsRepository) GetTopFlags(ctx context.Context, projectID uuid.UUID, startTime, endTime time.Time, limit int) ([]domain.FlagUsage, error) {
+func (m *MockAnalyticsRepository) GetTopFlags(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time, limit int) ([]domain.FlagUsage, error) {
 	if m.getTopFlagsErr != nil {
 		return nil, m.getTopFlagsErr
 	}
@@ -73,83 +90,47 @@ func (m *MockAnalyticsRepository) GetEvaluationTimeSeries(ctx context.Context, f
 	return m.timeSeries, nil
 }
 
-func (m *MockAnalyticsRepository) ListEvaluations(ctx context.Context, query domain.AnalyticsQuery) ([]domain.EvaluationEvent, error) {
-	if m.listEvaluationsErr != nil {
-		return nil, m.listEvaluationsErr
-	}
-	return m.evaluations, nil
-}
-
-func (m *MockAnalyticsRepository) DeleteOldEvents(ctx context.Context, before time.Time) (int64, error) {
-	if m.deleteOldEventsErr != nil {
-		return 0, m.deleteOldEventsErr
+func (m *MockAnalyticsRepository) DeleteOldSummaries(ctx context.Context, before time.Time) (int64, error) {
+	if m.deleteOldErr != nil {
+		return 0, m.deleteOldErr
 	}
 	return m.deletedCount, nil
 }
 
-func (m *MockAnalyticsRepository) GetRecordedBatches() [][]domain.RecordEvaluationInput {
+func (m *MockAnalyticsRepository) AggregateHourlyToDaily(ctx context.Context, before time.Time) error {
+	return nil
+}
+
+func (m *MockAnalyticsRepository) GetUpsertedSummaries() []upsertCall {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.recordedBatches
+	return m.upsertedSummaries
 }
 
 func TestAnalyticsService_RecordEvaluation(t *testing.T) {
 	repo := &MockAnalyticsRepository{}
-	svc := NewAnalyticsService(repo, WithBufferSize(3), WithFlushInterval(100*time.Millisecond))
+	svc := NewAnalyticsService(repo)
 	defer svc.Close()
 
 	ctx := context.Background()
+	flagID := uuid.New()
+	envID := uuid.New()
 
-	// Record 2 evaluations (below buffer size)
 	svc.RecordEvaluation(ctx, domain.RecordEvaluationInput{
-		FlagID:  uuid.New(),
-		FlagKey: "flag-1",
-		UserKey: "user-1",
-	})
-	svc.RecordEvaluation(ctx, domain.RecordEvaluationInput{
-		FlagID:  uuid.New(),
-		FlagKey: "flag-2",
-		UserKey: "user-2",
-	})
-
-	// Buffer should not be flushed yet
-	assert.Empty(t, repo.GetRecordedBatches())
-
-	// Wait for flush interval
-	time.Sleep(200 * time.Millisecond)
-
-	// Should be flushed now
-	batches := repo.GetRecordedBatches()
-	require.Len(t, batches, 1)
-	assert.Len(t, batches[0], 2)
-}
-
-func TestAnalyticsService_FlushOnBufferFull(t *testing.T) {
-	repo := &MockAnalyticsRepository{}
-	svc := NewAnalyticsService(repo, WithBufferSize(2), WithFlushInterval(10*time.Second))
-	defer svc.Close()
-
-	ctx := context.Background()
-
-	// Record 2 evaluations (at buffer size)
-	svc.RecordEvaluation(ctx, domain.RecordEvaluationInput{
-		FlagID:  uuid.New(),
-		FlagKey: "flag-1",
-		UserKey: "user-1",
-	})
-	svc.RecordEvaluation(ctx, domain.RecordEvaluationInput{
-		FlagID:  uuid.New(),
-		FlagKey: "flag-2",
-		UserKey: "user-2",
+		FlagID:         flagID,
+		EnvironmentID:  envID,
+		FlagKey:        "flag-1",
+		UserKey:        "user-1",
+		VariationValue: true,
+		Reason:         domain.ReasonRuleMatch,
 	})
 
-	// Give goroutine time to flush
-	time.Sleep(50 * time.Millisecond)
-
-	// Should be flushed due to buffer being full
-	batches := repo.GetRecordedBatches()
-	require.Len(t, batches, 1)
-	assert.Len(t, batches[0], 2)
+	// Should be recorded immediately (no buffering)
+	summaries := repo.GetUpsertedSummaries()
+	require.Len(t, summaries, 1)
+	assert.Equal(t, flagID, summaries[0].FlagID)
+	assert.Equal(t, envID, summaries[0].EnvID)
+	assert.Equal(t, int64(1), summaries[0].Evaluations)
 }
 
 func TestAnalyticsService_GetFlagStats(t *testing.T) {
@@ -193,7 +174,27 @@ func TestAnalyticsService_GetProjectSummary(t *testing.T) {
 	svc := NewAnalyticsService(repo)
 	defer svc.Close()
 
-	summary, err := svc.GetProjectSummary(context.Background(), projectID, now.Add(-24*time.Hour), now)
+	summary, err := svc.GetProjectSummary(context.Background(), projectID, nil, now.Add(-24*time.Hour), now)
+	require.NoError(t, err)
+	assert.Equal(t, expectedSummary, summary)
+}
+
+func TestAnalyticsService_GetProjectSummary_WithEnvFilter(t *testing.T) {
+	projectID := uuid.New()
+	envID := uuid.New()
+	now := time.Now()
+
+	expectedSummary := &domain.AnalyticsSummary{
+		TotalEvaluations: 500,
+		UniqueUsers:      250,
+		ActiveFlags:      5,
+	}
+
+	repo := &MockAnalyticsRepository{projectSummary: expectedSummary}
+	svc := NewAnalyticsService(repo)
+	defer svc.Close()
+
+	summary, err := svc.GetProjectSummary(context.Background(), projectID, &envID, now.Add(-24*time.Hour), now)
 	require.NoError(t, err)
 	assert.Equal(t, expectedSummary, summary)
 }
@@ -210,26 +211,30 @@ func TestAnalyticsService_CleanupOldData(t *testing.T) {
 
 func TestAnalyticsService_Close(t *testing.T) {
 	repo := &MockAnalyticsRepository{}
-	svc := NewAnalyticsService(repo, WithBufferSize(10), WithFlushInterval(10*time.Second))
+	svc := NewAnalyticsService(repo)
 
-	ctx := context.Background()
-
-	// Add some events to buffer
-	svc.RecordEvaluation(ctx, domain.RecordEvaluationInput{
-		FlagID:  uuid.New(),
-		FlagKey: "flag-1",
-		UserKey: "user-1",
-	})
-
-	// Close should flush
 	err := svc.Close()
 	require.NoError(t, err)
+}
 
-	// Wait a moment for final flush
-	time.Sleep(50 * time.Millisecond)
+func TestAnalyticsService_GetBatchFlagStats(t *testing.T) {
+	flagID1 := uuid.New()
+	flagID2 := uuid.New()
+	envID := uuid.New()
+	now := time.Now()
 
-	// Should be flushed
-	batches := repo.GetRecordedBatches()
-	require.Len(t, batches, 1)
-	assert.Len(t, batches[0], 1)
+	expectedStats := map[uuid.UUID]*domain.EvaluationStats{
+		flagID1: {FlagID: flagID1, TotalEvaluations: 100},
+		flagID2: {FlagID: flagID2, TotalEvaluations: 200},
+	}
+
+	repo := &MockAnalyticsRepository{batchStats: expectedStats}
+	svc := NewAnalyticsService(repo)
+	defer svc.Close()
+
+	stats, err := svc.GetBatchFlagStats(context.Background(), []uuid.UUID{flagID1, flagID2}, envID, now.Add(-24*time.Hour), now)
+	require.NoError(t, err)
+	assert.Len(t, stats, 2)
+	assert.Equal(t, int64(100), stats[flagID1].TotalEvaluations)
+	assert.Equal(t, int64(200), stats[flagID2].TotalEvaluations)
 }

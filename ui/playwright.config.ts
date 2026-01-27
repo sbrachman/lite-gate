@@ -29,8 +29,8 @@ export default defineConfig({
       timeout: 120 * 1000,
     },
     {
-      command: 'cd .. && ./server',
-      url: 'http://localhost:8080/api/v1/projects',
+      command: 'cd .. && ./bin/litegate',
+      url: 'http://localhost:8080/health',
       ignoreHTTPSErrors: true,
       reuseExistingServer: !process.env.CI,
       timeout: 120 * 1000,

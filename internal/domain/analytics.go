@@ -112,3 +112,17 @@ type FlagUsage struct {
 	Evaluations int64     `json:"evaluations"`
 	UniqueUsers int64     `json:"uniqueUsers"`
 }
+
+// SDKEvaluationEvent represents a single flag evaluation event from an SDK.
+type SDKEvaluationEvent struct {
+	FlagKey   string    `json:"flagKey"`
+	UserKey   string    `json:"userKey"`
+	Variation string    `json:"variation"`
+	Reason    string    `json:"reason"`
+	Timestamp time.Time `json:"timestamp"`
+}
+
+// SDKEventBatch represents a batch of evaluation events from an SDK.
+type SDKEventBatch struct {
+	Events []SDKEvaluationEvent `json:"events"`
+}
