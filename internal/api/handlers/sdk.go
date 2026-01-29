@@ -209,6 +209,9 @@ func getUserKey(ctx *evaluation.EvaluationContext) string {
 	return "anonymous"
 }
 
+// MaxSDKEventBatchSize is the maximum number of events allowed in a single batch.
+const MaxSDKEventBatchSize = 1000
+
 // ReceiveAnalyticsEvents receives batched evaluation events from SDKs.
 // POST /sdk/v1/analytics/events
 func (h *SDKHandler) ReceiveAnalyticsEvents(w http.ResponseWriter, r *http.Request) {
@@ -241,6 +244,18 @@ func (h *SDKHandler) ReceiveAnalyticsEvents(w http.ResponseWriter, r *http.Reque
 
 	if len(batch.Events) == 0 {
 		response.JSON(w, http.StatusOK, map[string]string{"status": "ok", "message": "no events to process"})
+		return
+	}
+
+	// Validate batch size to prevent abuse
+	if len(batch.Events) > MaxSDKEventBatchSize {
+		response.ValidationError(w, "Batch size exceeds maximum allowed (1000 events)")
+		return
+	}
+
+	// Validate individual events
+	if err := batch.Validate(); err != nil {
+		response.ValidationError(w, err.Error())
 		return
 	}
 

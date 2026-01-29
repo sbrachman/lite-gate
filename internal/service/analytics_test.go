@@ -22,12 +22,14 @@ type MockAnalyticsRepository struct {
 	topFlags             []domain.FlagUsage
 	timeSeries           []domain.TimeSeriesPoint
 	deletedCount         int64
+	aggregateCalled      bool
 	upsertErr            error
 	getFlagStatsErr      error
 	getProjectSummaryErr error
 	getTopFlagsErr       error
 	getTimeSeriesErr     error
 	deleteOldErr         error
+	aggregateErr         error
 }
 
 type upsertCall struct {
@@ -98,13 +100,22 @@ func (m *MockAnalyticsRepository) DeleteOldSummaries(ctx context.Context, before
 }
 
 func (m *MockAnalyticsRepository) AggregateHourlyToDaily(ctx context.Context, before time.Time) error {
-	return nil
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.aggregateCalled = true
+	return m.aggregateErr
 }
 
 func (m *MockAnalyticsRepository) GetUpsertedSummaries() []upsertCall {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.upsertedSummaries
+}
+
+func (m *MockAnalyticsRepository) WasAggregateCalled() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.aggregateCalled
 }
 
 func TestAnalyticsService_RecordEvaluation(t *testing.T) {
@@ -237,4 +248,29 @@ func TestAnalyticsService_GetBatchFlagStats(t *testing.T) {
 	assert.Len(t, stats, 2)
 	assert.Equal(t, int64(100), stats[flagID1].TotalEvaluations)
 	assert.Equal(t, int64(200), stats[flagID2].TotalEvaluations)
+}
+
+func TestAnalyticsService_CleanupOldData_AggregatesFirst(t *testing.T) {
+	repo := &MockAnalyticsRepository{deletedCount: 100}
+	svc := NewAnalyticsService(repo)
+	defer svc.Close()
+
+	deleted, err := svc.CleanupOldData(context.Background(), 30)
+	require.NoError(t, err)
+	assert.Equal(t, int64(100), deleted)
+	assert.True(t, repo.WasAggregateCalled(), "aggregation should be called before cleanup")
+}
+
+func TestAnalyticsService_CleanupOldData_AbortsOnAggregationError(t *testing.T) {
+	repo := &MockAnalyticsRepository{
+		deletedCount: 100,
+		aggregateErr: assert.AnError,
+	}
+	svc := NewAnalyticsService(repo)
+	defer svc.Close()
+
+	deleted, err := svc.CleanupOldData(context.Background(), 30)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "aggregation failed")
+	assert.Equal(t, int64(0), deleted)
 }

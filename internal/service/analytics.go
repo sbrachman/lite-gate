@@ -110,13 +110,18 @@ func (s *AnalyticsService) GetEvaluationTimeSeries(ctx context.Context, flagID, 
 }
 
 // CleanupOldData deletes summaries older than the retention period.
+// It first aggregates hourly data older than 7 days into daily summaries,
+// then deletes summaries older than the retention period.
 func (s *AnalyticsService) CleanupOldData(ctx context.Context, retentionDays int) (int64, error) {
 	before := time.Now().AddDate(0, 0, -retentionDays)
 
-	// First, aggregate hourly data older than 7 days into daily
+	// First, aggregate hourly data older than 7 days into daily.
+	// This must succeed before we can safely delete old data, otherwise
+	// we risk losing hourly data that hasn't been rolled up yet.
 	sevenDaysAgo := time.Now().AddDate(0, 0, -7)
 	if err := s.repo.AggregateHourlyToDaily(ctx, sevenDaysAgo); err != nil {
-		logger.Warn("Failed to aggregate stats before cleanup", "error", err)
+		logger.Error("Failed to aggregate hourly data to daily before cleanup", "error", err)
+		return 0, fmt.Errorf("aggregation failed, cleanup aborted to prevent data loss: %w", err)
 	}
 
 	return s.repo.DeleteOldSummaries(ctx, before)

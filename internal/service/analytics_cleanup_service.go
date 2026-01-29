@@ -25,16 +25,20 @@ func NewAnalyticsCleanupService(
 	}
 }
 
-// CleanupOldSummaries deletes evaluation summaries older than the retention period
+// CleanupOldSummaries deletes evaluation summaries older than the retention period.
+// It first aggregates hourly data older than 7 days into daily summaries.
+// If aggregation fails, cleanup is aborted to prevent data loss.
 func (s *AnalyticsCleanupService) CleanupOldSummaries(ctx context.Context) (int64, error) {
 	if s.retentionDays <= 0 {
 		return 0, nil
 	}
 
-	// First, aggregate hourly data older than 7 days into daily
+	// First, aggregate hourly data older than 7 days into daily.
+	// This must succeed before we can safely delete old data.
 	sevenDaysAgo := time.Now().AddDate(0, 0, -7)
 	if err := s.analyticsRepo.AggregateHourlyToDaily(ctx, sevenDaysAgo); err != nil {
-		logger.WarnContext(ctx, "Failed to aggregate hourly to daily stats", "error", err)
+		logger.ErrorContext(ctx, "Failed to aggregate hourly to daily stats, aborting cleanup to prevent data loss", "error", err)
+		return 0, err
 	}
 
 	// Then delete summaries older than retention period

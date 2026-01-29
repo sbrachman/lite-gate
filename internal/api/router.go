@@ -160,7 +160,7 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	flagVersionHandler := handlers.NewFlagVersionHandler(flagVersionService)
 	scheduleHandler := handlers.NewScheduleHandler(schedulerService)
 	webhookHandler := handlers.NewWebhookHandler(webhookService)
-	analyticsHandler := handlers.NewAnalyticsHandler(analyticsService, repos.Environments)
+	analyticsHandler := handlers.NewAnalyticsHandler(analyticsService)
 
 	// Health checks
 	var dbPool *pgxpool.Pool

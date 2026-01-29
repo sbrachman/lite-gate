@@ -122,7 +122,56 @@ type SDKEvaluationEvent struct {
 	Timestamp time.Time `json:"timestamp"`
 }
 
+// Validation constants for SDK events
+const (
+	MaxFlagKeyLength   = 255
+	MaxUserKeyLength   = 255
+	MaxVariationLength = 1000
+	MaxReasonLength    = 100
+	MaxTimestampAge    = 7 * 24 * time.Hour // Events older than 7 days are rejected
+	MaxTimestampFuture = 1 * time.Hour      // Events more than 1 hour in the future are rejected
+)
+
+// Validate checks that the event has valid field lengths and timestamp.
+func (e *SDKEvaluationEvent) Validate() error {
+	if e.FlagKey == "" {
+		return NewValidationError("flagKey is required")
+	}
+	if len(e.FlagKey) > MaxFlagKeyLength {
+		return NewValidationError("flagKey exceeds maximum length of 255 characters")
+	}
+	if len(e.UserKey) > MaxUserKeyLength {
+		return NewValidationError("userKey exceeds maximum length of 255 characters")
+	}
+	if len(e.Variation) > MaxVariationLength {
+		return NewValidationError("variation exceeds maximum length of 1000 characters")
+	}
+	if len(e.Reason) > MaxReasonLength {
+		return NewValidationError("reason exceeds maximum length of 100 characters")
+	}
+
+	now := time.Now()
+	if e.Timestamp.Before(now.Add(-MaxTimestampAge)) {
+		return NewValidationError("timestamp is too old (older than 7 days)")
+	}
+	if e.Timestamp.After(now.Add(MaxTimestampFuture)) {
+		return NewValidationError("timestamp is too far in the future")
+	}
+
+	return nil
+}
+
 // SDKEventBatch represents a batch of evaluation events from an SDK.
 type SDKEventBatch struct {
 	Events []SDKEvaluationEvent `json:"events"`
+}
+
+// Validate validates all events in the batch.
+func (b *SDKEventBatch) Validate() error {
+	for i, event := range b.Events {
+		if err := event.Validate(); err != nil {
+			return NewValidationErrorf("event %d: %s", i, err.Error())
+		}
+	}
+	return nil
 }

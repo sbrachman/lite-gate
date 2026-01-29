@@ -353,6 +353,10 @@ func (r *AnalyticsRepository) DeleteOldSummaries(ctx context.Context, before tim
 }
 
 // AggregateHourlyToDaily rolls up hourly summaries into daily summaries.
+// Note: unique_users is set to 0 for daily aggregates because summing hourly
+// unique users would overcount (the same user can appear in multiple hours).
+// Accurate daily unique user counts would require storing user keys or using
+// probabilistic data structures like HyperLogLog.
 func (r *AnalyticsRepository) AggregateHourlyToDaily(ctx context.Context, before time.Time) error {
 	_, err := r.db.Pool.Exec(ctx, `
 		INSERT INTO evaluation_summaries (
@@ -364,7 +368,7 @@ func (r *AnalyticsRepository) AggregateHourlyToDaily(ctx context.Context, before
 			date_trunc('day', period_start) as day_start,
 			'day' as period_type,
 			SUM(total_evaluations),
-			SUM(unique_users),
+			0, -- unique_users cannot be accurately aggregated from hourly data
 			(
 				SELECT jsonb_object_agg(key, total)
 				FROM (

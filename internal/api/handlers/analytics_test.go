@@ -69,7 +69,7 @@ func TestAnalyticsHandler_GetProjectSummary(t *testing.T) {
 
 	svc := service.NewAnalyticsService(repo)
 	defer svc.Close()
-	handler := NewAnalyticsHandler(svc, nil)
+	handler := NewAnalyticsHandler(svc)
 
 	r := chi.NewRouter()
 	r.Get("/projects/{projectId}/analytics", handler.GetProjectSummary)
@@ -92,7 +92,7 @@ func TestAnalyticsHandler_GetProjectSummary_InvalidProjectID(t *testing.T) {
 	repo := &mockAnalyticsRepository{}
 	svc := service.NewAnalyticsService(repo)
 	defer svc.Close()
-	handler := NewAnalyticsHandler(svc, nil)
+	handler := NewAnalyticsHandler(svc)
 
 	r := chi.NewRouter()
 	r.Get("/projects/{projectId}/analytics", handler.GetProjectSummary)
@@ -116,7 +116,7 @@ func TestAnalyticsHandler_GetTopFlags(t *testing.T) {
 
 	svc := service.NewAnalyticsService(repo)
 	defer svc.Close()
-	handler := NewAnalyticsHandler(svc, nil)
+	handler := NewAnalyticsHandler(svc)
 
 	r := chi.NewRouter()
 	r.Get("/projects/{projectId}/analytics/top-flags", handler.GetTopFlags)
@@ -150,7 +150,7 @@ func TestAnalyticsHandler_GetFlagStats(t *testing.T) {
 
 	svc := service.NewAnalyticsService(repo)
 	defer svc.Close()
-	handler := NewAnalyticsHandler(svc, nil)
+	handler := NewAnalyticsHandler(svc)
 
 	r := chi.NewRouter()
 	r.Get("/flags/{id}/analytics", handler.GetFlagStats)
@@ -174,7 +174,7 @@ func TestAnalyticsHandler_GetFlagStats_MissingEnvID(t *testing.T) {
 
 	svc := service.NewAnalyticsService(repo)
 	defer svc.Close()
-	handler := NewAnalyticsHandler(svc, nil)
+	handler := NewAnalyticsHandler(svc)
 
 	r := chi.NewRouter()
 	r.Get("/flags/{id}/analytics", handler.GetFlagStats)
@@ -201,7 +201,7 @@ func TestAnalyticsHandler_GetFlagTimeSeries(t *testing.T) {
 
 	svc := service.NewAnalyticsService(repo)
 	defer svc.Close()
-	handler := NewAnalyticsHandler(svc, nil)
+	handler := NewAnalyticsHandler(svc)
 
 	r := chi.NewRouter()
 	r.Get("/flags/{id}/analytics/timeseries", handler.GetFlagTimeSeries)

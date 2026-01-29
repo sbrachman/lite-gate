@@ -10,21 +10,18 @@ import (
 	"github.com/google/uuid"
 	"github.com/litegate/lite-gate/internal/api/response"
 	"github.com/litegate/lite-gate/internal/domain"
-	"github.com/litegate/lite-gate/internal/repository"
 	"github.com/litegate/lite-gate/internal/service"
 )
 
 // AnalyticsHandler handles analytics-related HTTP requests.
 type AnalyticsHandler struct {
 	analyticsService *service.AnalyticsService
-	envRepo          repository.EnvironmentRepository
 }
 
 // NewAnalyticsHandler creates a new analytics handler.
-func NewAnalyticsHandler(analyticsService *service.AnalyticsService, envRepo repository.EnvironmentRepository) *AnalyticsHandler {
+func NewAnalyticsHandler(analyticsService *service.AnalyticsService) *AnalyticsHandler {
 	return &AnalyticsHandler{
 		analyticsService: analyticsService,
-		envRepo:          envRepo,
 	}
 }
 
