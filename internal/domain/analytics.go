@@ -73,6 +73,7 @@ type SummaryRow struct {
 	PeriodStart      time.Time
 	PeriodType       PeriodType
 	TotalEvaluations int64
+	UniqueUsers      int64
 	VariationCounts  map[string]int64
 	ReasonCounts     map[string]int64
 }

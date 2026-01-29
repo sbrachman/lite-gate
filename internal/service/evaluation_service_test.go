@@ -52,6 +52,14 @@ func (m *mockFlagRepo) ListByEnvironment(ctx context.Context, envID uuid.UUID) (
 	args := m.Called(ctx, envID)
 	return args.Get(0).([]domain.FlagWithEnvironment), args.Error(1)
 }
+func (m *mockFlagRepo) GetFlagsWithRules(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithRules, error) {
+	args := m.Called(ctx, envID)
+	// Return empty slice if not setup, or cast if setup
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]domain.FlagWithRules), args.Error(1)
+}
 
 type mockRuleRepo struct {
 	mock.Mock

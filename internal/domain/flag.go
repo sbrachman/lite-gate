@@ -97,3 +97,13 @@ type FlagEvaluation struct {
 	RuleName *string     `json:"ruleName,omitempty"`
 	Reason   string      `json:"reason"` // "default", "rule_match", "disabled"
 }
+
+// FlagWithRules represents a flattened view of a flag and its rules for an environment
+type FlagWithRules struct {
+	Flag
+	EnvironmentID     uuid.UUID `json:"environmentId"`
+	FlagEnvironmentID uuid.UUID `json:"flagEnvironmentId"`
+	Enabled           bool      `json:"enabled"`
+	RolloutPercentage *int      `json:"rolloutPercentage"`
+	Rules             []Rule    `json:"rules"`
+}

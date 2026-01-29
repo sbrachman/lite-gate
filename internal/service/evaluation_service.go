@@ -95,20 +95,28 @@ func (s *EvaluationService) EvaluateAllFlags(
 
 // GetDefinitions returns all flag and rule definitions for an environment
 func (s *EvaluationService) GetDefinitions(ctx context.Context, envID uuid.UUID) (interface{}, error) {
-	flags, err := s.flagRepo.ListByEnvironment(ctx, envID)
+	flagsRules, err := s.flagRepo.GetFlagsWithRules(ctx, envID)
 	if err != nil {
 		return nil, err
 	}
 
-	definitions := make([]evaluation.FlagDefinition, len(flags))
-	for i := range flags {
-		rules, err := s.ruleRepo.ListByFlagAndEnv(ctx, flags[i].ID, envID)
-		if err != nil {
-			return nil, err
-		}
+	definitions := make([]evaluation.FlagDefinition, len(flagsRules))
+	for i, fr := range flagsRules {
 		definitions[i] = evaluation.FlagDefinition{
-			FlagWithEnvironment: flags[i],
-			Rules:               rules,
+			FlagWithEnvironment: domain.FlagWithEnvironment{
+				Flag: fr.Flag,
+				Environments: map[string]domain.FlagEnvironment{
+					fr.EnvironmentID.String(): {
+						ID:                fr.FlagEnvironmentID,
+						FlagID:            fr.Flag.ID,
+						EnvironmentID:     fr.EnvironmentID,
+						Enabled:           fr.Enabled,
+						RolloutPercentage: fr.RolloutPercentage,
+						Rules:             fr.Rules,
+					},
+				},
+			},
+			Rules: fr.Rules,
 		}
 	}
 

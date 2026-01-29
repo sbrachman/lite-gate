@@ -14,22 +14,26 @@ import (
 )
 
 type RuleHandler struct {
-	ruleRepo     repository.RuleRepository
-	flagRepo     repository.FlagRepository
-	auditService *service.AuditService
-	engine       *engine.Engine
+	ruleRepo       repository.RuleRepository
+	flagRepo       repository.FlagRepository
+	auditService   *service.AuditService
+	engine         *engine.Engine
+	webhookService *service.WebhookService
 }
 
 func NewRuleHandler(
 	ruleRepo repository.RuleRepository,
 	flagRepo repository.FlagRepository,
 	auditService *service.AuditService,
+	webhookService *service.WebhookService,
 ) *RuleHandler {
 	return &RuleHandler{
-		ruleRepo:     ruleRepo,
-		flagRepo:     flagRepo,
-		auditService: auditService,
-		engine:       engine.New(),
+		ruleRepo: ruleRepo,
+
+		flagRepo:       flagRepo,
+		auditService:   auditService,
+		engine:         engine.New(),
+		webhookService: webhookService,
 	}
 }
 
@@ -99,11 +103,19 @@ func (h *RuleHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Fetch flag for audit and webhook
+	flag, flagErr := h.flagRepo.GetByID(r.Context(), rule.FlagID)
+
 	// Log audit
 	if userID, ok := middleware.GetUserID(r.Context()); ok {
-		if flag, err := h.flagRepo.GetByID(r.Context(), rule.FlagID); err == nil {
+		if flagErr == nil {
 			h.auditService.LogRuleCreate(r.Context(), userID, flag.ProjectID, rule)
 		}
+	}
+
+	// Trigger webhook
+	if flagErr == nil {
+		h.webhookService.TriggerEvent(r.Context(), flag.ProjectID, domain.WebhookEventRuleCreated, rule)
 	}
 
 	response.JSON(w, http.StatusCreated, rule)
@@ -159,11 +171,19 @@ func (h *RuleHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Fetch flag for audit and webhook
+	flag, flagErr := h.flagRepo.GetByID(r.Context(), rule.FlagID)
+
 	// Log audit
 	if userID, ok := middleware.GetUserID(r.Context()); ok {
-		if flag, err := h.flagRepo.GetByID(r.Context(), rule.FlagID); err == nil {
+		if flagErr == nil {
 			h.auditService.LogRuleUpdate(r.Context(), userID, flag.ProjectID, before, rule)
 		}
+	}
+
+	// Trigger webhook
+	if flagErr == nil {
+		h.webhookService.TriggerEvent(r.Context(), flag.ProjectID, domain.WebhookEventRuleUpdated, rule)
 	}
 
 	response.JSON(w, http.StatusOK, rule)
@@ -188,11 +208,19 @@ func (h *RuleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Fetch flag for audit and webhook
+	flag, flagErr := h.flagRepo.GetByID(r.Context(), rule.FlagID)
+
 	// Log audit
 	if userID, ok := middleware.GetUserID(r.Context()); ok {
-		if flag, err := h.flagRepo.GetByID(r.Context(), rule.FlagID); err == nil {
+		if flagErr == nil {
 			h.auditService.LogRuleDelete(r.Context(), userID, flag.ProjectID, rule)
 		}
+	}
+
+	// Trigger webhook
+	if flagErr == nil {
+		h.webhookService.TriggerEvent(r.Context(), flag.ProjectID, domain.WebhookEventRuleDeleted, rule)
 	}
 
 	response.JSON(w, http.StatusNoContent, nil)

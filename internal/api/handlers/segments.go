@@ -16,19 +16,24 @@ type SegmentHandler struct {
 	segmentRepo  repository.SegmentRepository
 	auditService *service.AuditService
 	evalService  service.IEvaluationService
-	engine       *engine.Engine
+
+	engine         *engine.Engine
+	webhookService *service.WebhookService
 }
 
 func NewSegmentHandler(
 	segmentRepo repository.SegmentRepository,
 	auditService *service.AuditService,
+
 	evalService service.IEvaluationService,
+	webhookService *service.WebhookService,
 ) *SegmentHandler {
 	return &SegmentHandler{
-		segmentRepo:  segmentRepo,
-		auditService: auditService,
-		evalService:  evalService,
-		engine:       engine.New(),
+		segmentRepo:    segmentRepo,
+		auditService:   auditService,
+		evalService:    evalService,
+		engine:         engine.New(),
+		webhookService: webhookService,
 	}
 }
 
@@ -84,6 +89,8 @@ func (h *SegmentHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if userID, ok := middleware.GetUserID(r.Context()); ok {
 		h.auditService.LogSegmentCreate(r.Context(), userID, segment)
 	}
+
+	h.webhookService.TriggerEvent(r.Context(), input.ProjectID, domain.WebhookEventSegmentCreated, segment)
 
 	response.JSON(w, http.StatusCreated, segment)
 }
@@ -143,6 +150,8 @@ func (h *SegmentHandler) Update(w http.ResponseWriter, r *http.Request) {
 		h.auditService.LogSegmentUpdate(r.Context(), userID, before, segment)
 	}
 
+	h.webhookService.TriggerEvent(r.Context(), segment.ProjectID, domain.WebhookEventSegmentUpdated, segment)
+
 	response.JSON(w, http.StatusOK, segment)
 }
 
@@ -168,6 +177,8 @@ func (h *SegmentHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if userID, ok := middleware.GetUserID(r.Context()); ok {
 		h.auditService.LogSegmentDelete(r.Context(), userID, segment)
 	}
+
+	h.webhookService.TriggerEvent(r.Context(), segment.ProjectID, domain.WebhookEventSegmentDeleted, segment)
 
 	response.JSON(w, http.StatusNoContent, nil)
 }

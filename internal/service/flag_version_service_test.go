@@ -150,6 +150,10 @@ func (m *mockFlagRepoForVersion) ListByEnvironment(ctx context.Context, envID uu
 	return nil, nil
 }
 
+func (m *mockFlagRepoForVersion) GetFlagsWithRules(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithRules, error) {
+	return nil, nil
+}
+
 func TestFlagVersionService_CreateVersion(t *testing.T) {
 	flagID := uuid.New()
 	userID := uuid.New()

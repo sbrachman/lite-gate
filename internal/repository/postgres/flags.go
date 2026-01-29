@@ -417,3 +417,59 @@ func (r *FlagRepository) ListByEnvironment(ctx context.Context, envID uuid.UUID)
 
 	return flags, rows.Err()
 }
+
+func (r *FlagRepository) GetFlagsWithRules(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithRules, error) {
+	query := `
+		SELECT 
+			f.id, f.project_id, f.key, f.name, f.description, f.type, f.default_value, f.hashing_attribute, f.created_at, f.updated_at,
+			fe.id, fe.enabled, fe.rollout_percentage,
+			COALESCE(
+				(
+					SELECT jsonb_agg(row_to_json(r) ORDER BY r.rank ASC)
+					FROM rules r
+					WHERE r.flag_id = f.id AND r.environment_id = fe.environment_id AND r.deleted_at IS NULL
+				), 
+				'[]'::jsonb
+			) as rules
+		FROM flags f
+		JOIN flag_environments fe ON f.id = fe.flag_id
+		WHERE fe.environment_id = $1 AND f.deleted_at IS NULL
+		ORDER BY f.created_at DESC
+	`
+
+	rows, err := r.db.Executor.Query(ctx, query, envID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var results []domain.FlagWithRules
+	for rows.Next() {
+		var f domain.FlagWithRules
+		var defaultValueBytes []byte
+		var rulesBytes []byte
+
+		if err := rows.Scan(
+			&f.ID, &f.ProjectID, &f.Key, &f.Name, &f.Description,
+			&f.Type, &defaultValueBytes, &f.HashingAttribute, &f.CreatedAt, &f.UpdatedAt,
+			&f.FlagEnvironmentID, &f.Enabled, &f.RolloutPercentage, &rulesBytes,
+		); err != nil {
+			return nil, err
+		}
+		f.EnvironmentID = envID
+
+		if err := json.Unmarshal(defaultValueBytes, &f.DefaultValue); err != nil {
+			return nil, err
+		}
+
+		if len(rulesBytes) > 0 {
+			if err := json.Unmarshal(rulesBytes, &f.Rules); err != nil {
+				return nil, err
+			}
+		}
+
+		results = append(results, f)
+	}
+
+	return results, rows.Err()
+}

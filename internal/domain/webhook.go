@@ -11,13 +11,16 @@ import (
 type WebhookEventType string
 
 const (
-	WebhookEventFlagCreated  WebhookEventType = "flag.created"
-	WebhookEventFlagUpdated  WebhookEventType = "flag.updated"
-	WebhookEventFlagDeleted  WebhookEventType = "flag.deleted"
-	WebhookEventFlagToggled  WebhookEventType = "flag.toggled"
-	WebhookEventRuleCreated  WebhookEventType = "rule.created"
-	WebhookEventRuleUpdated  WebhookEventType = "rule.updated"
-	WebhookEventRuleDeleted  WebhookEventType = "rule.deleted"
+	WebhookEventFlagCreated    WebhookEventType = "flag.created"
+	WebhookEventFlagUpdated    WebhookEventType = "flag.updated"
+	WebhookEventFlagDeleted    WebhookEventType = "flag.deleted"
+	WebhookEventFlagToggled    WebhookEventType = "flag.toggled"
+	WebhookEventRuleCreated    WebhookEventType = "rule.created"
+	WebhookEventRuleUpdated    WebhookEventType = "rule.updated"
+	WebhookEventRuleDeleted    WebhookEventType = "rule.deleted"
+	WebhookEventSegmentCreated WebhookEventType = "segment.created"
+	WebhookEventSegmentUpdated WebhookEventType = "segment.updated"
+	WebhookEventSegmentDeleted WebhookEventType = "segment.deleted"
 )
 
 // AllWebhookEvents returns all available webhook event types
@@ -30,6 +33,9 @@ func AllWebhookEvents() []WebhookEventType {
 		WebhookEventRuleCreated,
 		WebhookEventRuleUpdated,
 		WebhookEventRuleDeleted,
+		WebhookEventSegmentCreated,
+		WebhookEventSegmentUpdated,
+		WebhookEventSegmentDeleted,
 	}
 }
 
@@ -49,15 +55,15 @@ type Webhook struct {
 
 // WebhookDelivery represents a webhook delivery attempt
 type WebhookDelivery struct {
-	ID             uuid.UUID       `json:"id"`
-	WebhookID      uuid.UUID       `json:"webhookId"`
+	ID             uuid.UUID        `json:"id"`
+	WebhookID      uuid.UUID        `json:"webhookId"`
 	EventType      WebhookEventType `json:"eventType"`
-	Payload        json.RawMessage `json:"payload"`
-	ResponseStatus *int            `json:"responseStatus,omitempty"`
-	ResponseBody   string          `json:"responseBody,omitempty"`
-	Success        bool            `json:"success"`
-	Attempts       int             `json:"attempts"`
-	CreatedAt      time.Time       `json:"createdAt"`
+	Payload        json.RawMessage  `json:"payload"`
+	ResponseStatus *int             `json:"responseStatus,omitempty"`
+	ResponseBody   string           `json:"responseBody,omitempty"`
+	Success        bool             `json:"success"`
+	Attempts       int              `json:"attempts"`
+	CreatedAt      time.Time        `json:"createdAt"`
 }
 
 // WebhookPayload represents the payload sent to webhook endpoints
@@ -80,11 +86,11 @@ type CreateWebhookInput struct {
 
 // UpdateWebhookInput contains fields for updating a webhook
 type UpdateWebhookInput struct {
-	Name    *string             `json:"name,omitempty"`
-	URL     *string             `json:"url,omitempty"`
-	Secret  *string             `json:"secret,omitempty"`
-	Events  []WebhookEventType  `json:"events,omitempty"`
-	Enabled *bool               `json:"enabled,omitempty"`
+	Name    *string            `json:"name,omitempty"`
+	URL     *string            `json:"url,omitempty"`
+	Secret  *string            `json:"secret,omitempty"`
+	Events  []WebhookEventType `json:"events,omitempty"`
+	Enabled *bool              `json:"enabled,omitempty"`
 }
 
 // Validate validates the create input

@@ -1448,12 +1448,14 @@ function AuditLogItem({ log }: { log: AuditLog }) {
       case 'delete':
         if (log.entityType === 'rule') return `Deleted rule "${log.entityName || 'Unnamed Rule'}"`;
         return `Deleted ${log.entityType} "${log.entityName}"`;
-      case 'toggle':
+      case 'toggle': {
         const enabled = log.changes?.enabled;
         return `${enabled ? 'Enabled' : 'Disabled'} flag`;
-      case 'rollout':
+      }
+      case 'rollout': {
         const percentage = log.changes?.rolloutPercentage;
         return `Set rollout to ${percentage}%`;
+      }
       case 'reorder':
         return 'Reordered targeting rules';
       default:
