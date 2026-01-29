@@ -53,27 +53,38 @@ const (
 
 // EvaluationStats represents aggregated evaluation statistics.
 type EvaluationStats struct {
-	ID              uuid.UUID          `json:"id"`
-	FlagID          uuid.UUID          `json:"flagId"`
-	EnvironmentID   uuid.UUID          `json:"environmentId"`
-	PeriodStart     time.Time          `json:"periodStart"`
-	PeriodType      PeriodType         `json:"periodType"`
-	TotalEvaluations int64             `json:"totalEvaluations"`
-	UniqueUsers     int64              `json:"uniqueUsers"`
-	VariationCounts map[string]int64   `json:"variationCounts"`
-	ReasonCounts    map[string]int64   `json:"reasonCounts"`
-	CreatedAt       time.Time          `json:"createdAt"`
-	UpdatedAt       time.Time          `json:"updatedAt"`
+	ID               uuid.UUID        `json:"id"`
+	FlagID           uuid.UUID        `json:"flagId"`
+	EnvironmentID    uuid.UUID        `json:"environmentId"`
+	PeriodStart      time.Time        `json:"periodStart"`
+	PeriodType       PeriodType       `json:"periodType"`
+	TotalEvaluations int64            `json:"totalEvaluations"`
+	UniqueUsers      int64            `json:"uniqueUsers"`
+	VariationCounts  map[string]int64 `json:"variationCounts"`
+	ReasonCounts     map[string]int64 `json:"reasonCounts"`
+	CreatedAt        time.Time        `json:"createdAt"`
+	UpdatedAt        time.Time        `json:"updatedAt"`
+}
+
+// SummaryRow represents a single row for aggregation in evaluation_summaries table.
+type SummaryRow struct {
+	FlagID           uuid.UUID
+	EnvironmentID    uuid.UUID
+	PeriodStart      time.Time
+	PeriodType       PeriodType
+	TotalEvaluations int64
+	VariationCounts  map[string]int64
+	ReasonCounts     map[string]int64
 }
 
 // FlagInsights represents analytics insights for a flag.
 type FlagInsights struct {
-	FlagID           uuid.UUID          `json:"flagId"`
-	FlagKey          string             `json:"flagKey"`
-	FlagName         string             `json:"flagName"`
-	TotalEvaluations int64              `json:"totalEvaluations"`
-	UniqueUsers      int64              `json:"uniqueUsers"`
-	VariationCounts  map[string]int64   `json:"variationCounts"`
+	FlagID              uuid.UUID         `json:"flagId"`
+	FlagKey             string            `json:"flagKey"`
+	FlagName            string            `json:"flagName"`
+	TotalEvaluations    int64             `json:"totalEvaluations"`
+	UniqueUsers         int64             `json:"uniqueUsers"`
+	VariationCounts     map[string]int64  `json:"variationCounts"`
 	EvaluationsOverTime []TimeSeriesPoint `json:"evaluationsOverTime"`
 }
 
@@ -96,21 +107,22 @@ type AnalyticsQuery struct {
 
 // AnalyticsSummary represents a high-level summary of analytics.
 type AnalyticsSummary struct {
-	TotalEvaluations    int64            `json:"totalEvaluations"`
-	UniqueUsers         int64            `json:"uniqueUsers"`
-	ActiveFlags         int64            `json:"activeFlags"`
-	EvaluationsPerFlag  map[string]int64 `json:"evaluationsPerFlag"`
-	TopFlags            []FlagUsage      `json:"topFlags"`
+	TotalEvaluations    int64             `json:"totalEvaluations"`
+	UniqueUsers         int64             `json:"uniqueUsers"`
+	ActiveFlags         int64             `json:"activeFlags"`
+	EvaluationsPerFlag  map[string]int64  `json:"evaluationsPerFlag"`
+	TopFlags            []FlagUsage       `json:"topFlags"`
 	EvaluationsOverTime []TimeSeriesPoint `json:"evaluationsOverTime"`
 }
 
 // FlagUsage represents usage statistics for a single flag.
 type FlagUsage struct {
-	FlagID      uuid.UUID `json:"flagId"`
-	FlagKey     string    `json:"flagKey"`
-	FlagName    string    `json:"flagName"`
-	Evaluations int64     `json:"evaluations"`
-	UniqueUsers int64     `json:"uniqueUsers"`
+	FlagID          uuid.UUID        `json:"flagId"`
+	FlagKey         string           `json:"flagKey"`
+	FlagName        string           `json:"flagName"`
+	Evaluations     int64            `json:"evaluations"`
+	UniqueUsers     int64            `json:"uniqueUsers"`
+	VariationCounts map[string]int64 `json:"variationCounts"`
 }
 
 // SDKEvaluationEvent represents a single flag evaluation event from an SDK.

@@ -186,6 +186,7 @@ export interface FlagUsage {
   flagName: string;
   evaluations: number;
   uniqueUsers: number;
+  variationCounts: Record<string, number>;
 }
 
 export interface AnalyticsSummary {

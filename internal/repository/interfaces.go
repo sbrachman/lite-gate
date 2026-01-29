@@ -186,11 +186,11 @@ type AnalyticsRepository interface {
 	// UpsertSummary upserts an aggregated summary
 	UpsertSummary(ctx context.Context, flagID, envID uuid.UUID, periodStart time.Time, periodType domain.PeriodType, evaluations int64, variation string, reason string) error
 
+	// BatchUpsertSummaries upserts multiple aggregated summaries
+	BatchUpsertSummaries(ctx context.Context, rows []domain.SummaryRow) error
+
 	// GetFlagStats returns aggregated statistics for a flag
 	GetFlagStats(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time) (*domain.EvaluationStats, error)
-
-	// GetBatchFlagStats returns aggregated statistics for multiple flags
-	GetBatchFlagStats(ctx context.Context, flagIDs []uuid.UUID, envID uuid.UUID, startTime, endTime time.Time) (map[uuid.UUID]*domain.EvaluationStats, error)
 
 	// GetProjectSummary returns a summary for a project (optionally filtered by environment)
 	GetProjectSummary(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error)

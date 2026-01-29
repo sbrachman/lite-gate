@@ -122,7 +122,7 @@ function VariationBar({ counts, total }: { counts: Record<string, number>; total
 }
 
 function FlagRow({ flag, onClick, isSelected }: {
-    flag: FlagUsage & { stats?: FlagStats };
+    flag: FlagUsage;
     onClick: () => void;
     isSelected: boolean;
 }) {
@@ -151,8 +151,8 @@ function FlagRow({ flag, onClick, isSelected }: {
                     <span className="font-medium">{formatNumber(flag.uniqueUsers)}</span>
                 </div>
             </div>
-            {flag.stats && flag.stats.variationCounts && (
-                <VariationBar counts={flag.stats.variationCounts} total={flag.stats.totalEvaluations} />
+            {flag.variationCounts && (
+                <VariationBar counts={flag.variationCounts} total={flag.evaluations} />
             )}
         </div>
     );
@@ -329,7 +329,7 @@ export default function Insights() {
     const { selectedProject, selectedEnvironment, environments, selectEnvironment, loading: projectLoading } = useProject();
     const [period, setPeriod] = useState<TimePeriod>('24h');
     const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
-    const [flagsWithStats, setFlagsWithStats] = useState<(FlagUsage & { stats?: FlagStats })[]>([]);
+    const [flags, setFlags] = useState<FlagUsage[]>([]);
     const [selectedFlag, setSelectedFlag] = useState<FlagUsage | null>(null);
     const [selectedFlagStats, setSelectedFlagStats] = useState<FlagStats | null>(null);
     const [selectedFlagTimeSeries, setSelectedFlagTimeSeries] = useState<TimeSeriesPoint[]>([]);
@@ -345,37 +345,10 @@ export default function Insights() {
 
         try {
             const { startTime, endTime } = getTimeRange(period);
-
-            const [summaryData, topFlagsData] = await Promise.all([
-                analytics.getProjectSummary(selectedProject.id, selectedEnvironment.id, startTime, endTime),
-                analytics.getTopFlags(selectedProject.id, selectedEnvironment.id, startTime, endTime, 50),
-            ]);
+            const summaryData = await analytics.getProjectSummary(selectedProject.id, selectedEnvironment.id, startTime, endTime);
 
             setSummary(summaryData);
-
-            const flagsData = topFlagsData ?? [];
-            let flagsWithStatsData: (FlagUsage & { stats?: FlagStats })[] = flagsData;
-
-            if (flagsData.length > 0) {
-                try {
-                    const flagIds = flagsData.map(f => f.flagId);
-                    const batchStats = await analytics.getBatchFlagStats(
-                        selectedProject.id,
-                        selectedEnvironment.id,
-                        flagIds,
-                        startTime,
-                        endTime
-                    );
-                    flagsWithStatsData = flagsData.map(flag => ({
-                        ...flag,
-                        stats: batchStats[flag.flagId],
-                    }));
-                } catch {
-                    flagsWithStatsData = flagsData;
-                }
-            }
-
-            setFlagsWithStats(flagsWithStatsData);
+            setFlags(summaryData.topFlags ?? []);
         } catch (err) {
             console.error('Failed to fetch analytics:', err);
             setError(err instanceof Error ? err.message : 'Failed to fetch analytics');
@@ -541,8 +514,8 @@ export default function Insights() {
                             <div className="flex items-center justify-center py-12">
                                 <ArrowPathIcon className="h-6 w-6 text-gray-400 animate-spin" />
                             </div>
-                        ) : flagsWithStats.length > 0 ? (
-                            flagsWithStats.map((flag) => (
+                        ) : flags.length > 0 ? (
+                            flags.map((flag) => (
                                 <FlagRow
                                     key={flag.flagId}
                                     flag={flag}

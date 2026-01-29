@@ -12,12 +12,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// MockAnalyticsRepository for testing
 type MockAnalyticsRepository struct {
 	mu                   sync.Mutex
 	upsertedSummaries    []upsertCall
 	flagStats            *domain.EvaluationStats
-	batchStats           map[uuid.UUID]*domain.EvaluationStats
 	projectSummary       *domain.AnalyticsSummary
 	topFlags             []domain.FlagUsage
 	timeSeries           []domain.TimeSeriesPoint
@@ -30,6 +28,7 @@ type MockAnalyticsRepository struct {
 	getTimeSeriesErr     error
 	deleteOldErr         error
 	aggregateErr         error
+	batchUpsertCalls     [][]domain.SummaryRow
 }
 
 type upsertCall struct {
@@ -60,15 +59,34 @@ func (m *MockAnalyticsRepository) UpsertSummary(ctx context.Context, flagID, env
 	return nil
 }
 
+func (m *MockAnalyticsRepository) BatchUpsertSummaries(ctx context.Context, rows []domain.SummaryRow) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.upsertErr != nil {
+		return m.upsertErr
+	}
+	m.batchUpsertCalls = append(m.batchUpsertCalls, rows)
+	for _, row := range rows {
+		for varKey, count := range row.VariationCounts {
+			m.upsertedSummaries = append(m.upsertedSummaries, upsertCall{
+				FlagID:      row.FlagID,
+				EnvID:       row.EnvironmentID,
+				PeriodStart: row.PeriodStart,
+				PeriodType:  row.PeriodType,
+				Evaluations: count,
+				Variation:   varKey,
+				Reason:      "multiple",
+			})
+		}
+	}
+	return nil
+}
+
 func (m *MockAnalyticsRepository) GetFlagStats(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time) (*domain.EvaluationStats, error) {
 	if m.getFlagStatsErr != nil {
 		return nil, m.getFlagStatsErr
 	}
 	return m.flagStats, nil
-}
-
-func (m *MockAnalyticsRepository) GetBatchFlagStats(ctx context.Context, flagIDs []uuid.UUID, envID uuid.UUID, startTime, endTime time.Time) (map[uuid.UUID]*domain.EvaluationStats, error) {
-	return m.batchStats, nil
 }
 
 func (m *MockAnalyticsRepository) GetProjectSummary(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error) {
@@ -226,28 +244,6 @@ func TestAnalyticsService_Close(t *testing.T) {
 
 	err := svc.Close()
 	require.NoError(t, err)
-}
-
-func TestAnalyticsService_GetBatchFlagStats(t *testing.T) {
-	flagID1 := uuid.New()
-	flagID2 := uuid.New()
-	envID := uuid.New()
-	now := time.Now()
-
-	expectedStats := map[uuid.UUID]*domain.EvaluationStats{
-		flagID1: {FlagID: flagID1, TotalEvaluations: 100},
-		flagID2: {FlagID: flagID2, TotalEvaluations: 200},
-	}
-
-	repo := &MockAnalyticsRepository{batchStats: expectedStats}
-	svc := NewAnalyticsService(repo)
-	defer svc.Close()
-
-	stats, err := svc.GetBatchFlagStats(context.Background(), []uuid.UUID{flagID1, flagID2}, envID, now.Add(-24*time.Hour), now)
-	require.NoError(t, err)
-	assert.Len(t, stats, 2)
-	assert.Equal(t, int64(100), stats[flagID1].TotalEvaluations)
-	assert.Equal(t, int64(200), stats[flagID2].TotalEvaluations)
 }
 
 func TestAnalyticsService_CleanupOldData_AggregatesFirst(t *testing.T) {

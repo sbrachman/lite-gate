@@ -29,12 +29,12 @@ func (m *mockAnalyticsRepository) UpsertSummary(ctx context.Context, flagID, env
 	return nil
 }
 
-func (m *mockAnalyticsRepository) GetFlagStats(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time) (*domain.EvaluationStats, error) {
-	return m.flagStats, nil
+func (m *mockAnalyticsRepository) BatchUpsertSummaries(ctx context.Context, rows []domain.SummaryRow) error {
+	return nil
 }
 
-func (m *mockAnalyticsRepository) GetBatchFlagStats(ctx context.Context, flagIDs []uuid.UUID, envID uuid.UUID, startTime, endTime time.Time) (map[uuid.UUID]*domain.EvaluationStats, error) {
-	return m.batchStats, nil
+func (m *mockAnalyticsRepository) GetFlagStats(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time) (*domain.EvaluationStats, error) {
+	return m.flagStats, nil
 }
 
 func (m *mockAnalyticsRepository) GetProjectSummary(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error) {
@@ -103,36 +103,6 @@ func TestAnalyticsHandler_GetProjectSummary_InvalidProjectID(t *testing.T) {
 	r.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
-}
-
-func TestAnalyticsHandler_GetTopFlags(t *testing.T) {
-	projectID := uuid.New()
-	repo := &mockAnalyticsRepository{
-		topFlags: []domain.FlagUsage{
-			{FlagKey: "flag-1", Evaluations: 300, UniqueUsers: 100},
-			{FlagKey: "flag-2", Evaluations: 200, UniqueUsers: 80},
-		},
-	}
-
-	svc := service.NewAnalyticsService(repo)
-	defer svc.Close()
-	handler := NewAnalyticsHandler(svc)
-
-	r := chi.NewRouter()
-	r.Get("/projects/{projectId}/analytics/top-flags", handler.GetTopFlags)
-
-	req := httptest.NewRequest("GET", "/projects/"+projectID.String()+"/analytics/top-flags", nil)
-	w := httptest.NewRecorder()
-
-	r.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-
-	var topFlags []domain.FlagUsage
-	err := json.NewDecoder(w.Body).Decode(&topFlags)
-	require.NoError(t, err)
-	assert.Len(t, topFlags, 2)
-	assert.Equal(t, "flag-1", topFlags[0].FlagKey)
 }
 
 func TestAnalyticsHandler_GetFlagStats(t *testing.T) {

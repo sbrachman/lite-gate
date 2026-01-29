@@ -3,7 +3,6 @@ package handlers
 import (
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -44,76 +43,6 @@ func (h *AnalyticsHandler) GetProjectSummary(w http.ResponseWriter, r *http.Requ
 	}
 
 	response.JSON(w, http.StatusOK, summary)
-}
-
-// GetTopFlags returns the most used flags in a project.
-// GET /api/v1/projects/{projectId}/analytics/top-flags
-func (h *AnalyticsHandler) GetTopFlags(w http.ResponseWriter, r *http.Request) {
-	projectID, err := uuid.Parse(chi.URLParam(r, "projectId"))
-	if err != nil {
-		response.ValidationError(w, "Invalid project ID")
-		return
-	}
-
-	startTime, endTime := parseTimeRange(r)
-	limit := parseLimit(r, 10)
-	envID := parseOptionalEnvID(r)
-
-	flags, err := h.analyticsService.GetTopFlags(r.Context(), projectID, envID, startTime, endTime, limit)
-	if err != nil {
-		response.Error(w, err)
-		return
-	}
-
-	response.JSON(w, http.StatusOK, flags)
-}
-
-// GetBatchFlagStats returns statistics for multiple flags.
-// GET /api/v1/projects/{projectId}/analytics/flags/batch-stats
-func (h *AnalyticsHandler) GetBatchFlagStats(w http.ResponseWriter, r *http.Request) {
-	envIDStr := r.URL.Query().Get("environmentId")
-	if envIDStr == "" {
-		response.ValidationError(w, "Environment ID is required")
-		return
-	}
-
-	envID, err := uuid.Parse(envIDStr)
-	if err != nil {
-		response.ValidationError(w, "Invalid environment ID")
-		return
-	}
-
-	flagIDsStr := r.URL.Query().Get("flagIds")
-	if flagIDsStr == "" {
-		response.ValidationError(w, "Flag IDs are required")
-		return
-	}
-
-	var flagIDs []uuid.UUID
-	for _, idStr := range strings.Split(flagIDsStr, ",") {
-		id, err := uuid.Parse(strings.TrimSpace(idStr))
-		if err != nil {
-			response.ValidationError(w, "Invalid flag ID: "+idStr)
-			return
-		}
-		flagIDs = append(flagIDs, id)
-	}
-
-	startTime, endTime := parseTimeRange(r)
-
-	stats, err := h.analyticsService.GetBatchFlagStats(r.Context(), flagIDs, envID, startTime, endTime)
-	if err != nil {
-		response.Error(w, err)
-		return
-	}
-
-	// Convert map to string-keyed for JSON response
-	result := make(map[string]*domain.EvaluationStats)
-	for id, s := range stats {
-		result[id.String()] = s
-	}
-
-	response.JSON(w, http.StatusOK, result)
 }
 
 // GetFlagStats returns statistics for a specific flag.

@@ -266,8 +266,6 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 
 				// Analytics for project
 				r.Get("/analytics", analyticsHandler.GetProjectSummary)
-				r.Get("/analytics/top-flags", analyticsHandler.GetTopFlags)
-				r.Get("/analytics/flags/batch-stats", analyticsHandler.GetBatchFlagStats)
 			})
 		})
 

@@ -42,69 +42,52 @@ func (s *AnalyticsService) RecordEvaluation(ctx context.Context, input domain.Re
 }
 
 // ReceiveEvents processes batched evaluation events from SDKs.
-func (s *AnalyticsService) ReceiveEvents(ctx context.Context, envID uuid.UUID, projectID uuid.UUID, batch domain.SDKEventBatch) error {
+func (s *AnalyticsService) ReceiveEvents(ctx context.Context, envID, projectID uuid.UUID, batch domain.SDKEventBatch) error {
 	if s.flagRepo == nil {
 		return fmt.Errorf("flag repository not configured")
 	}
-
-	// Aggregate events by flag+variation+reason+hour
-	type aggregateKey struct {
-		flagKey     string
-		variation   string
-		reason      string
-		periodStart time.Time
+	type aggKey struct {
+		f string
+		t time.Time
 	}
-	aggregates := make(map[aggregateKey]int64)
-
-	for _, event := range batch.Events {
-		periodStart := event.Timestamp.Truncate(time.Hour)
-		key := aggregateKey{
-			flagKey:     event.FlagKey,
-			variation:   event.Variation,
-			reason:      event.Reason,
-			periodStart: periodStart,
+	type stats struct {
+		v, r map[string]int64
+		n    int64
+	}
+	aggs := make(map[aggKey]*stats)
+	for _, e := range batch.Events {
+		k := aggKey{e.FlagKey, e.Timestamp.Truncate(time.Hour)}
+		st, ok := aggs[k]
+		if !ok {
+			st = &stats{v: make(map[string]int64), r: make(map[string]int64)}
+			aggs[k] = st
 		}
-		aggregates[key]++
+		st.v[e.Variation]++
+		st.r[e.Reason]++
+		st.n++
 	}
-
-	// Upsert aggregated summaries
-	for key, count := range aggregates {
-		flag, err := s.flagRepo.GetByKey(ctx, projectID, key.flagKey)
+	var rows []domain.SummaryRow
+	for k, st := range aggs {
+		f, err := s.flagRepo.GetByKey(ctx, projectID, k.f)
 		if err != nil {
-			logger.Warn("Failed to resolve flag key in analytics events", "flagKey", key.flagKey, "error", err)
 			continue
 		}
-
-		if err := s.repo.UpsertSummary(ctx, flag.ID, envID, key.periodStart, domain.PeriodHour, count, key.variation, key.reason); err != nil {
-			logger.Error("Failed to upsert analytics from events", "flagKey", key.flagKey, "error", err)
-			return err
-		}
+		rows = append(rows, domain.SummaryRow{FlagID: f.ID, EnvironmentID: envID, PeriodStart: k.t, PeriodType: domain.PeriodHour, TotalEvaluations: st.n, VariationCounts: st.v, ReasonCounts: st.r})
 	}
-
+	if len(rows) > 0 {
+		return s.repo.BatchUpsertSummaries(ctx, rows)
+	}
 	return nil
 }
 
-// GetFlagStats returns aggregated statistics for a flag.
 func (s *AnalyticsService) GetFlagStats(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time) (*domain.EvaluationStats, error) {
 	return s.repo.GetFlagStats(ctx, flagID, envID, startTime, endTime)
 }
 
-// GetBatchFlagStats returns aggregated statistics for multiple flags.
-func (s *AnalyticsService) GetBatchFlagStats(ctx context.Context, flagIDs []uuid.UUID, envID uuid.UUID, startTime, endTime time.Time) (map[uuid.UUID]*domain.EvaluationStats, error) {
-	return s.repo.GetBatchFlagStats(ctx, flagIDs, envID, startTime, endTime)
-}
-
-// GetProjectSummary returns analytics summary for a project.
 func (s *AnalyticsService) GetProjectSummary(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error) {
 	return s.repo.GetProjectSummary(ctx, projectID, envID, startTime, endTime)
 }
 
-// GetTopFlags returns the most used flags in a project.
-func (s *AnalyticsService) GetTopFlags(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time, limit int) ([]domain.FlagUsage, error) {
-	return s.repo.GetTopFlags(ctx, projectID, envID, startTime, endTime, limit)
-}
-
-// GetEvaluationTimeSeries returns evaluation counts over time.
 func (s *AnalyticsService) GetEvaluationTimeSeries(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time, granularity domain.PeriodType) ([]domain.TimeSeriesPoint, error) {
 	return s.repo.GetEvaluationTimeSeries(ctx, flagID, envID, startTime, endTime, granularity)
 }
