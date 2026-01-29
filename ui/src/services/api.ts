@@ -15,6 +15,11 @@ import type {
   Webhook,
   WebhookDelivery,
   WebhookEventType,
+  AnalyticsSummary,
+  FlagUsage,
+  FlagStats,
+  TimeSeriesResponse,
+  PeriodType,
 } from '../types';
 
 const API_BASE = '/api/v1';
@@ -356,4 +361,60 @@ export const webhooks = {
     request<WebhookDelivery[]>(`${API_BASE}/webhooks/${webhookId}/deliveries${limit ? `?limit=${limit}` : ''}`),
   listEventTypes: () =>
     request<WebhookEventType[]>(`${API_BASE}/webhooks/events`),
+};
+
+// Analytics
+export const analytics = {
+  getProjectSummary: (projectId: string, environmentId?: string, startTime?: string, endTime?: string) => {
+    const params = new URLSearchParams();
+    if (environmentId) params.append('environmentId', environmentId);
+    if (startTime) params.append('startTime', startTime);
+    if (endTime) params.append('endTime', endTime);
+    const query = params.toString() ? `?${params.toString()}` : '';
+    return request<AnalyticsSummary>(`${API_BASE}/projects/${projectId}/analytics${query}`);
+  },
+  getTopFlags: (projectId: string, environmentId?: string, startTime?: string, endTime?: string, limit?: number) => {
+    const params = new URLSearchParams();
+    if (environmentId) params.append('environmentId', environmentId);
+    if (startTime) params.append('startTime', startTime);
+    if (endTime) params.append('endTime', endTime);
+    if (limit) params.append('limit', limit.toString());
+    const query = params.toString() ? `?${params.toString()}` : '';
+    return request<FlagUsage[]>(`${API_BASE}/projects/${projectId}/analytics/top-flags${query}`);
+  },
+  getFlagStats: (flagId: string, environmentId: string, startTime?: string, endTime?: string) => {
+    const params = new URLSearchParams();
+    params.append('environmentId', environmentId);
+    if (startTime) params.append('startTime', startTime);
+    if (endTime) params.append('endTime', endTime);
+    return request<FlagStats>(`${API_BASE}/flags/${flagId}/analytics?${params.toString()}`);
+  },
+  getBatchFlagStats: (
+    projectId: string,
+    environmentId: string,
+    flagIds: string[],
+    startTime?: string,
+    endTime?: string
+  ) => {
+    const params = new URLSearchParams();
+    params.append('environmentId', environmentId);
+    params.append('flagIds', flagIds.join(','));
+    if (startTime) params.append('startTime', startTime);
+    if (endTime) params.append('endTime', endTime);
+    return request<Record<string, FlagStats>>(`${API_BASE}/projects/${projectId}/analytics/flags/batch-stats?${params.toString()}`);
+  },
+  getFlagTimeSeries: (
+    flagId: string,
+    environmentId: string,
+    startTime?: string,
+    endTime?: string,
+    granularity?: PeriodType
+  ) => {
+    const params = new URLSearchParams();
+    params.append('environmentId', environmentId);
+    if (startTime) params.append('startTime', startTime);
+    if (endTime) params.append('endTime', endTime);
+    if (granularity) params.append('granularity', granularity);
+    return request<TimeSeriesResponse>(`${API_BASE}/flags/${flagId}/analytics/timeseries?${params.toString()}`);
+  },
 };

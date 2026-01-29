@@ -171,3 +171,47 @@ export interface WebhookDelivery {
   attempts: number;
   createdAt: string;
 }
+
+// Analytics types
+export type PeriodType = 'hour' | 'day' | 'week';
+
+export interface TimeSeriesPoint {
+  timestamp: string;
+  value: number;
+}
+
+export interface FlagUsage {
+  flagId: string;
+  flagKey: string;
+  flagName: string;
+  evaluations: number;
+  uniqueUsers: number;
+  variationCounts: Record<string, number>;
+}
+
+export interface AnalyticsSummary {
+  totalEvaluations: number;
+  uniqueUsers: number;
+  activeFlags: number;
+  evaluationsPerFlag: Record<string, number>;
+  topFlags: FlagUsage[];
+  evaluationsOverTime: TimeSeriesPoint[];
+}
+
+export interface FlagStats {
+  flagId: string;
+  environmentId: string;
+  totalEvaluations: number;
+  uniqueUsers: number;
+  variationCounts: Record<string, number>;
+  reasonCounts: Record<string, number>;
+}
+
+export interface TimeSeriesResponse {
+  flagId: string;
+  environmentId: string;
+  granularity: PeriodType;
+  startTime: string;
+  endTime: string;
+  data: TimeSeriesPoint[];
+}

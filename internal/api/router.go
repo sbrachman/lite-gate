@@ -133,7 +133,7 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	flagVersionService := service.NewFlagVersionService(repos.FlagVersions, repos.Flags, auditService)
 	schedulerService := service.NewSchedulerService(repos.ScheduledChanges, repos.Flags, auditService)
 	webhookService := service.NewWebhookService(repos.Webhooks)
-	analyticsService := service.NewAnalyticsService(repos.Analytics)
+	analyticsService := service.NewAnalyticsServiceWithFlagRepo(repos.Analytics, repos.Flags)
 
 	// Handlers
 	authHandler := handlers.NewAuthHandler(
@@ -155,7 +155,7 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	segmentHandler := handlers.NewSegmentHandler(repos.Segments, auditService, evalService)
 	auditHandler := handlers.NewAuditHandler(repos.AuditLogs)
 
-	sdkHandler := handlers.NewSDKHandler(evalService, analyticsService)
+	sdkHandler := handlers.NewSDKHandlerWithEnvRepo(evalService, analyticsService, repos.Environments)
 	streamingHandler := handlers.NewStreamingHandler(deps.EventBus)
 	flagVersionHandler := handlers.NewFlagVersionHandler(flagVersionService)
 	scheduleHandler := handlers.NewScheduleHandler(schedulerService)
@@ -266,7 +266,6 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 
 				// Analytics for project
 				r.Get("/analytics", analyticsHandler.GetProjectSummary)
-				r.Get("/analytics/top-flags", analyticsHandler.GetTopFlags)
 			})
 		})
 
@@ -316,7 +315,6 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 				// Analytics for flag
 				r.Get("/analytics", analyticsHandler.GetFlagStats)
 				r.Get("/analytics/timeseries", analyticsHandler.GetFlagTimeSeries)
-				r.Get("/analytics/evaluations", analyticsHandler.GetRecentEvaluations)
 
 				// Evaluate flag (Playground)
 				r.Post("/evaluate/{envId}", flagHandler.Evaluate)
@@ -375,6 +373,9 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 		r.Post("/flags", sdkHandler.GetAllFlags)
 		r.Post("/evaluate", sdkHandler.EvaluateFlag)
 		r.Post("/evaluate/batch", sdkHandler.EvaluateBatch)
+
+		// Analytics endpoint for SDK event batches
+		r.Post("/analytics/events", sdkHandler.ReceiveAnalyticsEvents)
 
 		// SSE streaming endpoint for real-time updates
 		r.Get("/stream", streamingHandler.Stream)

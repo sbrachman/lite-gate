@@ -16,20 +16,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// MockAnalyticsRepository for testing
+// mockAnalyticsRepository for testing
 type mockAnalyticsRepository struct {
 	flagStats      *domain.EvaluationStats
+	batchStats     map[uuid.UUID]*domain.EvaluationStats
 	projectSummary *domain.AnalyticsSummary
 	topFlags       []domain.FlagUsage
 	timeSeries     []domain.TimeSeriesPoint
-	evaluations    []domain.EvaluationEvent
 }
 
-func (m *mockAnalyticsRepository) RecordEvaluation(ctx context.Context, input domain.RecordEvaluationInput) error {
+func (m *mockAnalyticsRepository) UpsertSummary(ctx context.Context, flagID, envID uuid.UUID, periodStart time.Time, periodType domain.PeriodType, evaluations int64, variation string, reason string) error {
 	return nil
 }
 
-func (m *mockAnalyticsRepository) RecordEvaluationsBatch(ctx context.Context, inputs []domain.RecordEvaluationInput) error {
+func (m *mockAnalyticsRepository) BatchUpsertSummaries(ctx context.Context, rows []domain.SummaryRow) error {
 	return nil
 }
 
@@ -37,11 +37,11 @@ func (m *mockAnalyticsRepository) GetFlagStats(ctx context.Context, flagID, envI
 	return m.flagStats, nil
 }
 
-func (m *mockAnalyticsRepository) GetProjectSummary(ctx context.Context, projectID uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error) {
+func (m *mockAnalyticsRepository) GetProjectSummary(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error) {
 	return m.projectSummary, nil
 }
 
-func (m *mockAnalyticsRepository) GetTopFlags(ctx context.Context, projectID uuid.UUID, startTime, endTime time.Time, limit int) ([]domain.FlagUsage, error) {
+func (m *mockAnalyticsRepository) GetTopFlags(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time, limit int) ([]domain.FlagUsage, error) {
 	return m.topFlags, nil
 }
 
@@ -49,12 +49,12 @@ func (m *mockAnalyticsRepository) GetEvaluationTimeSeries(ctx context.Context, f
 	return m.timeSeries, nil
 }
 
-func (m *mockAnalyticsRepository) ListEvaluations(ctx context.Context, query domain.AnalyticsQuery) ([]domain.EvaluationEvent, error) {
-	return m.evaluations, nil
+func (m *mockAnalyticsRepository) DeleteOldSummaries(ctx context.Context, before time.Time) (int64, error) {
+	return 0, nil
 }
 
-func (m *mockAnalyticsRepository) DeleteOldEvents(ctx context.Context, before time.Time) (int64, error) {
-	return 0, nil
+func (m *mockAnalyticsRepository) AggregateHourlyToDaily(ctx context.Context, before time.Time) error {
+	return nil
 }
 
 func TestAnalyticsHandler_GetProjectSummary(t *testing.T) {
@@ -103,36 +103,6 @@ func TestAnalyticsHandler_GetProjectSummary_InvalidProjectID(t *testing.T) {
 	r.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
-}
-
-func TestAnalyticsHandler_GetTopFlags(t *testing.T) {
-	projectID := uuid.New()
-	repo := &mockAnalyticsRepository{
-		topFlags: []domain.FlagUsage{
-			{FlagKey: "flag-1", Evaluations: 300, UniqueUsers: 100},
-			{FlagKey: "flag-2", Evaluations: 200, UniqueUsers: 80},
-		},
-	}
-
-	svc := service.NewAnalyticsService(repo)
-	defer svc.Close()
-	handler := NewAnalyticsHandler(svc)
-
-	r := chi.NewRouter()
-	r.Get("/projects/{projectId}/analytics/top-flags", handler.GetTopFlags)
-
-	req := httptest.NewRequest("GET", "/projects/"+projectID.String()+"/analytics/top-flags", nil)
-	w := httptest.NewRecorder()
-
-	r.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-
-	var topFlags []domain.FlagUsage
-	err := json.NewDecoder(w.Body).Decode(&topFlags)
-	require.NoError(t, err)
-	assert.Len(t, topFlags, 2)
-	assert.Equal(t, "flag-1", topFlags[0].FlagKey)
 }
 
 func TestAnalyticsHandler_GetFlagStats(t *testing.T) {
@@ -219,45 +189,6 @@ func TestAnalyticsHandler_GetFlagTimeSeries(t *testing.T) {
 	assert.Equal(t, "hour", result["granularity"])
 	data := result["data"].([]interface{})
 	assert.Len(t, data, 3)
-}
-
-func TestAnalyticsHandler_GetRecentEvaluations(t *testing.T) {
-	flagID := uuid.New()
-	envID := uuid.New()
-	repo := &mockAnalyticsRepository{
-		evaluations: []domain.EvaluationEvent{
-			{
-				ID:             uuid.New(),
-				FlagID:         flagID,
-				EnvironmentID:  envID,
-				FlagKey:        "my-flag",
-				UserKey:        "user-1",
-				VariationValue: true,
-				Reason:         domain.ReasonRuleMatch,
-				EvaluatedAt:    time.Now(),
-			},
-		},
-	}
-
-	svc := service.NewAnalyticsService(repo)
-	defer svc.Close()
-	handler := NewAnalyticsHandler(svc)
-
-	r := chi.NewRouter()
-	r.Get("/flags/{id}/analytics/evaluations", handler.GetRecentEvaluations)
-
-	req := httptest.NewRequest("GET", "/flags/"+flagID.String()+"/analytics/evaluations?environmentId="+envID.String(), nil)
-	w := httptest.NewRecorder()
-
-	r.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-
-	var events []domain.EvaluationEvent
-	err := json.NewDecoder(w.Body).Decode(&events)
-	require.NoError(t, err)
-	assert.Len(t, events, 1)
-	assert.Equal(t, "my-flag", events[0].FlagKey)
 }
 
 func TestParseTimeRange(t *testing.T) {

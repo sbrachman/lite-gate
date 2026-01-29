@@ -34,35 +34,15 @@ func (h *AnalyticsHandler) GetProjectSummary(w http.ResponseWriter, r *http.Requ
 	}
 
 	startTime, endTime := parseTimeRange(r)
+	envID := parseOptionalEnvID(r)
 
-	summary, err := h.analyticsService.GetProjectSummary(r.Context(), projectID, startTime, endTime)
+	summary, err := h.analyticsService.GetProjectSummary(r.Context(), projectID, envID, startTime, endTime)
 	if err != nil {
 		response.Error(w, err)
 		return
 	}
 
 	response.JSON(w, http.StatusOK, summary)
-}
-
-// GetTopFlags returns the most used flags in a project.
-// GET /api/v1/projects/{projectId}/analytics/top-flags
-func (h *AnalyticsHandler) GetTopFlags(w http.ResponseWriter, r *http.Request) {
-	projectID, err := uuid.Parse(chi.URLParam(r, "projectId"))
-	if err != nil {
-		response.ValidationError(w, "Invalid project ID")
-		return
-	}
-
-	startTime, endTime := parseTimeRange(r)
-	limit := parseLimit(r, 10)
-
-	flags, err := h.analyticsService.GetTopFlags(r.Context(), projectID, startTime, endTime, limit)
-	if err != nil {
-		response.Error(w, err)
-		return
-	}
-
-	response.JSON(w, http.StatusOK, flags)
 }
 
 // GetFlagStats returns statistics for a specific flag.
@@ -128,56 +108,16 @@ func (h *AnalyticsHandler) GetFlagTimeSeries(w http.ResponseWriter, r *http.Requ
 	}
 
 	response.JSON(w, http.StatusOK, map[string]interface{}{
-		"flagId":      flagID,
+		"flagId":        flagID,
 		"environmentId": envID,
-		"granularity": granularity,
-		"startTime":   startTime,
-		"endTime":     endTime,
-		"data":        points,
+		"granularity":   granularity,
+		"startTime":     startTime,
+		"endTime":       endTime,
+		"data":          points,
 	})
 }
 
-// GetRecentEvaluations returns recent evaluation events.
-// GET /api/v1/flags/{id}/analytics/evaluations
-func (h *AnalyticsHandler) GetRecentEvaluations(w http.ResponseWriter, r *http.Request) {
-	flagID, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.ValidationError(w, "Invalid flag ID")
-		return
-	}
-
-	var envID *uuid.UUID
-	if envIDStr := r.URL.Query().Get("environmentId"); envIDStr != "" {
-		id, err := uuid.Parse(envIDStr)
-		if err != nil {
-			response.ValidationError(w, "Invalid environment ID")
-			return
-		}
-		envID = &id
-	}
-
-	startTime, endTime := parseTimeRange(r)
-	limit := parseLimit(r, 100)
-
-	query := domain.AnalyticsQuery{
-		FlagID:        &flagID,
-		EnvironmentID: envID,
-		StartTime:     startTime,
-		EndTime:       endTime,
-		Limit:         limit,
-	}
-
-	events, err := h.analyticsService.ListEvaluations(r.Context(), query)
-	if err != nil {
-		response.Error(w, err)
-		return
-	}
-
-	response.JSON(w, http.StatusOK, events)
-}
-
 // parseTimeRange extracts start and end times from query parameters.
-// Defaults to last 24 hours if not specified.
 func parseTimeRange(r *http.Request) (time.Time, time.Time) {
 	endTime := time.Now()
 	startTime := endTime.Add(-24 * time.Hour)
@@ -195,6 +135,16 @@ func parseTimeRange(r *http.Request) (time.Time, time.Time) {
 	}
 
 	return startTime, endTime
+}
+
+// parseOptionalEnvID parses an optional environment ID from query parameters.
+func parseOptionalEnvID(r *http.Request) *uuid.UUID {
+	if envIDStr := r.URL.Query().Get("environmentId"); envIDStr != "" {
+		if id, err := uuid.Parse(envIDStr); err == nil {
+			return &id
+		}
+	}
+	return nil
 }
 
 // parseLimit extracts the limit from query parameters.

@@ -411,3 +411,167 @@ func TestCreateSegmentInput_Validate(t *testing.T) {
 		})
 	}
 }
+
+func TestSDKEvaluationEvent_Validate(t *testing.T) {
+	validTimestamp := time.Now()
+
+	tests := []struct {
+		name    string
+		event   SDKEvaluationEvent
+		wantErr bool
+		errMsg  string
+	}{
+		{
+			name: "valid event",
+			event: SDKEvaluationEvent{
+				FlagKey:   "my-flag",
+				UserKey:   "user-123",
+				Variation: "true",
+				Reason:    "rule_match",
+				Timestamp: validTimestamp,
+			},
+			wantErr: false,
+		},
+		{
+			name: "missing flag key",
+			event: SDKEvaluationEvent{
+				UserKey:   "user-123",
+				Variation: "true",
+				Timestamp: validTimestamp,
+			},
+			wantErr: true,
+			errMsg:  "flagKey is required",
+		},
+		{
+			name: "flag key too long",
+			event: SDKEvaluationEvent{
+				FlagKey:   strings.Repeat("a", 256),
+				UserKey:   "user-123",
+				Variation: "true",
+				Timestamp: validTimestamp,
+			},
+			wantErr: true,
+			errMsg:  "flagKey exceeds maximum length",
+		},
+		{
+			name: "user key too long",
+			event: SDKEvaluationEvent{
+				FlagKey:   "my-flag",
+				UserKey:   strings.Repeat("a", 256),
+				Variation: "true",
+				Timestamp: validTimestamp,
+			},
+			wantErr: true,
+			errMsg:  "userKey exceeds maximum length",
+		},
+		{
+			name: "variation too long",
+			event: SDKEvaluationEvent{
+				FlagKey:   "my-flag",
+				UserKey:   "user-123",
+				Variation: strings.Repeat("a", 1001),
+				Timestamp: validTimestamp,
+			},
+			wantErr: true,
+			errMsg:  "variation exceeds maximum length",
+		},
+		{
+			name: "reason too long",
+			event: SDKEvaluationEvent{
+				FlagKey:   "my-flag",
+				UserKey:   "user-123",
+				Variation: "true",
+				Reason:    strings.Repeat("a", 101),
+				Timestamp: validTimestamp,
+			},
+			wantErr: true,
+			errMsg:  "reason exceeds maximum length",
+		},
+		{
+			name: "timestamp too old",
+			event: SDKEvaluationEvent{
+				FlagKey:   "my-flag",
+				UserKey:   "user-123",
+				Variation: "true",
+				Timestamp: time.Now().Add(-8 * 24 * time.Hour), // 8 days ago
+			},
+			wantErr: true,
+			errMsg:  "timestamp is too old",
+		},
+		{
+			name: "timestamp too far in future",
+			event: SDKEvaluationEvent{
+				FlagKey:   "my-flag",
+				UserKey:   "user-123",
+				Variation: "true",
+				Timestamp: time.Now().Add(2 * time.Hour), // 2 hours in future
+			},
+			wantErr: true,
+			errMsg:  "timestamp is too far in the future",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.event.Validate()
+			if tt.wantErr {
+				assert.Error(t, err)
+				assert.Contains(t, err.Error(), tt.errMsg)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
+
+func TestSDKEventBatch_Validate(t *testing.T) {
+	validTimestamp := time.Now()
+
+	tests := []struct {
+		name    string
+		batch   SDKEventBatch
+		wantErr bool
+		errMsg  string
+	}{
+		{
+			name: "valid batch",
+			batch: SDKEventBatch{
+				Events: []SDKEvaluationEvent{
+					{FlagKey: "flag-1", Variation: "true", Timestamp: validTimestamp},
+					{FlagKey: "flag-2", Variation: "false", Timestamp: validTimestamp},
+				},
+			},
+			wantErr: false,
+		},
+		{
+			name: "empty batch",
+			batch: SDKEventBatch{
+				Events: []SDKEvaluationEvent{},
+			},
+			wantErr: false,
+		},
+		{
+			name: "batch with invalid event",
+			batch: SDKEventBatch{
+				Events: []SDKEvaluationEvent{
+					{FlagKey: "flag-1", Variation: "true", Timestamp: validTimestamp},
+					{FlagKey: "", Variation: "false", Timestamp: validTimestamp}, // invalid - missing flag key
+				},
+			},
+			wantErr: true,
+			errMsg:  "event 1:",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.batch.Validate()
+			if tt.wantErr {
+				assert.Error(t, err)
+				assert.Contains(t, err.Error(), tt.errMsg)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}

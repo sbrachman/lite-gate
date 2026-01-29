@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"fmt"
 	"regexp"
 )
 
@@ -48,4 +49,23 @@ var validKeyRegex = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 // isValidKey checks if a key is valid
 func isValidKey(key string) bool {
 	return validKeyRegex.MatchString(key)
+}
+
+// ValidationError represents a validation error with a custom message.
+type ValidationError struct {
+	Message string
+}
+
+func (e *ValidationError) Error() string {
+	return e.Message
+}
+
+// NewValidationError creates a new validation error with the given message.
+func NewValidationError(message string) error {
+	return &ValidationError{Message: message}
+}
+
+// NewValidationErrorf creates a new validation error with a formatted message.
+func NewValidationErrorf(format string, args ...interface{}) error {
+	return &ValidationError{Message: fmt.Sprintf(format, args...)}
 }

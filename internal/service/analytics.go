@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"sync"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,145 +13,104 @@ import (
 
 // AnalyticsService handles flag evaluation analytics.
 type AnalyticsService struct {
-	repo       repository.AnalyticsRepository
-	buffer     []domain.RecordEvaluationInput
-	bufferMu   sync.Mutex
-	bufferSize int
-	flushTick  *time.Ticker
-	done       chan struct{}
-}
-
-// AnalyticsOption configures the analytics service.
-type AnalyticsOption func(*AnalyticsService)
-
-// WithBufferSize sets the buffer size for batching evaluations.
-func WithBufferSize(size int) AnalyticsOption {
-	return func(s *AnalyticsService) {
-		s.bufferSize = size
-	}
-}
-
-// WithFlushInterval sets how often to flush the buffer.
-func WithFlushInterval(interval time.Duration) AnalyticsOption {
-	return func(s *AnalyticsService) {
-		if s.flushTick != nil {
-			s.flushTick.Stop()
-		}
-		s.flushTick = time.NewTicker(interval)
-	}
+	repo     repository.AnalyticsRepository
+	flagRepo repository.FlagRepository
 }
 
 // NewAnalyticsService creates a new analytics service.
-func NewAnalyticsService(repo repository.AnalyticsRepository, opts ...AnalyticsOption) *AnalyticsService {
-	s := &AnalyticsService{
-		repo:       repo,
-		buffer:     make([]domain.RecordEvaluationInput, 0, 100),
-		bufferSize: 100,
-		flushTick:  time.NewTicker(5 * time.Second),
-		done:       make(chan struct{}),
-	}
-
-	for _, opt := range opts {
-		opt(s)
-	}
-
-	// Start background flusher
-	go s.backgroundFlush()
-
-	return s
-}
-
-// backgroundFlush periodically flushes the buffer.
-func (s *AnalyticsService) backgroundFlush() {
-	for {
-		select {
-		case <-s.flushTick.C:
-			s.Flush()
-		case <-s.done:
-			s.flushTick.Stop()
-			s.Flush() // Final flush
-			return
-		}
+func NewAnalyticsService(repo repository.AnalyticsRepository) *AnalyticsService {
+	return &AnalyticsService{
+		repo: repo,
 	}
 }
 
-// RecordEvaluation records a flag evaluation event.
-// Events are buffered and written in batches for performance.
+// NewAnalyticsServiceWithFlagRepo creates an analytics service with flag repository for SDK event resolution.
+func NewAnalyticsServiceWithFlagRepo(repo repository.AnalyticsRepository, flagRepo repository.FlagRepository) *AnalyticsService {
+	return &AnalyticsService{
+		repo:     repo,
+		flagRepo: flagRepo,
+	}
+}
+
+// RecordEvaluation records a flag evaluation by upserting a summary.
 func (s *AnalyticsService) RecordEvaluation(ctx context.Context, input domain.RecordEvaluationInput) {
-	s.bufferMu.Lock()
-	s.buffer = append(s.buffer, input)
-	shouldFlush := len(s.buffer) >= s.bufferSize
-	s.bufferMu.Unlock()
-
-	if shouldFlush {
-		go s.Flush()
+	variationStr := fmt.Sprintf("%v", input.VariationValue)
+	err := s.repo.UpsertSummary(ctx, input.FlagID, input.EnvironmentID, time.Now().Truncate(time.Hour), domain.PeriodHour, 1, variationStr, string(input.Reason))
+	if err != nil {
+		logger.Error("Failed to record evaluation", "error", err, "flagID", input.FlagID)
 	}
 }
 
-// Flush writes all buffered events to the database.
-func (s *AnalyticsService) Flush() {
-	s.bufferMu.Lock()
-	if len(s.buffer) == 0 {
-		s.bufferMu.Unlock()
-		return
+// ReceiveEvents processes batched evaluation events from SDKs.
+func (s *AnalyticsService) ReceiveEvents(ctx context.Context, envID, projectID uuid.UUID, batch domain.SDKEventBatch) error {
+	if s.flagRepo == nil {
+		return fmt.Errorf("flag repository not configured")
 	}
-
-	toFlush := s.buffer
-	s.buffer = make([]domain.RecordEvaluationInput, 0, s.bufferSize)
-	s.bufferMu.Unlock()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	if err := s.repo.RecordEvaluationsBatch(ctx, toFlush); err != nil {
-		logger.Error("Failed to flush analytics buffer", "error", err, "count", len(toFlush))
-		// Re-add failed events back to buffer (best effort)
-		s.bufferMu.Lock()
-		s.buffer = append(toFlush, s.buffer...)
-		// Cap buffer size to prevent unbounded growth
-		if len(s.buffer) > s.bufferSize*10 {
-			s.buffer = s.buffer[:s.bufferSize*10]
-			logger.Warn("Analytics buffer overflow, dropping oldest events")
+	type aggKey struct {
+		f string
+		t time.Time
+	}
+	type stats struct {
+		v, r map[string]int64
+		n    int64
+	}
+	aggs := make(map[aggKey]*stats)
+	for _, e := range batch.Events {
+		k := aggKey{e.FlagKey, e.Timestamp.Truncate(time.Hour)}
+		st, ok := aggs[k]
+		if !ok {
+			st = &stats{v: make(map[string]int64), r: make(map[string]int64)}
+			aggs[k] = st
 		}
-		s.bufferMu.Unlock()
-	} else {
-		logger.Debug("Flushed analytics events", "count", len(toFlush))
+		st.v[e.Variation]++
+		st.r[e.Reason]++
+		st.n++
 	}
-}
-
-// Close stops the analytics service and flushes remaining events.
-func (s *AnalyticsService) Close() error {
-	close(s.done)
+	var rows []domain.SummaryRow
+	for k, st := range aggs {
+		f, err := s.flagRepo.GetByKey(ctx, projectID, k.f)
+		if err != nil {
+			continue
+		}
+		rows = append(rows, domain.SummaryRow{FlagID: f.ID, EnvironmentID: envID, PeriodStart: k.t, PeriodType: domain.PeriodHour, TotalEvaluations: st.n, VariationCounts: st.v, ReasonCounts: st.r})
+	}
+	if len(rows) > 0 {
+		return s.repo.BatchUpsertSummaries(ctx, rows)
+	}
 	return nil
 }
 
-// GetFlagStats returns aggregated statistics for a flag.
 func (s *AnalyticsService) GetFlagStats(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time) (*domain.EvaluationStats, error) {
 	return s.repo.GetFlagStats(ctx, flagID, envID, startTime, endTime)
 }
 
-// GetProjectSummary returns analytics summary for a project.
-func (s *AnalyticsService) GetProjectSummary(ctx context.Context, projectID uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error) {
-	return s.repo.GetProjectSummary(ctx, projectID, startTime, endTime)
+func (s *AnalyticsService) GetProjectSummary(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error) {
+	return s.repo.GetProjectSummary(ctx, projectID, envID, startTime, endTime)
 }
 
-// GetTopFlags returns the most used flags in a project.
-func (s *AnalyticsService) GetTopFlags(ctx context.Context, projectID uuid.UUID, startTime, endTime time.Time, limit int) ([]domain.FlagUsage, error) {
-	return s.repo.GetTopFlags(ctx, projectID, startTime, endTime, limit)
-}
-
-// GetEvaluationTimeSeries returns evaluation counts over time.
 func (s *AnalyticsService) GetEvaluationTimeSeries(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time, granularity domain.PeriodType) ([]domain.TimeSeriesPoint, error) {
 	return s.repo.GetEvaluationTimeSeries(ctx, flagID, envID, startTime, endTime, granularity)
 }
 
-// ListEvaluations returns recent evaluation events.
-func (s *AnalyticsService) ListEvaluations(ctx context.Context, query domain.AnalyticsQuery) ([]domain.EvaluationEvent, error) {
-	return s.repo.ListEvaluations(ctx, query)
-}
-
-// CleanupOldData deletes evaluation events older than the retention period.
+// CleanupOldData deletes summaries older than the retention period.
+// It first aggregates hourly data older than 7 days into daily summaries,
+// then deletes summaries older than the retention period.
 func (s *AnalyticsService) CleanupOldData(ctx context.Context, retentionDays int) (int64, error) {
 	before := time.Now().AddDate(0, 0, -retentionDays)
-	return s.repo.DeleteOldEvents(ctx, before)
+
+	// First, aggregate hourly data older than 7 days into daily.
+	// This must succeed before we can safely delete old data, otherwise
+	// we risk losing hourly data that hasn't been rolled up yet.
+	sevenDaysAgo := time.Now().AddDate(0, 0, -7)
+	if err := s.repo.AggregateHourlyToDaily(ctx, sevenDaysAgo); err != nil {
+		logger.Error("Failed to aggregate hourly data to daily before cleanup", "error", err)
+		return 0, fmt.Errorf("aggregation failed, cleanup aborted to prevent data loss: %w", err)
+	}
+
+	return s.repo.DeleteOldSummaries(ctx, before)
+}
+
+// Close is a no-op for compatibility.
+func (s *AnalyticsService) Close() error {
+	return nil
 }

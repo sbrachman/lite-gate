@@ -183,27 +183,27 @@ type WebhookRepository interface {
 
 // AnalyticsRepository defines the interface for analytics persistence
 type AnalyticsRepository interface {
-	// Record a single evaluation event
-	RecordEvaluation(ctx context.Context, input domain.RecordEvaluationInput) error
+	// UpsertSummary upserts an aggregated summary
+	UpsertSummary(ctx context.Context, flagID, envID uuid.UUID, periodStart time.Time, periodType domain.PeriodType, evaluations int64, variation string, reason string) error
 
-	// Batch record evaluations (for high throughput)
-	RecordEvaluationsBatch(ctx context.Context, inputs []domain.RecordEvaluationInput) error
+	// BatchUpsertSummaries upserts multiple aggregated summaries
+	BatchUpsertSummaries(ctx context.Context, rows []domain.SummaryRow) error
 
-	// Query evaluation events
-	ListEvaluations(ctx context.Context, query domain.AnalyticsQuery) ([]domain.EvaluationEvent, error)
-
-	// Get aggregated statistics
+	// GetFlagStats returns aggregated statistics for a flag
 	GetFlagStats(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time) (*domain.EvaluationStats, error)
 
-	// Get summary for a project
-	GetProjectSummary(ctx context.Context, projectID uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error)
+	// GetProjectSummary returns a summary for a project (optionally filtered by environment)
+	GetProjectSummary(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error)
 
-	// Get top flags by usage
-	GetTopFlags(ctx context.Context, projectID uuid.UUID, startTime, endTime time.Time, limit int) ([]domain.FlagUsage, error)
+	// GetTopFlags returns top flags by usage (optionally filtered by environment)
+	GetTopFlags(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time, limit int) ([]domain.FlagUsage, error)
 
-	// Get evaluation time series
+	// GetEvaluationTimeSeries returns evaluation counts over time
 	GetEvaluationTimeSeries(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time, granularity domain.PeriodType) ([]domain.TimeSeriesPoint, error)
 
-	// Cleanup old events
-	DeleteOldEvents(ctx context.Context, before time.Time) (int64, error)
+	// DeleteOldSummaries deletes summaries older than the retention period
+	DeleteOldSummaries(ctx context.Context, before time.Time) (int64, error)
+
+	// AggregateHourlyToDaily rolls up hourly summaries into daily summaries
+	AggregateHourlyToDaily(ctx context.Context, before time.Time) error
 }

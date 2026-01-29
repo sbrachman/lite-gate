@@ -11,3 +11,4 @@ __pycache__/
 load-tests/results/
 .claude/settings.local.json
 server
+bin/
