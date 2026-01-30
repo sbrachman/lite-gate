@@ -51,23 +51,19 @@ func TestSDKIntegration(t *testing.T) {
 		}
 
 		flagID := uuid.New()
-		flags := []domain.FlagWithEnvironment{
-			{
-				Flag: domain.Flag{
-					ID:           flagID,
-					Key:          "test-flag",
-					DefaultValue: false,
+		flagRepo.GetFlagsWithRulesFunc = func(ctx context.Context, id uuid.UUID) ([]domain.FlagWithRules, error) {
+			return []domain.FlagWithRules{
+				{
+					Flag: domain.Flag{
+						ID:           flagID,
+						Key:          "test-flag",
+						DefaultValue: false,
+					},
+					EnvironmentID: envID,
+					Enabled:       true,
+					Rules:         []domain.Rule{},
 				},
-				Environments: map[string]domain.FlagEnvironment{
-					envID.String(): {Enabled: true},
-				},
-			},
-		}
-		flagRepo.ListByEnvironmentFunc = func(ctx context.Context, id uuid.UUID) ([]domain.FlagWithEnvironment, error) {
-			return flags, nil
-		}
-		ruleRepo.ListByFlagAndEnvFunc = func(ctx context.Context, fID, eID uuid.UUID) ([]domain.Rule, error) {
-			return []domain.Rule{}, nil
+			}, nil
 		}
 
 		req, _ := http.NewRequest("GET", "/sdk/v1/definitions", nil)

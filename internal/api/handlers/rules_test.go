@@ -21,7 +21,9 @@ func TestRuleHandler_Create(t *testing.T) {
 	mockFlagRepo := &mocks.MockFlagRepository{}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService)
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService, webhookService)
 
 	flagID := uuid.New()
 	envID := uuid.New()
@@ -127,7 +129,9 @@ func TestRuleHandler_Get(t *testing.T) {
 	mockFlagRepo := &mocks.MockFlagRepository{}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService)
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService, webhookService)
 
 	ruleID := uuid.New()
 	flagID := uuid.New()
@@ -195,7 +199,9 @@ func TestRuleHandler_Update(t *testing.T) {
 	mockFlagRepo := &mocks.MockFlagRepository{}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService)
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService, webhookService)
 
 	ruleID := uuid.New()
 
@@ -278,7 +284,9 @@ func TestRuleHandler_Delete(t *testing.T) {
 	mockFlagRepo := &mocks.MockFlagRepository{}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService)
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService, webhookService)
 
 	ruleID := uuid.New()
 
@@ -326,7 +334,9 @@ func TestRuleHandler_ListByFlagAndEnv(t *testing.T) {
 	mockFlagRepo := &mocks.MockFlagRepository{}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService)
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService, webhookService)
 
 	flagID := uuid.New()
 	envID := uuid.New()
@@ -383,7 +393,9 @@ func TestRuleHandler_Reorder(t *testing.T) {
 	mockFlagRepo := &mocks.MockFlagRepository{}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService)
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService, webhookService)
 
 	flagID := uuid.New()
 	envID := uuid.New()
@@ -422,7 +434,9 @@ func TestRuleHandler_ValidateCondition(t *testing.T) {
 	mockFlagRepo := &mocks.MockFlagRepository{}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService)
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	h := NewRuleHandler(mockRuleRepo, mockFlagRepo, auditService, webhookService)
 
 	t.Run("Valid condition", func(t *testing.T) {
 		input := struct {

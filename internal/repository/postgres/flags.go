@@ -425,10 +425,19 @@ func (r *FlagRepository) GetFlagsWithRules(ctx context.Context, envID uuid.UUID)
 			fe.id, fe.enabled, fe.rollout_percentage,
 			COALESCE(
 				(
-					SELECT jsonb_agg(row_to_json(r) ORDER BY r.rank ASC)
+					SELECT jsonb_agg(jsonb_build_object(
+						'id', r.id,
+						'flagId', r.flag_id,
+						'environmentId', r.environment_id,
+						'priority', r.priority,
+						'name', r.name,
+						'condition', r.condition,
+						'serveValue', r.serve_value,
+						'createdAt', r.created_at
+					) ORDER BY r.priority ASC)
 					FROM rules r
-					WHERE r.flag_id = f.id AND r.environment_id = fe.environment_id AND r.deleted_at IS NULL
-				), 
+					WHERE r.flag_id = f.id AND r.environment_id = fe.environment_id
+				),
 				'[]'::jsonb
 			) as rules
 		FROM flags f
