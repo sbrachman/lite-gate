@@ -141,13 +141,6 @@ func (m *JWTManager) RevokeToken(tokenString string) error {
 	return nil
 }
 
-// RevokeAllUserTokens can be implemented by storing issued_at threshold per user
-// For now, this is a placeholder that would require database storage
-func (m *JWTManager) RevokeAllUserTokens(userID uuid.UUID) {
-	// This would typically store a "tokens_revoked_before" timestamp in the database
-	// and check it during validation. For now, individual token revocation is supported.
-}
-
 // StartBlacklistCleanup starts a goroutine to periodically clean expired entries
 func (m *JWTManager) StartBlacklistCleanup(interval time.Duration) {
 	go func() {
