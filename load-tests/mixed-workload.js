@@ -209,8 +209,8 @@ export function sdkEvaluation() {
 }
 
 // API Read scenario - simulates dashboard users viewing data
-export function apiRead() {
-  const data = setupData;
+export function apiRead(data) {
+  // const data = setupData;
   if (!data.token) return;
 
   const headers = {
@@ -257,8 +257,8 @@ export function apiRead() {
 }
 
 // API Write scenario - simulates configuration changes
-export function apiWrite() {
-  const data = setupData;
+export function apiWrite(data) {
+  // const data = setupData;
   if (!data.token) return;
 
   const headers = {
