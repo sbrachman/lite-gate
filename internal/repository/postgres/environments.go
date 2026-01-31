@@ -19,11 +19,17 @@ func NewEnvironmentRepository(db *DB) *EnvironmentRepository {
 }
 
 func (r *EnvironmentRepository) Create(ctx context.Context, input domain.CreateEnvironmentInput) (*domain.Environment, error) {
-	sdkKey := domain.GenerateSDKKey(input.Key)
-	clientKey := domain.GenerateClientKey(input.Key)
+	sdkKey, err := domain.GenerateSDKKey(input.Key)
+	if err != nil {
+		return nil, err
+	}
+	clientKey, err := domain.GenerateClientKey(input.Key)
+	if err != nil {
+		return nil, err
+	}
 
 	var env domain.Environment
-	err := r.db.Pool.QueryRow(ctx, `
+	err = r.db.Pool.QueryRow(ctx, `
 		INSERT INTO environments (project_id, key, name, color, sdk_key, client_key)
 		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id, project_id, key, name, color, sdk_key, client_key, created_at
@@ -209,8 +215,14 @@ func (r *EnvironmentRepository) RotateSDKKey(ctx context.Context, id uuid.UUID) 
 		return nil, err
 	}
 
-	newSDKKey := domain.GenerateSDKKey(env.Key)
-	newClientKey := domain.GenerateClientKey(env.Key)
+	newSDKKey, err := domain.GenerateSDKKey(env.Key)
+	if err != nil {
+		return nil, err
+	}
+	newClientKey, err := domain.GenerateClientKey(env.Key)
+	if err != nil {
+		return nil, err
+	}
 
 	err = r.db.Pool.QueryRow(ctx, `
 		UPDATE environments

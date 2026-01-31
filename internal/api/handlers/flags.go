@@ -15,11 +15,12 @@ import (
 )
 
 type FlagHandler struct {
-	flagRepo     repository.FlagRepository
-	ruleRepo     repository.RuleRepository
-	envRepo      repository.EnvironmentRepository
-	auditService *service.AuditService
-	evalService  service.IEvaluationService
+	flagRepo       repository.FlagRepository
+	ruleRepo       repository.RuleRepository
+	envRepo        repository.EnvironmentRepository
+	auditService   *service.AuditService
+	evalService    service.IEvaluationService
+	webhookService *service.WebhookService
 }
 
 func NewFlagHandler(
@@ -28,13 +29,15 @@ func NewFlagHandler(
 	envRepo repository.EnvironmentRepository,
 	auditService *service.AuditService,
 	evalService service.IEvaluationService,
+	webhookService *service.WebhookService,
 ) *FlagHandler {
 	return &FlagHandler{
-		flagRepo:     flagRepo,
-		ruleRepo:     ruleRepo,
-		envRepo:      envRepo,
-		auditService: auditService,
-		evalService:  evalService,
+		flagRepo:       flagRepo,
+		ruleRepo:       ruleRepo,
+		envRepo:        envRepo,
+		auditService:   auditService,
+		evalService:    evalService,
+		webhookService: webhookService,
 	}
 }
 
@@ -100,6 +103,8 @@ func (h *FlagHandler) Create(w http.ResponseWriter, r *http.Request) {
 		h.auditService.LogFlagCreate(r.Context(), userID, flag)
 	}
 
+	h.webhookService.TriggerEvent(r.Context(), input.ProjectID, domain.WebhookEventFlagCreated, flag)
+
 	response.JSON(w, http.StatusCreated, flag)
 }
 
@@ -148,6 +153,8 @@ func (h *FlagHandler) Update(w http.ResponseWriter, r *http.Request) {
 		h.auditService.LogFlagUpdate(r.Context(), userID, before, flag)
 	}
 
+	h.webhookService.TriggerEvent(r.Context(), flag.ProjectID, domain.WebhookEventFlagUpdated, flag)
+
 	response.JSON(w, http.StatusOK, flag)
 }
 
@@ -173,6 +180,8 @@ func (h *FlagHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if userID, ok := middleware.GetUserID(r.Context()); ok {
 		h.auditService.LogFlagDelete(r.Context(), userID, flag)
 	}
+
+	h.webhookService.TriggerEvent(r.Context(), flag.ProjectID, domain.WebhookEventFlagDeleted, flag)
 
 	response.JSON(w, http.StatusNoContent, nil)
 }
@@ -200,6 +209,8 @@ func (h *FlagHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	if userID, ok := middleware.GetUserID(r.Context()); ok {
 		h.auditService.LogFlagRestore(r.Context(), userID, flag)
 	}
+
+	h.webhookService.TriggerEvent(r.Context(), flag.ProjectID, domain.WebhookEventFlagUpdated, flag)
 
 	response.JSON(w, http.StatusOK, flag)
 }
@@ -239,6 +250,15 @@ func (h *FlagHandler) Toggle(w http.ResponseWriter, r *http.Request) {
 			}
 			h.auditService.LogFlagToggle(r.Context(), userID, flag, envID, envName, input.Enabled)
 		}
+	}
+
+	// Trigger webhook
+	if flag, err := h.flagRepo.GetByID(r.Context(), flagID); err == nil {
+		h.webhookService.TriggerEvent(r.Context(), flag.ProjectID, domain.WebhookEventFlagToggled, map[string]interface{}{
+			"flagId":  flag.ID,
+			"envId":   envID,
+			"enabled": input.Enabled,
+		})
 	}
 
 	response.JSON(w, http.StatusOK, map[string]bool{"enabled": input.Enabled})
@@ -286,6 +306,15 @@ func (h *FlagHandler) SetRollout(w http.ResponseWriter, r *http.Request) {
 			}
 			h.auditService.LogFlagRollout(r.Context(), userID, flag, envID, envName, input.Percentage)
 		}
+	}
+
+	// Trigger webhook
+	if flag, err := h.flagRepo.GetByID(r.Context(), flagID); err == nil {
+		h.webhookService.TriggerEvent(r.Context(), flag.ProjectID, domain.WebhookEventFlagUpdated, map[string]interface{}{
+			"flagId":            flag.ID,
+			"envId":             envID,
+			"rolloutPercentage": input.Percentage,
+		})
 	}
 
 	response.JSON(w, http.StatusOK, map[string]interface{}{"rolloutPercentage": input.Percentage})

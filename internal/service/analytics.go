@@ -52,6 +52,7 @@ func (s *AnalyticsService) ReceiveEvents(ctx context.Context, envID, projectID u
 	}
 	type stats struct {
 		v, r map[string]int64
+		u    map[string]struct{}
 		n    int64
 	}
 	aggs := make(map[aggKey]*stats)
@@ -59,11 +60,18 @@ func (s *AnalyticsService) ReceiveEvents(ctx context.Context, envID, projectID u
 		k := aggKey{e.FlagKey, e.Timestamp.Truncate(time.Hour)}
 		st, ok := aggs[k]
 		if !ok {
-			st = &stats{v: make(map[string]int64), r: make(map[string]int64)}
+			st = &stats{
+				v: make(map[string]int64),
+				r: make(map[string]int64),
+				u: make(map[string]struct{}),
+			}
 			aggs[k] = st
 		}
 		st.v[e.Variation]++
 		st.r[e.Reason]++
+		if e.UserKey != "" {
+			st.u[e.UserKey] = struct{}{}
+		}
 		st.n++
 	}
 	var rows []domain.SummaryRow
@@ -72,7 +80,16 @@ func (s *AnalyticsService) ReceiveEvents(ctx context.Context, envID, projectID u
 		if err != nil {
 			continue
 		}
-		rows = append(rows, domain.SummaryRow{FlagID: f.ID, EnvironmentID: envID, PeriodStart: k.t, PeriodType: domain.PeriodHour, TotalEvaluations: st.n, VariationCounts: st.v, ReasonCounts: st.r})
+		rows = append(rows, domain.SummaryRow{
+			FlagID:           f.ID,
+			EnvironmentID:    envID,
+			PeriodStart:      k.t,
+			PeriodType:       domain.PeriodHour,
+			TotalEvaluations: st.n,
+			UniqueUsers:      int64(len(st.u)),
+			VariationCounts:  st.v,
+			ReasonCounts:     st.r,
+		})
 	}
 	if len(rows) > 0 {
 		return s.repo.BatchUpsertSummaries(ctx, rows)

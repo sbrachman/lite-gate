@@ -24,6 +24,7 @@ type MockFlagRepository struct {
 	ListByEnvironmentFunc       func(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error)
 	RestoreFunc                 func(ctx context.Context, id uuid.UUID) error
 	ListByProjectWithFilterFunc func(ctx context.Context, projectID uuid.UUID, includeDeleted bool) ([]domain.Flag, error)
+	GetFlagsWithRulesFunc       func(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithRules, error)
 }
 
 func (m *MockFlagRepository) Create(ctx context.Context, input domain.CreateFlagInput) (*domain.Flag, error) {
@@ -115,6 +116,13 @@ func (m *MockFlagRepository) Restore(ctx context.Context, id uuid.UUID) error {
 func (m *MockFlagRepository) ListByProjectWithFilter(ctx context.Context, projectID uuid.UUID, includeDeleted bool) ([]domain.Flag, error) {
 	if m.ListByProjectWithFilterFunc != nil {
 		return m.ListByProjectWithFilterFunc(ctx, projectID, includeDeleted)
+	}
+	return nil, nil
+}
+
+func (m *MockFlagRepository) GetFlagsWithRules(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithRules, error) {
+	if m.GetFlagsWithRulesFunc != nil {
+		return m.GetFlagsWithRulesFunc(ctx, envID)
 	}
 	return nil, nil
 }

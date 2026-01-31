@@ -29,15 +29,16 @@ func (r *AnalyticsRepository) BatchUpsertSummaries(ctx context.Context, rows []d
 		return nil
 	}
 	const q = `INSERT INTO evaluation_summaries (flag_id, environment_id, period_start, period_type, total_evaluations, unique_users, variation_counts, reason_counts) 
-	           VALUES ($1, $2, $3, $4, $5, 0, $6::jsonb, $7::jsonb) ON CONFLICT (flag_id, environment_id, period_start, period_type) 
+	           VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb) ON CONFLICT (flag_id, environment_id, period_start, period_type) 
 	           DO UPDATE SET total_evaluations = evaluation_summaries.total_evaluations + EXCLUDED.total_evaluations,
+	           unique_users = evaluation_summaries.unique_users + EXCLUDED.unique_users,
 	           variation_counts = (SELECT jsonb_object_agg(k, COALESCE((evaluation_summaries.variation_counts->>k)::bigint, 0) + COALESCE((EXCLUDED.variation_counts->>k)::bigint, 0)) FROM jsonb_object_keys(evaluation_summaries.variation_counts || EXCLUDED.variation_counts) AS k),
 	           reason_counts = (SELECT jsonb_object_agg(k, COALESCE((evaluation_summaries.reason_counts->>k)::bigint, 0) + COALESCE((EXCLUDED.reason_counts->>k)::bigint, 0)) FROM jsonb_object_keys(evaluation_summaries.reason_counts || EXCLUDED.reason_counts) AS k), updated_at = NOW()`
 	return r.db.Transaction(ctx, func(tx repository.DBExecutor) error {
 		for _, row := range rows {
 			vJ, _ := json.Marshal(row.VariationCounts)
 			rJ, _ := json.Marshal(row.ReasonCounts)
-			if _, err := tx.Exec(ctx, q, row.FlagID, row.EnvironmentID, row.PeriodStart.Truncate(time.Hour), string(row.PeriodType), row.TotalEvaluations, vJ, rJ); err != nil {
+			if _, err := tx.Exec(ctx, q, row.FlagID, row.EnvironmentID, row.PeriodStart.Truncate(time.Hour), string(row.PeriodType), row.TotalEvaluations, row.UniqueUsers, vJ, rJ); err != nil {
 				return err
 			}
 		}

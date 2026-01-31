@@ -65,6 +65,7 @@ type FlagRepository interface {
 
 	// For SDK - get all flags for an environment
 	ListByEnvironment(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithEnvironment, error)
+	GetFlagsWithRules(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithRules, error)
 }
 
 // RuleRepository defines the interface for rule persistence

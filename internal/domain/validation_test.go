@@ -118,12 +118,14 @@ func TestCreateRuleInput_Validate(t *testing.T) {
 func TestEnvironment_KeyGeneration(t *testing.T) {
 	envKey := "prod"
 
-	sdkKey := GenerateSDKKey(envKey)
+	sdkKey, err := GenerateSDKKey(envKey)
+	assert.NoError(t, err)
 	assert.True(t, strings.HasPrefix(sdkKey.Raw, "sdk_prod_"), "SDK Key should start with sdk_prod_")
 	assert.Len(t, sdkKey.Raw, len("sdk_prod_")+48, "SDK Key should provide 24 random bytes hex encoded (48 chars)")
 	assert.Len(t, sdkKey.Hashed, 64, "SDK Key hash should be 64 chars (SHA-256 hex)")
 
-	clientKey := GenerateClientKey(envKey)
+	clientKey, err := GenerateClientKey(envKey)
+	assert.NoError(t, err)
 	assert.True(t, strings.HasPrefix(clientKey.Raw, "pk_prod_"), "Client Key should start with pk_prod_")
 	assert.Len(t, clientKey.Raw, len("pk_prod_")+48, "Client Key should provide 24 random bytes hex encoded (48 chars)")
 	assert.Len(t, clientKey.Hashed, 64, "Client Key hash should be 64 chars (SHA-256 hex)")

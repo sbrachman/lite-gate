@@ -18,6 +18,7 @@ import (
 	"github.com/litegate/lite-gate/internal/events"
 	"github.com/litegate/lite-gate/internal/repository/postgres"
 	"github.com/litegate/lite-gate/internal/service"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -61,6 +62,7 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	r.Use(chimiddleware.RealIP)
 	r.Use(chimiddleware.RequestID)
 	r.Use(middleware.RequestLogger)
+	r.Use(middleware.NewMetricsMiddleware().Handler)
 	r.Use(chimiddleware.Recoverer)
 	r.Use(chimiddleware.Timeout(60 * time.Second))
 	r.Use(cors.Handler(middleware.CORSOptions(cfg.FrontendURL)))
@@ -150,9 +152,9 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	orgHandler := handlers.NewOrganizationHandler(repos.Organizations, repos.Permissions, auditService)
 	projectHandler := handlers.NewProjectHandler(repos.Projects, repos.Environments, auditService)
 	envHandler := handlers.NewEnvironmentHandler(repos.Environments, auditService)
-	flagHandler := handlers.NewFlagHandler(repos.Flags, repos.Rules, repos.Environments, auditService, evalService)
-	ruleHandler := handlers.NewRuleHandler(repos.Rules, repos.Flags, auditService)
-	segmentHandler := handlers.NewSegmentHandler(repos.Segments, auditService, evalService)
+	flagHandler := handlers.NewFlagHandler(repos.Flags, repos.Rules, repos.Environments, auditService, evalService, webhookService)
+	ruleHandler := handlers.NewRuleHandler(repos.Rules, repos.Flags, auditService, webhookService)
+	segmentHandler := handlers.NewSegmentHandler(repos.Segments, auditService, evalService, webhookService)
 	auditHandler := handlers.NewAuditHandler(repos.AuditLogs)
 
 	sdkHandler := handlers.NewSDKHandlerWithEnvRepo(evalService, analyticsService, repos.Environments)
@@ -174,6 +176,7 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	})
 	r.Get("/health/live", healthHandler.Live)
 	r.Get("/health/ready", healthHandler.Ready)
+	r.Handle("/metrics", promhttp.Handler())
 
 	// Auth routes (public)
 	r.Route("/auth", func(r chi.Router) {

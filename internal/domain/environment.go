@@ -16,8 +16,8 @@ type Environment struct {
 	Key       string    `json:"key"`
 	Name      string    `json:"name"`
 	Color     string    `json:"color"`
-	SDKKey    string    `json:"sdkKey"`              // Hashed SDK key (always shown as masked)
-	ClientKey string    `json:"clientKey"`           // Hashed client key (always shown as masked)
+	SDKKey    string    `json:"sdkKey"`    // Hashed SDK key (always shown as masked)
+	ClientKey string    `json:"clientKey"` // Hashed client key (always shown as masked)
 	CreatedAt time.Time `json:"createdAt"`
 
 	// RawSDKKey and RawClientKey are only populated on creation or rotation.
@@ -70,26 +70,30 @@ func HashSDKKey(key string) string {
 
 // GenerateSDKKey generates a new SDK key (Server Secret).
 // Returns both the raw key (to show to user once) and the hash (to store).
-func GenerateSDKKey(envKey string) SDKKeyPair {
+func GenerateSDKKey(envKey string) (SDKKeyPair, error) {
 	bytes := make([]byte, 24)
-	_, _ = rand.Read(bytes)
+	if _, err := rand.Read(bytes); err != nil {
+		return SDKKeyPair{}, err
+	}
 	rawKey := "sdk_" + envKey + "_" + hex.EncodeToString(bytes)
 	return SDKKeyPair{
 		Raw:    rawKey,
 		Hashed: HashSDKKey(rawKey),
-	}
+	}, nil
 }
 
 // GenerateClientKey generates a new client-side publishable key.
 // Returns both the raw key (to show to user once) and the hash (to store).
-func GenerateClientKey(envKey string) SDKKeyPair {
+func GenerateClientKey(envKey string) (SDKKeyPair, error) {
 	bytes := make([]byte, 24)
-	_, _ = rand.Read(bytes)
+	if _, err := rand.Read(bytes); err != nil {
+		return SDKKeyPair{}, err
+	}
 	rawKey := "pk_" + envKey + "_" + hex.EncodeToString(bytes)
 	return SDKKeyPair{
 		Raw:    rawKey,
 		Hashed: HashSDKKey(rawKey),
-	}
+	}, nil
 }
 
 // DefaultEnvironments returns the default environments for a new project

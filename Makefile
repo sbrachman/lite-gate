@@ -2,6 +2,7 @@
 
 # Load environment variables from .env file
 -include .env
+CGO_ENABLED=0
 export
 
 # Build variables

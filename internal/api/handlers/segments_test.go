@@ -46,7 +46,10 @@ func TestSegmentHandler_ListByProject(t *testing.T) {
 	}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	handler := NewSegmentHandler(repo, auditService, nil)
+	mockEvalService := &mocks.MockEvaluationService{}
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	handler := NewSegmentHandler(repo, auditService, mockEvalService, webhookService)
 
 	req := httptest.NewRequest("GET", "/projects/"+projectID.String()+"/segments", nil)
 	rctx := chi.NewRouteContext()
@@ -68,7 +71,10 @@ func TestSegmentHandler_ListByProject_InvalidProjectID(t *testing.T) {
 	repo := &mocks.MockSegmentRepository{}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	handler := NewSegmentHandler(repo, auditService, nil)
+	mockEvalService := &mocks.MockEvaluationService{}
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	handler := NewSegmentHandler(repo, auditService, mockEvalService, webhookService)
 
 	req := httptest.NewRequest("GET", "/projects/invalid-uuid/segments", nil)
 	rctx := chi.NewRouteContext()
@@ -99,7 +105,10 @@ func TestSegmentHandler_Create(t *testing.T) {
 	}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	handler := NewSegmentHandler(repo, auditService, nil)
+	mockEvalService := &mocks.MockEvaluationService{}
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	handler := NewSegmentHandler(repo, auditService, mockEvalService, webhookService)
 
 	body := domain.CreateSegmentInput{
 		Name:  "Beta Users",
@@ -130,7 +139,10 @@ func TestSegmentHandler_Create_InvalidJSON(t *testing.T) {
 	repo := &mocks.MockSegmentRepository{}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	handler := NewSegmentHandler(repo, auditService, nil)
+	mockEvalService := &mocks.MockEvaluationService{}
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	handler := NewSegmentHandler(repo, auditService, mockEvalService, webhookService)
 
 	req := httptest.NewRequest("POST", "/projects/"+uuid.New().String()+"/segments", bytes.NewReader([]byte("invalid json")))
 	req.Header.Set("Content-Type", "application/json")
@@ -162,7 +174,10 @@ func TestSegmentHandler_Create_WithValidCondition(t *testing.T) {
 	}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	handler := NewSegmentHandler(repo, auditService, nil)
+	mockEvalService := &mocks.MockEvaluationService{}
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	handler := NewSegmentHandler(repo, auditService, mockEvalService, webhookService)
 
 	body := domain.CreateSegmentInput{
 		Name: "Beta Users",
@@ -191,7 +206,10 @@ func TestSegmentHandler_Create_InvalidCondition(t *testing.T) {
 	repo := &mocks.MockSegmentRepository{}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	handler := NewSegmentHandler(repo, auditService, nil)
+	mockEvalService := &mocks.MockEvaluationService{}
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	handler := NewSegmentHandler(repo, auditService, mockEvalService, webhookService)
 
 	body := domain.CreateSegmentInput{
 		Name: "Beta Users",
@@ -232,7 +250,10 @@ func TestSegmentHandler_Get(t *testing.T) {
 	}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	handler := NewSegmentHandler(repo, auditService, nil)
+	mockEvalService := &mocks.MockEvaluationService{}
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	handler := NewSegmentHandler(repo, auditService, mockEvalService, webhookService)
 
 	req := httptest.NewRequest("GET", "/segments/"+segmentID.String(), nil)
 	rctx := chi.NewRouteContext()
@@ -258,7 +279,10 @@ func TestSegmentHandler_Get_NotFound(t *testing.T) {
 	}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	handler := NewSegmentHandler(repo, auditService, nil)
+	mockEvalService := &mocks.MockEvaluationService{}
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	handler := NewSegmentHandler(repo, auditService, mockEvalService, webhookService)
 
 	req := httptest.NewRequest("GET", "/segments/"+uuid.New().String(), nil)
 	rctx := chi.NewRouteContext()
@@ -275,7 +299,10 @@ func TestSegmentHandler_Get_InvalidID(t *testing.T) {
 	repo := &mocks.MockSegmentRepository{}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	handler := NewSegmentHandler(repo, auditService, nil)
+	mockEvalService := &mocks.MockEvaluationService{}
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	handler := NewSegmentHandler(repo, auditService, mockEvalService, webhookService)
 
 	req := httptest.NewRequest("GET", "/segments/invalid-uuid", nil)
 	rctx := chi.NewRouteContext()
@@ -309,7 +336,10 @@ func TestSegmentHandler_Update(t *testing.T) {
 	}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	handler := NewSegmentHandler(repo, auditService, nil)
+	mockEvalService := &mocks.MockEvaluationService{}
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	handler := NewSegmentHandler(repo, auditService, mockEvalService, webhookService)
 
 	newName := "Updated Beta Users"
 	body := domain.UpdateSegmentInput{
@@ -350,7 +380,10 @@ func TestSegmentHandler_Delete(t *testing.T) {
 	}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	handler := NewSegmentHandler(repo, auditService, nil)
+	mockEvalService := &mocks.MockEvaluationService{}
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	handler := NewSegmentHandler(repo, auditService, mockEvalService, webhookService)
 
 	req := httptest.NewRequest("DELETE", "/segments/"+segmentID.String(), nil)
 	rctx := chi.NewRouteContext()
@@ -375,7 +408,8 @@ func TestSegmentHandler_Delete_NotFound(t *testing.T) {
 	}
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
-	handler := NewSegmentHandler(repo, auditService, nil)
+	mockEvalService := &mocks.MockEvaluationService{}
+	handler := NewSegmentHandler(repo, auditService, mockEvalService, nil)
 
 	req := httptest.NewRequest("DELETE", "/segments/"+uuid.New().String(), nil)
 	rctx := chi.NewRouteContext()

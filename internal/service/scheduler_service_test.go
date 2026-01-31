@@ -178,6 +178,9 @@ func (m *mockFlagRepoForScheduler) Restore(ctx context.Context, id uuid.UUID) er
 func (m *mockFlagRepoForScheduler) ListByProjectWithFilter(ctx context.Context, projectID uuid.UUID, includeDeleted bool) ([]domain.Flag, error) {
 	return nil, nil
 }
+func (m *mockFlagRepoForScheduler) GetFlagsWithRules(ctx context.Context, envID uuid.UUID) ([]domain.FlagWithRules, error) {
+	return nil, nil
+}
 
 func TestSchedulerService_CreateScheduledChange(t *testing.T) {
 	scheduleRepo := &mockScheduledChangeRepo{}

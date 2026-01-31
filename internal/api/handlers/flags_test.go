@@ -23,7 +23,9 @@ func TestFlagHandler_Create(t *testing.T) {
 	auditService := service.NewAuditService(mockAuditRepo)
 	mockEvalService := &mocks.MockEvaluationService{}
 	mockEnvRepo := &mocks.MockEnvironmentRepository{}
-	h := NewFlagHandler(mockFlagRepo, mockRuleRepo, mockEnvRepo, auditService, mockEvalService)
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	h := NewFlagHandler(mockFlagRepo, mockRuleRepo, mockEnvRepo, auditService, mockEvalService, webhookService)
 
 	projectID := uuid.New()
 
@@ -88,7 +90,9 @@ func TestFlagHandler_Get(t *testing.T) {
 	mockAuditRepo := &mocks.MockAuditLogRepository{}
 	auditService := service.NewAuditService(mockAuditRepo)
 	mockEvalService := &mocks.MockEvaluationService{}
-	h := NewFlagHandler(mockFlagRepo, nil, &mocks.MockEnvironmentRepository{}, auditService, mockEvalService)
+	mockWebhookRepo := &mocks.MockWebhookRepository{}
+	webhookService := service.NewWebhookService(mockWebhookRepo)
+	h := NewFlagHandler(mockFlagRepo, nil, &mocks.MockEnvironmentRepository{}, auditService, mockEvalService, webhookService)
 
 	flagID := uuid.New()
 
