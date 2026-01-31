@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 
 	lru "github.com/hashicorp/golang-lru/v2"
@@ -11,6 +12,19 @@ import (
 )
 
 const defaultCacheSize = 10000
+
+// Expression complexity limits to prevent DoS attacks
+const (
+	MaxExpressionLength = 4096  // Maximum length of expression string
+	MaxExpressionDepth  = 50    // Maximum nesting depth
+	MaxArrayElements    = 1000  // Maximum elements in array literals
+)
+
+var (
+	ErrExpressionTooLong  = errors.New("expression exceeds maximum length")
+	ErrExpressionTooDeep  = errors.New("expression exceeds maximum nesting depth")
+	ErrArrayTooLarge      = errors.New("array literal exceeds maximum size")
+)
 
 // Engine is the main interface for parsing and evaluating rule expressions
 type Engine struct {
@@ -34,6 +48,11 @@ func NewWithCacheSize(cacheSize int) *Engine {
 
 // Parse parses a rule expression and returns the AST
 func (e *Engine) Parse(expression string) (ast.Expression, error) {
+	// Check expression length limit
+	if len(expression) > MaxExpressionLength {
+		return nil, ErrExpressionTooLong
+	}
+
 	// Check cache first
 	if cached, ok := e.cache.Get(expression); ok {
 		return cached, nil
@@ -47,10 +66,60 @@ func (e *Engine) Parse(expression string) (ast.Expression, error) {
 		return nil, fmt.Errorf("parse error: %w", err)
 	}
 
+	// Validate expression complexity
+	if err := validateExpressionComplexity(expr, 0); err != nil {
+		return nil, err
+	}
+
 	// Cache the result (LRU handles eviction automatically)
 	e.cache.Add(expression, expr)
 
 	return expr, nil
+}
+
+// validateExpressionComplexity checks the parsed AST for excessive depth or size
+func validateExpressionComplexity(expr ast.Expression, depth int) error {
+	if depth > MaxExpressionDepth {
+		return ErrExpressionTooDeep
+	}
+
+	switch e := expr.(type) {
+	case *ast.BinaryExpr:
+		if err := validateExpressionComplexity(e.Left, depth+1); err != nil {
+			return err
+		}
+		if err := validateExpressionComplexity(e.Right, depth+1); err != nil {
+			return err
+		}
+	case *ast.UnaryExpr:
+		if err := validateExpressionComplexity(e.Operand, depth+1); err != nil {
+			return err
+		}
+	case *ast.InExpr:
+		if err := validateExpressionComplexity(e.Left, depth+1); err != nil {
+			return err
+		}
+		if err := validateExpressionComplexity(e.List, depth+1); err != nil {
+			return err
+		}
+	case *ast.FunctionCall:
+		for _, arg := range e.Arguments {
+			if err := validateExpressionComplexity(arg, depth+1); err != nil {
+				return err
+			}
+		}
+	case *ast.ArrayLiteral:
+		if len(e.Elements) > MaxArrayElements {
+			return ErrArrayTooLarge
+		}
+		for _, elem := range e.Elements {
+			if err := validateExpressionComplexity(elem, depth+1); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
 }
 
 // Evaluate parses and evaluates a rule expression against the given context

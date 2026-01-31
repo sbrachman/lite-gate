@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/litegate/lite-gate/internal/config"
 	"github.com/litegate/lite-gate/internal/domain"
 	"github.com/litegate/lite-gate/internal/logger"
 	"github.com/litegate/lite-gate/internal/repository"
@@ -18,14 +19,27 @@ import (
 
 // WebhookService handles webhook operations
 type WebhookService struct {
-	webhookRepo repository.WebhookRepository
-	httpClient  *http.Client
+	webhookRepo  repository.WebhookRepository
+	httpClient   *http.Client
+	isProduction bool
 }
 
 // NewWebhookService creates a new webhook service
 func NewWebhookService(webhookRepo repository.WebhookRepository) *WebhookService {
 	return &WebhookService{
-		webhookRepo: webhookRepo,
+		webhookRepo:  webhookRepo,
+		isProduction: false, // Default to false for backward compatibility
+		httpClient: &http.Client{
+			Timeout: 10 * time.Second,
+		},
+	}
+}
+
+// NewWebhookServiceWithConfig creates a webhook service with configuration
+func NewWebhookServiceWithConfig(webhookRepo repository.WebhookRepository, isProduction bool) *WebhookService {
+	return &WebhookService{
+		webhookRepo:  webhookRepo,
+		isProduction: isProduction,
 		httpClient: &http.Client{
 			Timeout: 10 * time.Second,
 		},
@@ -36,6 +50,11 @@ func NewWebhookService(webhookRepo repository.WebhookRepository) *WebhookService
 func (s *WebhookService) CreateWebhook(ctx context.Context, input domain.CreateWebhookInput) (*domain.Webhook, error) {
 	if err := input.Validate(); err != nil {
 		return nil, err
+	}
+
+	// Validate URL for SSRF prevention
+	if err := config.ValidateWebhookURL(input.URL, s.isProduction); err != nil {
+		return nil, domain.NewValidationError(err.Error())
 	}
 
 	webhook, err := s.webhookRepo.Create(ctx, input)

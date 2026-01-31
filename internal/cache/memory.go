@@ -71,28 +71,27 @@ func NewMemoryCache(opts ...MemoryCacheOption) *MemoryCache {
 
 // Get retrieves a value from the cache.
 func (c *MemoryCache) Get(ctx context.Context, key string) (interface{}, bool) {
-	c.mu.RLock()
+	// Use write lock throughout to prevent race condition between
+	// checking existence and moving to front
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
 	elem, exists := c.items[key]
 	if !exists {
-		c.mu.RUnlock()
 		atomic.AddInt64(&c.misses, 1)
 		return nil, false
 	}
 
 	item := elem.Value.(*cacheItem)
 	if !item.expiresAt.IsZero() && time.Now().After(item.expiresAt) {
-		c.mu.RUnlock()
-		// Item expired, remove it
-		c.Delete(ctx, key)
+		// Item expired, remove it (already holding lock)
+		c.removeElement(elem)
 		atomic.AddInt64(&c.misses, 1)
 		return nil, false
 	}
-	c.mu.RUnlock()
 
 	// Move to front (most recently used)
-	c.mu.Lock()
 	c.eviction.MoveToFront(elem)
-	c.mu.Unlock()
 
 	atomic.AddInt64(&c.hits, 1)
 	return item.value, true

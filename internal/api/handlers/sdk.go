@@ -110,6 +110,13 @@ func (h *SDKHandler) GetAllFlags(w http.ResponseWriter, r *http.Request) {
 
 // EvaluateFlag evaluates a single flag
 func (h *SDKHandler) EvaluateFlag(w http.ResponseWriter, r *http.Request) {
+	// Validate SDK key type - only server keys can use single evaluate
+	keyType, _ := middleware.GetKeyType(r.Context())
+	if keyType != middleware.KeyTypeServer && keyType != middleware.KeyTypeClient {
+		response.ValidationError(w, "Invalid SDK key type for this endpoint")
+		return
+	}
+
 	envID, ok := middleware.GetEnvID(r.Context())
 	if !ok {
 		response.Error(w, domain.ErrUnauthorized)
@@ -150,6 +157,13 @@ func (h *SDKHandler) EvaluateFlag(w http.ResponseWriter, r *http.Request) {
 
 // EvaluateBatch evaluates multiple flags
 func (h *SDKHandler) EvaluateBatch(w http.ResponseWriter, r *http.Request) {
+	// Validate SDK key type - only server keys can use batch evaluate
+	keyType, _ := middleware.GetKeyType(r.Context())
+	if keyType != middleware.KeyTypeServer && keyType != middleware.KeyTypeClient {
+		response.ValidationError(w, "Invalid SDK key type for this endpoint")
+		return
+	}
+
 	envID, ok := middleware.GetEnvID(r.Context())
 	if !ok {
 		response.ValidationError(w, "Environment not found in context")

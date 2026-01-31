@@ -7,6 +7,7 @@ import (
 	"github.com/litegate/lite-gate/internal/domain"
 	"github.com/litegate/lite-gate/internal/engine"
 	"github.com/litegate/lite-gate/internal/evaluation"
+	"github.com/litegate/lite-gate/internal/logger"
 	"github.com/litegate/lite-gate/internal/repository"
 )
 
@@ -85,6 +86,19 @@ func (s *EvaluationService) EvaluateAllFlags(
 		eval, err := s.evaluateFlagInternal(ctx, &flags[i], envID, evalCtx)
 		if err != nil {
 			// Log error but continue evaluating other flags
+			logger.ErrorContext(ctx, "Failed to evaluate flag",
+				"flagKey", flags[i].Key,
+				"flagID", flags[i].ID,
+				"envID", envID,
+				"error", err,
+			)
+			// Return default value for failed flag
+			results[flags[i].Key] = &domain.FlagEvaluation{
+				FlagID:  flags[i].ID,
+				FlagKey: flags[i].Key,
+				Value:   flags[i].DefaultValue,
+				Reason:  "error",
+			}
 			continue
 		}
 		results[flags[i].Key] = eval
@@ -197,6 +211,11 @@ func (s *EvaluationService) EvaluateSegmentByID(ctx context.Context, segmentID u
 	for _, rule := range segment.Rules {
 		match, err := s.evaluator.EvaluateCondition(rule.Condition, attributes)
 		if err != nil {
+			logger.ErrorContext(ctx, "Failed to evaluate segment rule",
+				"segmentID", segmentID,
+				"condition", rule.Condition,
+				"error", err,
+			)
 			continue
 		}
 		if match {
@@ -218,6 +237,11 @@ func (s *EvaluationService) EvaluateSegment(ctx context.Context, segmentIDs []uu
 		for _, rule := range segment.Rules {
 			match, err := s.evaluator.EvaluateCondition(rule.Condition, attributes)
 			if err != nil {
+				logger.Error("Failed to evaluate segment rule",
+					"segmentID", segment.ID,
+					"condition", rule.Condition,
+					"error", err,
+				)
 				continue
 			}
 			if match {
