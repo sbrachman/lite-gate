@@ -178,8 +178,17 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 	r.Get("/health/ready", healthHandler.Ready)
 	r.Handle("/metrics", promhttp.Handler())
 
-	// Auth routes (public)
+	// Auth routes (public but rate limited)
 	r.Route("/auth", func(r chi.Router) {
+		// Apply rate limiting to auth endpoints to prevent brute force attacks
+		if cfg.RateLimit.Enabled {
+			if apiRedisRateLimiter != nil {
+				r.Use(middleware.RedisRateLimitMiddleware(apiRedisRateLimiter))
+			} else {
+				r.Use(middleware.RateLimitMiddleware(apiRateLimiter))
+			}
+		}
+
 		// Email/password auth
 		r.Post("/register", authHandler.Register)
 		r.Post("/login", authHandler.Login)

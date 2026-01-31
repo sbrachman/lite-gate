@@ -2,6 +2,7 @@ package auth
 
 import (
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -11,6 +12,7 @@ import (
 var (
 	ErrInvalidToken = errors.New("invalid token")
 	ErrExpiredToken = errors.New("token has expired")
+	ErrRevokedToken = errors.New("token has been revoked")
 )
 
 // Claims represents the JWT claims
@@ -18,6 +20,43 @@ type Claims struct {
 	UserID uuid.UUID `json:"userId"`
 	Email  string    `json:"email"`
 	jwt.RegisteredClaims
+}
+
+// tokenBlacklist tracks revoked tokens until they expire
+type tokenBlacklist struct {
+	mu      sync.RWMutex
+	entries map[string]time.Time // JTI -> expiration time
+}
+
+var blacklist = &tokenBlacklist{
+	entries: make(map[string]time.Time),
+}
+
+// isRevoked checks if a token JTI is in the blacklist
+func (b *tokenBlacklist) isRevoked(jti string) bool {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	_, exists := b.entries[jti]
+	return exists
+}
+
+// revoke adds a token JTI to the blacklist
+func (b *tokenBlacklist) revoke(jti string, expiry time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.entries[jti] = expiry
+}
+
+// cleanup removes expired entries from the blacklist
+func (b *tokenBlacklist) cleanup() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	now := time.Now()
+	for jti, expiry := range b.entries {
+		if now.After(expiry) {
+			delete(b.entries, jti)
+		}
+	}
 }
 
 // JWTManager handles JWT operations
@@ -37,10 +76,13 @@ func NewJWTManager(secret string, expiration time.Duration) *JWTManager {
 // GenerateToken creates a new JWT token for a user
 func (m *JWTManager) GenerateToken(userID uuid.UUID, email string) (string, error) {
 	now := time.Now()
+	jti := uuid.New().String() // Unique token ID for revocation support
+
 	claims := Claims{
 		UserID: userID,
 		Email:  email,
 		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        jti, // Add JTI for revocation tracking
 			ExpiresAt: jwt.NewNumericDate(now.Add(m.expiration)),
 			IssuedAt:  jwt.NewNumericDate(now),
 			NotBefore: jwt.NewNumericDate(now),
@@ -73,5 +115,39 @@ func (m *JWTManager) ValidateToken(tokenString string) (*Claims, error) {
 		return nil, ErrInvalidToken
 	}
 
+	// Check if token has been revoked
+	if claims.ID != "" && blacklist.isRevoked(claims.ID) {
+		return nil, ErrRevokedToken
+	}
+
 	return claims, nil
+}
+
+// RevokeToken adds a token to the blacklist
+func (m *JWTManager) RevokeToken(tokenString string) error {
+	claims, err := m.ValidateToken(tokenString)
+	if err != nil {
+		// If it's already expired, no need to revoke
+		if errors.Is(err, ErrExpiredToken) {
+			return nil
+		}
+		return err
+	}
+
+	if claims.ID != "" && claims.ExpiresAt != nil {
+		blacklist.revoke(claims.ID, claims.ExpiresAt.Time)
+	}
+
+	return nil
+}
+
+// StartBlacklistCleanup starts a goroutine to periodically clean expired entries
+func (m *JWTManager) StartBlacklistCleanup(interval time.Duration) {
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for range ticker.C {
+			blacklist.cleanup()
+		}
+	}()
 }

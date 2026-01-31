@@ -120,7 +120,18 @@ func TestAuthHandler_OIDCCallback(t *testing.T) {
 		h.OIDCCallback(rr, req)
 
 		assert.Equal(t, http.StatusTemporaryRedirect, rr.Code)
-		assert.Contains(t, rr.Header().Get("Location"), "http://localhost:3000?token=")
+		assert.Equal(t, "http://localhost:3000/auth/callback", rr.Header().Get("Location"))
+
+		foundToken := false
+		for _, cookie := range rr.Result().Cookies() {
+			if cookie.Name == "token" {
+				foundToken = true
+				assert.True(t, cookie.HttpOnly)
+				assert.NotEmpty(t, cookie.Value)
+				break
+			}
+		}
+		assert.True(t, foundToken, "should have token cookie")
 	})
 
 	t.Run("Success - New User", func(t *testing.T) {

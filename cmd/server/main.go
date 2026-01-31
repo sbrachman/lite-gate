@@ -139,10 +139,22 @@ func main() {
 
 	// Start server in goroutine
 	go func() {
-		logger.Info("Starting server", "port", cfg.Port, "env", cfg.Env)
-		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			logger.Error("Server error", "error", err)
-			os.Exit(1)
+		if cfg.TLS.Enabled {
+			if cfg.TLS.CertFile == "" || cfg.TLS.KeyFile == "" {
+				logger.Error("TLS enabled but cert or key file not specified")
+				os.Exit(1)
+			}
+			logger.Info("Starting server with TLS", "port", cfg.Port, "env", cfg.Env)
+			if err := server.ListenAndServeTLS(cfg.TLS.CertFile, cfg.TLS.KeyFile); err != nil && err != http.ErrServerClosed {
+				logger.Error("Server error", "error", err)
+				os.Exit(1)
+			}
+		} else {
+			logger.Info("Starting server", "port", cfg.Port, "env", cfg.Env)
+			if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+				logger.Error("Server error", "error", err)
+				os.Exit(1)
+			}
 		}
 	}()
 

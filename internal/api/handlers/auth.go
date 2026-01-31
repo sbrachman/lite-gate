@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/litegate/lite-gate/internal/api/middleware"
@@ -14,6 +15,80 @@ import (
 	"github.com/litegate/lite-gate/internal/logger"
 	"github.com/litegate/lite-gate/internal/repository"
 )
+
+// Account lockout configuration
+const (
+	maxLoginAttempts      = 5               // Lock after 5 failed attempts
+	lockoutDuration       = 15 * time.Minute // Lock for 15 minutes
+	attemptWindowDuration = 15 * time.Minute // Failed attempts expire after 15 minutes
+)
+
+// loginAttemptTracker tracks failed login attempts per email
+type loginAttemptTracker struct {
+	mu       sync.RWMutex
+	attempts map[string]*loginAttempt
+}
+
+type loginAttempt struct {
+	count     int
+	firstFail time.Time
+	lockedAt  time.Time
+}
+
+var failedLogins = &loginAttemptTracker{
+	attempts: make(map[string]*loginAttempt),
+}
+
+// isLocked checks if an email is locked out
+func (t *loginAttemptTracker) isLocked(email string) bool {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+
+	attempt, ok := t.attempts[email]
+	if !ok {
+		return false
+	}
+
+	// If locked and lockout hasn't expired
+	if !attempt.lockedAt.IsZero() && time.Since(attempt.lockedAt) < lockoutDuration {
+		return true
+	}
+
+	return false
+}
+
+// recordFailure records a failed login attempt
+func (t *loginAttemptTracker) recordFailure(email string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	now := time.Now()
+	attempt, ok := t.attempts[email]
+
+	if !ok || time.Since(attempt.firstFail) > attemptWindowDuration {
+		// Reset if no record or window expired
+		t.attempts[email] = &loginAttempt{
+			count:     1,
+			firstFail: now,
+		}
+		return false
+	}
+
+	attempt.count++
+	if attempt.count >= maxLoginAttempts {
+		attempt.lockedAt = now
+		return true // Account is now locked
+	}
+
+	return false
+}
+
+// clearFailures clears failed attempts on successful login
+func (t *loginAttemptTracker) clearFailures(email string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.attempts, email)
+}
 
 type AuthHandler struct {
 	googleProvider *auth.GoogleProvider
@@ -196,7 +271,7 @@ func (h *AuthHandler) handleCallback(w http.ResponseWriter, r *http.Request, pro
 		return
 	}
 
-	// Set cookie and redirect to frontend
+	// Set secure HttpOnly cookie - token is NOT exposed in URL
 	http.SetCookie(w, &http.Cookie{
 		Name:     "token",
 		Value:    jwtToken,
@@ -204,14 +279,33 @@ func (h *AuthHandler) handleCallback(w http.ResponseWriter, r *http.Request, pro
 		MaxAge:   86400 * 7, // 7 days
 		HttpOnly: true,
 		Secure:   h.isProduction,
-		SameSite: http.SameSiteStrictMode,
+		SameSite: http.SameSiteLaxMode, // Lax mode needed for OAuth redirect to work
 	})
 
-	// Redirect to frontend with token
-	http.Redirect(w, r, h.frontendURL+"?token="+jwtToken, http.StatusTemporaryRedirect)
+	// Redirect to frontend - token is in cookie, not URL (prevents token leakage in logs/referrer)
+	http.Redirect(w, r, h.frontendURL+"/auth/callback", http.StatusTemporaryRedirect)
 }
 
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	// Try to get and revoke the token
+	if cookie, err := r.Cookie("token"); err == nil && cookie.Value != "" {
+		if err := h.jwtManager.RevokeToken(cookie.Value); err != nil {
+			// Log but don't fail - token might be already expired
+			logger.WarnContext(r.Context(), "Failed to revoke token on logout", "error", err)
+		}
+	}
+
+	// Also check Authorization header
+	if authHeader := r.Header.Get("Authorization"); authHeader != "" {
+		if strings.HasPrefix(authHeader, "Bearer ") {
+			token := strings.TrimPrefix(authHeader, "Bearer ")
+			if err := h.jwtManager.RevokeToken(token); err != nil {
+				logger.WarnContext(r.Context(), "Failed to revoke token on logout", "error", err)
+			}
+		}
+	}
+
+	// Clear the cookie
 	http.SetCookie(w, &http.Cookie{
 		Name:     "token",
 		Value:    "",
@@ -388,10 +482,22 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Check if account is locked due to too many failed attempts
+	if failedLogins.isLocked(input.Email) {
+		logger.WarnContext(r.Context(), "Login attempt on locked account", "email", input.Email)
+		response.JSON(w, http.StatusTooManyRequests, map[string]string{
+			"error":   "account_locked",
+			"message": "Account temporarily locked due to too many failed login attempts. Please try again later.",
+		})
+		return
+	}
+
 	// Get user with password
 	user, err := h.userRepo.GetByEmailWithPassword(r.Context(), input.Email)
 	if err != nil {
 		if err == domain.ErrNotFound {
+			// Record failed attempt even for non-existent users (timing attack prevention)
+			failedLogins.recordFailure(input.Email)
 			response.Error(w, domain.ErrInvalidCredentials)
 			return
 		}
@@ -401,15 +507,23 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	// Check if user has password (might be OAuth-only)
 	if user.PasswordHash == nil {
+		failedLogins.recordFailure(input.Email)
 		response.Error(w, domain.ErrInvalidCredentials)
 		return
 	}
 
 	// Verify password
 	if !auth.CheckPassword(input.Password, *user.PasswordHash) {
+		locked := failedLogins.recordFailure(input.Email)
+		if locked {
+			logger.WarnContext(r.Context(), "Account locked after failed attempts", "email", input.Email)
+		}
 		response.Error(w, domain.ErrInvalidCredentials)
 		return
 	}
+
+	// Clear failed attempts on successful login
+	failedLogins.clearFailures(input.Email)
 
 	// Update last login
 	h.userRepo.UpdateLastLogin(r.Context(), user.ID)
