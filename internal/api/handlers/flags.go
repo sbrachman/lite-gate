@@ -210,8 +210,6 @@ func (h *FlagHandler) Restore(w http.ResponseWriter, r *http.Request) {
 		h.auditService.LogFlagRestore(r.Context(), userID, flag)
 	}
 
-	h.webhookService.TriggerEvent(r.Context(), flag.ProjectID, domain.WebhookEventFlagCreated, flag) // Restoring effectively re-creates it in the active list, or we could define a Restored event. Using Created for now or Updated? Let's use Updated or Created. 'Updated' fits better if ID same. But 'Restored' logic usually implies 'Created' if we treat Soft Delete as gone. Let's stick to 'Updated' as it's safe, OR 'Created'. Actually, sticking to 'FlagUpdated' is probably safest if consumers expect 'Created' to be new. Let's use FlagUpdated.
-	// Wait, the plan didn't specify Restore. I'll use FlagUpdated.
 	h.webhookService.TriggerEvent(r.Context(), flag.ProjectID, domain.WebhookEventFlagUpdated, flag)
 
 	response.JSON(w, http.StatusOK, flag)
