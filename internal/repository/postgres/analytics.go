@@ -62,8 +62,19 @@ func (r *AnalyticsRepository) GetFlagStats(ctx context.Context, flagID, envID uu
 	if err != nil {
 		return nil, err
 	}
-	json.Unmarshal(varJSON, &stats.VariationCounts)
-	json.Unmarshal(reasonJSON, &stats.ReasonCounts)
+
+	if varJSON != nil {
+		json.Unmarshal(varJSON, &stats.VariationCounts)
+	}
+	if reasonJSON != nil {
+		json.Unmarshal(reasonJSON, &stats.ReasonCounts)
+	}
+	if stats.VariationCounts == nil {
+		stats.VariationCounts = make(map[string]int64)
+	}
+	if stats.ReasonCounts == nil {
+		stats.ReasonCounts = make(map[string]int64)
+	}
 	return &stats, nil
 }
 
@@ -136,6 +147,10 @@ func (r *AnalyticsRepository) GetProjectSummary(ctx context.Context, projectID u
 	}
 	defer tsRows.Close()
 
+	if summary.EvaluationsOverTime == nil {
+		summary.EvaluationsOverTime = make([]domain.TimeSeriesPoint, 0)
+	}
+
 	for tsRows.Next() {
 		var p domain.TimeSeriesPoint
 		if err := tsRows.Scan(&p.Timestamp, &p.Value); err != nil {
@@ -203,7 +218,7 @@ func (r *AnalyticsRepository) GetTopFlags(ctx context.Context, projectID uuid.UU
 	}
 	defer rows.Close()
 
-	var flags []domain.FlagUsage
+	flags := make([]domain.FlagUsage, 0)
 	for rows.Next() {
 		var f domain.FlagUsage
 		var varJSON []byte
@@ -212,6 +227,9 @@ func (r *AnalyticsRepository) GetTopFlags(ctx context.Context, projectID uuid.UU
 		}
 		if varJSON != nil {
 			json.Unmarshal(varJSON, &f.VariationCounts)
+		}
+		if f.VariationCounts == nil {
+			f.VariationCounts = make(map[string]int64)
 		}
 		flags = append(flags, f)
 	}

@@ -109,6 +109,10 @@ func (s *AnalyticsService) GetEvaluationTimeSeries(ctx context.Context, flagID, 
 	return s.repo.GetEvaluationTimeSeries(ctx, flagID, envID, startTime, endTime, granularity)
 }
 
+func (s *AnalyticsService) GetTopFlags(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time, limit int) ([]domain.FlagUsage, error) {
+	return s.repo.GetTopFlags(ctx, projectID, envID, startTime, endTime, limit)
+}
+
 // CleanupOldData deletes summaries older than the retention period.
 // It first aggregates hourly data older than 7 days into daily summaries,
 // then deletes summaries older than the retention period.
