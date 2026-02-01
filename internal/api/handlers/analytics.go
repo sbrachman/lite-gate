@@ -174,3 +174,25 @@ func parseGranularity(r *http.Request) domain.PeriodType {
 		return domain.PeriodHour
 	}
 }
+
+// GetTopFlags returns the top flags by evaluation count.
+// GET /api/v1/projects/{projectId}/analytics/top-flags
+func (h *AnalyticsHandler) GetTopFlags(w http.ResponseWriter, r *http.Request) {
+	projectID, err := uuid.Parse(chi.URLParam(r, "projectId"))
+	if err != nil {
+		response.ValidationError(w, "Invalid project ID")
+		return
+	}
+
+	startTime, endTime := parseTimeRange(r)
+	envID := parseOptionalEnvID(r)
+	limit := parseLimit(r, 10)
+
+	topFlags, err := h.analyticsService.GetTopFlags(r.Context(), projectID, envID, startTime, endTime, limit)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusOK, topFlags)
+}
