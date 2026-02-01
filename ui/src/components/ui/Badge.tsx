@@ -7,23 +7,32 @@ function cn(...inputs: ClassValue[]) {
 }
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
-    variant?: 'default' | 'success' | 'warning' | 'error' | 'neutral';
+    variant?: 'default' | 'success' | 'warning' | 'error' | 'neutral' | 'blue' | 'purple';
+    size?: 'sm' | 'md';
 }
 
-export function Badge({ className, variant = 'default', ...props }: BadgeProps) {
+export function Badge({ className, variant = 'default', size = 'md', ...props }: BadgeProps) {
     const variants = {
-        default: 'bg-primary-50 text-primary-700 ring-primary-700/10',
-        success: 'bg-green-50 text-green-700 ring-green-600/20',
-        warning: 'bg-yellow-50 text-yellow-800 ring-yellow-600/20',
-        error: 'bg-red-50 text-red-700 ring-red-600/10',
-        neutral: 'bg-gray-50 text-gray-600 ring-gray-500/10',
+        default: 'bg-accent-blue/10 text-accent-blue border-accent-blue/20',
+        success: 'bg-accent-green/10 text-accent-green border-accent-green/20',
+        warning: 'bg-accent-amber/10 text-accent-amber border-accent-amber/20',
+        error: 'bg-accent-red/10 text-accent-red border-accent-red/20',
+        neutral: 'bg-dark-bg-tertiary text-dark-text-secondary border-dark-border-subtle',
+        blue: 'bg-accent-blue/10 text-accent-blue border-accent-blue/20',
+        purple: 'bg-accent-purple/10 text-accent-purple border-accent-purple/20',
+    };
+
+    const sizes = {
+        sm: 'px-1.5 py-0.5 text-xxs',
+        md: 'px-2 py-0.5 text-xs',
     };
 
     return (
         <span
             className={cn(
-                "inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset",
+                'inline-flex items-center font-medium rounded border',
                 variants[variant],
+                sizes[size],
                 className
             )}
             {...props}

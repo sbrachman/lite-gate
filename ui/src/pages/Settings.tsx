@@ -205,7 +205,7 @@ export default function Settings() {
                     <h3 className="text-lg font-bold text-gray-900">{currentProject.name} Details</h3>
                     <p className="text-sm text-gray-500">Project identifier: <code className="text-primary-600 font-bold">{currentProject.key}</code></p>
                   </div>
-                  <Button variant="outline" size="sm">Edit Project</Button>
+                  <Button variant="secondary" size="sm">Edit Project</Button>
                 </div>
               </Card>
 
