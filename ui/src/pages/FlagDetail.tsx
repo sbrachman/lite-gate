@@ -274,7 +274,8 @@ export default function FlagDetail() {
             segmentIds: updatedRule.segmentIds,
           });
         } else if (change.type === 'reordered' && change.entityId === 'rules-order') {
-          const newOrder = change.newValue as string[];
+          const newOrderItems = change.newValue as Array<{ id: string; name: string }>;
+          const newOrder = newOrderItems.map(item => item.id);
           await rules.reorder(flag.id, selectedEnv, newOrder);
         } else if (change.type === 'added' && change.entityType === 'rule') {
           // New rules should have been created via the modal already
@@ -319,9 +320,9 @@ export default function FlagDetail() {
       });
     } else if (change.type === 'reordered') {
       // Revert to original order
-      const originalOrder = change.originalValue as string[];
+      const originalOrderItems = change.originalValue as Array<{ id: string; name: string }>;
       const rulesMap = new Map((flag.rules || []).map(r => [r.id, r]));
-      const reorderedRules = originalOrder.map(id => rulesMap.get(id)).filter(Boolean) as Rule[];
+      const reorderedRules = originalOrderItems.map(item => rulesMap.get(item.id)).filter(Boolean) as Rule[];
       setFlag({ ...flag, rules: reorderedRules });
     }
   };
