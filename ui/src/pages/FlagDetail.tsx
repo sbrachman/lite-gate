@@ -118,14 +118,14 @@ export default function FlagDetail() {
     if (!flag) return;
     setFlag({ ...flag, rules: newRules });
 
-    // Track reorder as a pending change
+    // Track reorder as a pending change - store full rules for better diff display
     addChange({
       type: 'reordered',
       entityType: 'rule',
       entityId: 'rules-order',
       entityName: 'Targeting Rules Order',
-      originalValue: originalRules.map(r => r.id),
-      newValue: newRules.map(r => r.id),
+      originalValue: originalRules.map(r => ({ id: r.id, name: r.name || r.condition?.slice(0, 30) || 'Rule' })),
+      newValue: newRules.map(r => ({ id: r.id, name: r.name || r.condition?.slice(0, 30) || 'Rule' })),
     });
   };
 
