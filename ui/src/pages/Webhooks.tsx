@@ -6,6 +6,7 @@ import type { Webhook, WebhookDelivery, WebhookEventType } from '../types';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
 import { Toggle } from '../components/ui/Toggle';
 import { clsx } from 'clsx';
 import { useProject } from '../contexts/ProjectContext';
@@ -39,7 +40,6 @@ export default function Webhooks() {
   const [selectedWebhook, setSelectedWebhook] = useState<Webhook | null>(null);
   const [deliveries, setDeliveries] = useState<WebhookDelivery[]>([]);
 
-  // Load webhooks when project changes
   useEffect(() => {
     if (!selectedProject) {
       setWebhookList([]);
@@ -62,7 +62,6 @@ export default function Webhooks() {
     loadWebhooks();
   }, [selectedProject]);
 
-  // Load deliveries when webhook is selected
   useEffect(() => {
     if (!selectedWebhook) {
       setDeliveries([]);
@@ -107,7 +106,7 @@ export default function Webhooks() {
   if (projectLoading || loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent-blue" />
       </div>
     );
   }
@@ -117,8 +116,8 @@ export default function Webhooks() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Webhooks</h1>
-          <p className="mt-1 text-gray-500">
+          <h1 className="text-2xl font-bold text-dark-text-primary font-mono">Webhooks</h1>
+          <p className="mt-1 text-sm text-dark-text-secondary">
             Receive HTTP notifications when events occur in your project.
           </p>
         </div>
@@ -139,16 +138,16 @@ export default function Webhooks() {
         {/* Webhook List */}
         <div className="lg:col-span-2">
           <Card>
-            <div className="px-6 py-4 border-b border-gray-100">
-              <h2 className="text-lg font-semibold text-gray-900">Configured Webhooks</h2>
+            <div className="px-5 py-4 border-b border-dark-border-subtle">
+              <h2 className="text-sm font-medium text-dark-text-primary">Configured Webhooks</h2>
             </div>
-            <div className="divide-y divide-gray-100">
+            <div className="divide-y divide-dark-border-subtle">
               {loading ? (
                 <div className="p-6 text-center">
-                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600 mx-auto" />
+                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-accent-blue mx-auto" />
                 </div>
               ) : webhookList.length === 0 ? (
-                <div className="p-6 text-center text-gray-500">
+                <div className="p-6 text-center text-dark-text-muted">
                   No webhooks configured for this project.
                 </div>
               ) : (
@@ -156,23 +155,23 @@ export default function Webhooks() {
                   <div
                     key={webhook.id}
                     className={clsx(
-                      'p-4 cursor-pointer hover:bg-gray-50 transition-colors',
-                      selectedWebhook?.id === webhook.id && 'bg-primary-50'
+                      'p-4 cursor-pointer transition-colors',
+                      selectedWebhook?.id === webhook.id ? 'bg-accent-blue/10' : 'hover:bg-dark-bg-tertiary'
                     )}
                     onClick={() => setSelectedWebhook(webhook)}
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-gray-900">{webhook.name}</span>
-                          <Badge variant={webhook.enabled ? 'success' : 'neutral'}>
+                          <span className="font-medium text-dark-text-primary">{webhook.name}</span>
+                          <Badge variant={webhook.enabled ? 'success' : 'neutral'} size="sm">
                             {webhook.enabled ? 'Active' : 'Disabled'}
                           </Badge>
                         </div>
-                        <p className="mt-1 text-sm text-gray-500 truncate">{webhook.url}</p>
+                        <p className="mt-1 text-sm text-dark-text-muted truncate font-mono">{webhook.url}</p>
                         <div className="mt-2 flex flex-wrap gap-1">
                           {webhook.events.map((event) => (
-                            <Badge key={event} variant="default" className="text-xs">
+                            <Badge key={event} variant="neutral" size="sm">
                               {EVENT_LABELS[event] || event}
                             </Badge>
                           ))}
@@ -182,6 +181,7 @@ export default function Webhooks() {
                         <Toggle
                           checked={webhook.enabled}
                           onChange={() => handleToggleEnabled(webhook)}
+                          size="sm"
                         />
                         <Button
                           variant="ghost"
@@ -197,7 +197,7 @@ export default function Webhooks() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-red-600 hover:bg-red-50"
+                          className="text-accent-red hover:bg-accent-red/10"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleDelete(webhook);
@@ -217,16 +217,16 @@ export default function Webhooks() {
         {/* Delivery History */}
         <div className="lg:col-span-1">
           <Card>
-            <div className="px-6 py-4 border-b border-gray-100">
-              <h2 className="text-lg font-semibold text-gray-900">Recent Deliveries</h2>
+            <div className="px-5 py-4 border-b border-dark-border-subtle">
+              <h2 className="text-sm font-medium text-dark-text-primary">Recent Deliveries</h2>
             </div>
             <div className="p-4 max-h-[500px] overflow-y-auto">
               {!selectedWebhook ? (
-                <p className="text-sm text-gray-500 text-center py-4">
+                <p className="text-sm text-dark-text-muted text-center py-4">
                   Select a webhook to view delivery history.
                 </p>
               ) : deliveries.length === 0 ? (
-                <p className="text-sm text-gray-500 text-center py-4">
+                <p className="text-sm text-dark-text-muted text-center py-4">
                   No deliveries yet.
                 </p>
               ) : (
@@ -234,21 +234,21 @@ export default function Webhooks() {
                   {deliveries.map((delivery) => (
                     <div
                       key={delivery.id}
-                      className="p-3 bg-gray-50 rounded-lg border border-gray-100"
+                      className="p-3 bg-dark-bg-tertiary rounded-md border border-dark-border-subtle"
                     >
                       <div className="flex items-center justify-between">
-                        <Badge variant="default" className="text-xs">
+                        <Badge variant="neutral" size="sm">
                           {EVENT_LABELS[delivery.eventType] || delivery.eventType}
                         </Badge>
                         {delivery.success ? (
-                          <CheckCircleIcon className="h-5 w-5 text-green-500" />
+                          <CheckCircleIcon className="h-5 w-5 text-accent-green" />
                         ) : (
-                          <XCircleIcon className="h-5 w-5 text-red-500" />
+                          <XCircleIcon className="h-5 w-5 text-accent-red" />
                         )}
                       </div>
-                      <div className="mt-2 text-xs text-gray-500">
-                        <p>Status: {delivery.responseStatus || 'N/A'}</p>
-                        <p>Attempts: {delivery.attempts}</p>
+                      <div className="mt-2 text-xs text-dark-text-muted space-y-0.5">
+                        <p>Status: <span className="text-dark-text-secondary">{delivery.responseStatus || 'N/A'}</span></p>
+                        <p>Attempts: <span className="text-dark-text-secondary">{delivery.attempts}</span></p>
                         <p>{new Date(delivery.createdAt).toLocaleString()}</p>
                       </div>
                     </div>
@@ -348,60 +348,40 @@ function WebhookModal({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       <div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75" onClick={onClose} />
-        <div className="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm" onClick={onClose} />
+        <div className="relative transform overflow-hidden rounded-md bg-dark-bg-secondary border border-dark-border-subtle text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
           <form onSubmit={handleSubmit}>
-            <div className="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
-              <h3 className="text-lg font-semibold leading-6 text-gray-900 mb-4">
+            <div className="px-6 py-5">
+              <h3 className="text-lg font-bold text-dark-text-primary mb-6 font-mono">
                 {webhook ? 'Edit Webhook' : 'Add Webhook'}
               </h3>
               <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Name
-                  </label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., Slack Notifications"
-                    required
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                  />
-                </div>
+                <Input
+                  label="Name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g., Slack Notifications"
+                  required
+                />
+                <Input
+                  label="URL"
+                  type="url"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="https://example.com/webhook"
+                  required
+                />
+                <Input
+                  label="Secret (optional)"
+                  type="password"
+                  value={secret}
+                  onChange={(e) => setSecret(e.target.value)}
+                  placeholder={webhook ? '••••••••' : 'Enter a secret for HMAC verification'}
+                  helperText="Used to sign webhook payloads with HMAC-SHA256."
+                />
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    URL
-                  </label>
-                  <input
-                    type="url"
-                    value={url}
-                    onChange={(e) => setUrl(e.target.value)}
-                    placeholder="https://example.com/webhook"
-                    required
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Secret (optional)
-                  </label>
-                  <input
-                    type="password"
-                    value={secret}
-                    onChange={(e) => setSecret(e.target.value)}
-                    placeholder={webhook ? '********' : 'Enter a secret for HMAC verification'}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                  />
-                  <p className="mt-1 text-xs text-gray-500">
-                    Used to sign webhook payloads with HMAC-SHA256.
-                  </p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-dark-text-secondary">
                     Events
                   </label>
                   <div className="grid grid-cols-2 gap-2">
@@ -409,10 +389,10 @@ function WebhookModal({
                       <label
                         key={event}
                         className={clsx(
-                          'flex items-center p-2 rounded border cursor-pointer transition-colors',
+                          'flex items-center p-2 rounded-md border cursor-pointer transition-colors',
                           events.includes(event)
-                            ? 'border-primary-500 bg-primary-50'
-                            : 'border-gray-200 hover:border-gray-300'
+                            ? 'border-accent-blue/50 bg-accent-blue/10'
+                            : 'border-dark-border-subtle hover:border-dark-border-medium'
                         )}
                       >
                         <input
@@ -421,27 +401,22 @@ function WebhookModal({
                           onChange={() => toggleEvent(event)}
                           className="sr-only"
                         />
-                        <span className="text-sm">{EVENT_LABELS[event]}</span>
+                        <span className="text-sm text-dark-text-primary">{EVENT_LABELS[event]}</span>
                       </label>
                     ))}
                   </div>
                 </div>
               </div>
             </div>
-            <div className="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+            <div className="bg-dark-bg-primary px-6 py-4 flex flex-row-reverse gap-3 border-t border-dark-border-subtle">
               <Button
                 type="submit"
                 disabled={loading || !name.trim() || !url.trim() || events.length === 0}
-                className="w-full sm:ml-3 sm:w-auto"
+                isLoading={loading}
               >
-                {loading ? 'Saving...' : webhook ? 'Update' : 'Create'}
+                {webhook ? 'Update' : 'Create'}
               </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={onClose}
-                className="mt-3 w-full sm:mt-0 sm:w-auto"
-              >
+              <Button type="button" variant="secondary" onClick={onClose}>
                 Cancel
               </Button>
             </div>

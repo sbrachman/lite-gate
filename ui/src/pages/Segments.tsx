@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PlusIcon, UsersIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { PlusIcon, UsersIcon, TrashIcon, BeakerIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import { segments } from '../services/api';
 import type { Segment } from '../types';
@@ -9,7 +9,6 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import ConditionBuilder from '../components/ConditionBuilder';
 import EvaluationModal from '../components/EvaluationModal';
-import { BeakerIcon } from '@heroicons/react/24/outline';
 import { useProject } from '../contexts/ProjectContext';
 
 
@@ -57,7 +56,7 @@ export default function Segments() {
   if (projectLoading || loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent-blue" />
       </div>
     );
   }
@@ -66,14 +65,14 @@ export default function Segments() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">Segments</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="text-2xl font-bold tracking-tight text-dark-text-primary font-mono">Segments</h1>
+          <p className="mt-1 text-sm text-dark-text-secondary">
             Define reusable user groups for detailed targeting rules.
           </p>
         </div>
         <div className="flex items-center gap-3">
           <Button onClick={() => setShowModal(true)}>
-            <PlusIcon className="-ml-1 mr-2 h-5 w-5" />
+            <PlusIcon className="-ml-1 mr-2 h-4 w-4" />
             New Segment
           </Button>
         </div>
@@ -82,14 +81,16 @@ export default function Segments() {
       {segmentList.length === 0 ? (
         <Card className="py-16 p-6">
           <div className="text-center">
-            <UsersIcon className="mx-auto h-12 w-12 text-gray-300" />
-            <h3 className="mt-2 text-sm font-semibold text-gray-900">No segments found</h3>
-            <p className="mt-1 text-sm text-gray-500">
+            <div className="mx-auto h-12 w-12 rounded-full bg-dark-bg-tertiary flex items-center justify-center mb-4">
+              <UsersIcon className="h-6 w-6 text-dark-text-muted" />
+            </div>
+            <h3 className="text-sm font-medium text-dark-text-primary">No segments found</h3>
+            <p className="mt-1 text-sm text-dark-text-muted">
               Create segments to target specific user groups based on their attributes.
             </p>
             <div className="mt-6">
               <Button onClick={() => setShowModal(true)} variant="secondary">
-                <PlusIcon className="-ml-1 mr-2 h-5 w-5" />
+                <PlusIcon className="-ml-1 mr-2 h-4 w-4" />
                 New Segment
               </Button>
             </div>
@@ -97,29 +98,29 @@ export default function Segments() {
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          <ul className="divide-y divide-gray-100">
+          <ul className="divide-y divide-dark-border-subtle">
             {segmentList.map((segment) => (
-              <li key={segment.id} className="group hover:bg-gray-50/50 transition-colors">
-                <div className="px-6 py-5">
+              <li key={segment.id} className="group hover:bg-dark-bg-tertiary transition-colors">
+                <div className="px-5 py-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <div className="flex items-center gap-3">
-                        <p className="text-sm font-semibold text-gray-900 group-hover:text-primary-600 transition-colors">
+                        <p className="text-sm font-medium text-dark-text-primary group-hover:text-accent-blue transition-colors">
                           {segment.name}
                         </p>
-                        <Badge variant="neutral" className="text-[10px] font-mono font-bold tracking-wider uppercase">
+                        <Badge variant="neutral" size="sm" className="font-mono">
                           {segment.key}
                         </Badge>
                       </div>
                       {segment.description && (
-                        <p className="mt-1 text-sm text-gray-500">{segment.description}</p>
+                        <p className="mt-1 text-sm text-dark-text-muted">{segment.description}</p>
                       )}
                     </div>
                     <div className="flex items-center gap-3">
-                      <div className="text-xs font-semibold text-gray-400 bg-gray-100 px-2 py-1 rounded-md">
+                      <Badge variant="neutral" size="sm">
                         {(segment.rules || []).length} rule{(segment.rules || []).length !== 1 ? 's' : ''}
-                      </div>
-                      <div className="flex items-center gap-2">
+                      </Badge>
+                      <div className="flex items-center gap-1">
                         <Button
                           variant="ghost"
                           size="sm"
@@ -128,7 +129,7 @@ export default function Segments() {
                             setShowTestModal(true);
                           }}
                         >
-                          <BeakerIcon className="h-4 w-4 mr-1 text-primary-600" />
+                          <BeakerIcon className="h-4 w-4 mr-1 text-accent-purple" />
                           Test
                         </Button>
                         <Button
@@ -144,7 +145,7 @@ export default function Segments() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                          className="text-accent-red hover:bg-accent-red/10"
                           onClick={() => handleDelete(segment)}
                         >
                           <TrashIcon className="h-4 w-4" />
@@ -153,11 +154,11 @@ export default function Segments() {
                     </div>
                   </div>
                   {segment.rules && segment.rules.length > 0 && (
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    <div className="mt-3 flex flex-wrap gap-2">
                       {segment.rules.map((rule) => (
                         <code
                           key={rule.id}
-                          className="text-xs bg-primary-50 text-primary-700 px-2.5 py-1 rounded border border-primary-100 font-mono shadow-sm"
+                          className="text-xs bg-accent-purple/10 text-accent-purple px-2.5 py-1 rounded border border-accent-purple/20 font-mono"
                         >
                           {rule.condition}
                         </code>
@@ -235,8 +236,6 @@ function SegmentModal({
 
     try {
       let savedSegment: Segment;
-      // We use any here because the API client might expect full SegmentRule objects 
-      // but the backend only needs the condition for creation/update inputs.
       const data: any = {
         name,
         key: key || name.toLowerCase().replace(/\s+/g, '-'),
@@ -260,14 +259,14 @@ function SegmentModal({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       <div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75" onClick={onClose} />
-        <div className="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-xl">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm" onClick={onClose} />
+        <div className="relative transform overflow-hidden rounded-md bg-dark-bg-secondary border border-dark-border-subtle text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-xl">
           <form onSubmit={handleSubmit}>
-            <div className="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
-              <h3 className="text-lg font-bold leading-6 text-gray-900 mb-6">
+            <div className="px-6 py-5">
+              <h3 className="text-lg font-bold text-dark-text-primary mb-6 font-mono">
                 {segment ? 'Edit Segment' : 'Create Segment'}
               </h3>
-              <div className="space-y-5">
+              <div className="space-y-4">
                 <Input
                   label="Name"
                   value={name}
@@ -279,52 +278,44 @@ function SegmentModal({
                   label="Key"
                   value={key}
                   onChange={(e) => setKey(e.target.value)}
-                  placeholder={name.toLowerCase().replace(/\s+/g, '-')}
-                  disabled={!!segment} // Keys should usually be immutable
+                  placeholder={name.toLowerCase().replace(/\s+/g, '-') || 'auto-generated-from-name'}
+                  helperText="URL-safe identifier. Auto-generated from name if empty."
+                  disabled={!!segment}
                 />
-                <div className="space-y-1">
-                  <label className="block text-sm font-semibold text-gray-700">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-dark-text-secondary">
                     Description
                   </label>
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     rows={2}
-                    className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                    className="block w-full rounded-md border border-dark-border-subtle bg-dark-bg-tertiary px-3 py-2 text-sm text-dark-text-primary placeholder:text-dark-text-muted focus:outline-none focus:border-dark-border-focus focus:ring-1 focus:ring-dark-border-focus"
                     placeholder="Describe the purpose of this segment..."
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <label className="block text-sm font-semibold text-gray-700">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-dark-text-secondary">
                     Targeting Conditions
                   </label>
                   <ConditionBuilder
                     onChange={(cel) => setCondition(cel)}
                   />
                   {condition && (
-                    <div className="mt-2 p-2 bg-gray-50 rounded border border-gray-100">
-                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-tight mb-1">Generated Expression</p>
-                      <code className="text-xs text-primary-700 font-mono break-all">{condition}</code>
+                    <div className="mt-2 p-3 bg-dark-bg-tertiary rounded-md border border-dark-border-subtle">
+                      <p className="text-[10px] font-medium text-dark-text-muted uppercase tracking-wider mb-1">Generated Expression</p>
+                      <code className="text-xs text-accent-blue font-mono break-all">{condition}</code>
                     </div>
                   )}
                 </div>
               </div>
             </div>
-            <div className="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
-              <Button
-                type="submit"
-                isLoading={loading}
-                className="w-full sm:ml-3 sm:w-auto"
-              >
+            <div className="bg-dark-bg-primary px-6 py-4 flex flex-row-reverse gap-3 border-t border-dark-border-subtle">
+              <Button type="submit" isLoading={loading}>
                 {segment ? 'Save Changes' : 'Create Segment'}
               </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={onClose}
-                className="mt-3 w-full sm:mt-0 sm:w-auto"
-              >
+              <Button type="button" variant="secondary" onClick={onClose}>
                 Cancel
               </Button>
             </div>

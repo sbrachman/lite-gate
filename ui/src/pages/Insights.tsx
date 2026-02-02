@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useProject } from '../contexts/ProjectContext';
 import { analytics } from '../services/api';
 import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
 import {
     ArrowPathIcon,
     ChartBarIcon,
@@ -30,11 +31,11 @@ const PERIOD_CONFIG: Record<TimePeriod, PeriodConfig> = {
 };
 
 const VARIATION_COLORS = [
-    'bg-emerald-500',
-    'bg-rose-500',
-    'bg-blue-500',
-    'bg-amber-500',
-    'bg-purple-500',
+    'bg-accent-green',
+    'bg-accent-red',
+    'bg-accent-blue',
+    'bg-accent-amber',
+    'bg-accent-purple',
     'bg-cyan-500',
 ];
 
@@ -64,24 +65,25 @@ function formatVariationValue(value: unknown): string {
     return JSON.stringify(value).slice(0, 20);
 }
 
-function StatCard({ icon: Icon, label, value, subtext }: {
+function StatCard({ icon: Icon, label, value, subtext, color }: {
     icon: React.ElementType;
     label: string;
     value: string | number;
     subtext?: string;
+    color?: string;
 }) {
     return (
         <Card className="p-4">
             <div className="flex items-center gap-3">
-                <div className="p-2 bg-primary-50 rounded-lg">
-                    <Icon className="h-5 w-5 text-primary-600" />
+                <div className={clsx("p-2 rounded-md", color || "bg-accent-blue/10")}>
+                    <Icon className={clsx("h-5 w-5", color ? color.replace('/10', '') : "text-accent-blue")} />
                 </div>
                 <div>
-                    <p className="text-sm text-gray-500">{label}</p>
-                    <p className="text-2xl font-semibold text-gray-900">
+                    <p className="text-xs text-dark-text-muted uppercase tracking-wider">{label}</p>
+                    <p className="text-2xl font-bold text-dark-text-primary font-mono">
                         {typeof value === 'number' ? formatNumber(value) : value}
                     </p>
-                    {subtext && <p className="text-xs text-gray-400">{subtext}</p>}
+                    {subtext && <p className="text-xs text-dark-text-muted">{subtext}</p>}
                 </div>
             </div>
         </Card>
@@ -92,12 +94,12 @@ function VariationBar({ counts, total }: { counts: Record<string, number>; total
     const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
 
     if (entries.length === 0 || total === 0) {
-        return <div className="h-2 bg-gray-100 rounded-full" />;
+        return <div className="h-2 bg-dark-bg-tertiary rounded-full" />;
     }
 
     return (
         <div className="space-y-1">
-            <div className="flex h-2 rounded-full overflow-hidden bg-gray-100">
+            <div className="flex h-2 rounded-full overflow-hidden bg-dark-bg-tertiary">
                 {entries.map(([value, count], i) => (
                     <div
                         key={value}
@@ -111,8 +113,8 @@ function VariationBar({ counts, total }: { counts: Record<string, number>; total
                 {entries.map(([value, count], i) => (
                     <div key={value} className="flex items-center gap-1.5 text-xs">
                         <div className={clsx('w-2 h-2 rounded-full', VARIATION_COLORS[i % VARIATION_COLORS.length])} />
-                        <span className="text-gray-600">
-                            {formatVariationValue(value)}: <span className="font-medium">{formatPercent(count, total)}</span>
+                        <span className="text-dark-text-muted">
+                            {formatVariationValue(value)}: <span className="font-medium text-dark-text-secondary">{formatPercent(count, total)}</span>
                         </span>
                     </div>
                 ))}
@@ -130,25 +132,25 @@ function FlagRow({ flag, onClick, isSelected }: {
         <div
             onClick={onClick}
             className={clsx(
-                'p-4 border-b border-gray-100 cursor-pointer transition-colors',
-                isSelected ? 'bg-primary-50' : 'hover:bg-gray-50'
+                'p-4 border-b border-dark-border-subtle cursor-pointer transition-colors',
+                isSelected ? 'bg-accent-blue/10' : 'hover:bg-dark-bg-tertiary'
             )}
         >
             <div className="flex items-center justify-between mb-2">
                 <div>
-                    <h4 className="font-medium text-gray-900">{flag.flagName}</h4>
-                    <p className="text-xs text-gray-500 font-mono">{flag.flagKey}</p>
+                    <h4 className="font-medium text-dark-text-primary">{flag.flagName}</h4>
+                    <p className="text-xs text-dark-text-muted font-mono">{flag.flagKey}</p>
                 </div>
-                <ChevronRightIcon className="h-4 w-4 text-gray-400" />
+                <ChevronRightIcon className="h-4 w-4 text-dark-text-muted" />
             </div>
             <div className="grid grid-cols-2 gap-4 text-sm mb-2">
                 <div>
-                    <span className="text-gray-500">Evaluations:</span>{' '}
-                    <span className="font-medium">{formatNumber(flag.evaluations)}</span>
+                    <span className="text-dark-text-muted">Evaluations:</span>{' '}
+                    <span className="font-medium text-dark-text-primary">{formatNumber(flag.evaluations)}</span>
                 </div>
                 <div>
-                    <span className="text-gray-500">Users:</span>{' '}
-                    <span className="font-medium">{formatNumber(flag.uniqueUsers)}</span>
+                    <span className="text-dark-text-muted">Users:</span>{' '}
+                    <span className="font-medium text-dark-text-primary">{formatNumber(flag.uniqueUsers)}</span>
                 </div>
             </div>
             {flag.variationCounts && (
@@ -194,37 +196,37 @@ function FlagDetailView({
         <div className="space-y-6">
             <div className="flex items-start justify-between">
                 <div>
-                    <h2 className="text-xl font-semibold text-gray-900">{flag.flagName}</h2>
-                    <p className="text-sm text-gray-500 font-mono">{flag.flagKey}</p>
+                    <h2 className="text-xl font-bold text-dark-text-primary font-mono">{flag.flagName}</h2>
+                    <p className="text-sm text-dark-text-muted font-mono">{flag.flagKey}</p>
                 </div>
-                <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded-md">
-                    <XMarkIcon className="h-5 w-5 text-gray-500" />
+                <button onClick={onClose} className="p-1 hover:bg-dark-bg-tertiary rounded-md transition-colors">
+                    <XMarkIcon className="h-5 w-5 text-dark-text-muted" />
                 </button>
             </div>
 
             {loading ? (
                 <div className="flex items-center justify-center py-12">
-                    <ArrowPathIcon className="h-8 w-8 text-gray-400 animate-spin" />
+                    <ArrowPathIcon className="h-8 w-8 text-dark-text-muted animate-spin" />
                 </div>
             ) : (
                 <>
                     <div className="grid grid-cols-2 gap-4">
                         <Card className="p-4 text-center">
-                            <p className="text-3xl font-bold text-gray-900">
+                            <p className="text-3xl font-bold text-dark-text-primary font-mono">
                                 {formatNumber(stats?.totalEvaluations ?? 0)}
                             </p>
-                            <p className="text-sm text-gray-500">Total Evaluations</p>
+                            <p className="text-sm text-dark-text-muted">Total Evaluations</p>
                         </Card>
                         <Card className="p-4 text-center">
-                            <p className="text-3xl font-bold text-gray-900">
+                            <p className="text-3xl font-bold text-dark-text-primary font-mono">
                                 {formatNumber(stats?.uniqueUsers ?? 0)}
                             </p>
-                            <p className="text-sm text-gray-500">Unique Users</p>
+                            <p className="text-sm text-dark-text-muted">Unique Users</p>
                         </Card>
                     </div>
 
                     <Card className="p-4">
-                        <h3 className="font-medium text-gray-900 mb-4">Variation Distribution</h3>
+                        <h3 className="font-medium text-dark-text-primary mb-4">Variation Distribution</h3>
                         {stats && stats.variationCounts && Object.keys(stats.variationCounts).length > 0 ? (
                             <div className="space-y-3">
                                 {Object.entries(stats.variationCounts)
@@ -241,13 +243,13 @@ function FlagDetailView({
                                                             'w-3 h-3 rounded-full',
                                                             VARIATION_COLORS[i % VARIATION_COLORS.length]
                                                         )} />
-                                                        <span className="font-mono text-sm">{formatVariationValue(value)}</span>
+                                                        <span className="font-mono text-sm text-dark-text-primary">{formatVariationValue(value)}</span>
                                                     </div>
-                                                    <span className="text-sm text-gray-600">
+                                                    <span className="text-sm text-dark-text-secondary">
                                                         {formatNumber(count)} ({percent.toFixed(1)}%)
                                                     </span>
                                                 </div>
-                                                <div className="h-3 bg-gray-100 rounded-full overflow-hidden">
+                                                <div className="h-3 bg-dark-bg-tertiary rounded-full overflow-hidden">
                                                     <div
                                                         className={clsx(VARIATION_COLORS[i % VARIATION_COLORS.length], 'h-full rounded-full transition-all')}
                                                         style={{ width: `${percent}%` }}
@@ -258,12 +260,12 @@ function FlagDetailView({
                                     })}
                             </div>
                         ) : (
-                            <p className="text-gray-500 text-sm">No variation data available</p>
+                            <p className="text-dark-text-muted text-sm">No variation data available</p>
                         )}
                     </Card>
 
                     <Card className="p-4">
-                        <h3 className="font-medium text-gray-900 mb-4">Evaluation Reasons</h3>
+                        <h3 className="font-medium text-dark-text-primary mb-4">Evaluation Reasons</h3>
                         {stats && stats.reasonCounts && Object.keys(stats.reasonCounts).length > 0 ? (
                             <div className="grid grid-cols-2 gap-3">
                                 {Object.entries(stats.reasonCounts)
@@ -273,50 +275,50 @@ function FlagDetailView({
                                             ? (count / stats.totalEvaluations) * 100
                                             : 0;
                                         return (
-                                            <div key={reason} className="p-3 bg-gray-50 rounded-lg">
-                                                <p className="text-sm text-gray-500">{reasonLabels[reason] || reason}</p>
-                                                <p className="text-lg font-semibold text-gray-900">
+                                            <div key={reason} className="p-3 bg-dark-bg-tertiary rounded-md border border-dark-border-subtle">
+                                                <p className="text-sm text-dark-text-muted">{reasonLabels[reason] || reason}</p>
+                                                <p className="text-lg font-bold text-dark-text-primary font-mono">
                                                     {percent.toFixed(1)}%
                                                 </p>
-                                                <p className="text-xs text-gray-400">{formatNumber(count)} evaluations</p>
+                                                <p className="text-xs text-dark-text-muted">{formatNumber(count)} evaluations</p>
                                             </div>
                                         );
                                     })}
                             </div>
                         ) : (
-                            <p className="text-gray-500 text-sm">No reason data available</p>
+                            <p className="text-dark-text-muted text-sm">No reason data available</p>
                         )}
                     </Card>
 
                     <Card className="p-4">
-                        <h3 className="font-medium text-gray-900 mb-4">Evaluations Over Time</h3>
+                        <h3 className="font-medium text-dark-text-primary mb-4">Evaluations Over Time</h3>
                         {timeSeries.length > 0 ? (
                             <>
                                 <div className="h-32 flex items-end gap-0.5">
                                     {timeSeries.map((point, i) => (
                                         <div
                                             key={i}
-                                            className="flex-1 bg-primary-500 rounded-t opacity-80 hover:opacity-100 transition-opacity cursor-pointer group relative"
+                                            className="flex-1 bg-accent-blue rounded-t opacity-80 hover:opacity-100 transition-opacity cursor-pointer group relative"
                                             style={{
                                                 height: `${(point.value / maxTimeValue) * 100}%`,
                                                 minHeight: point.value > 0 ? '2px' : '0',
                                             }}
                                         >
                                             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block z-10">
-                                                <div className="bg-gray-900 text-white text-xs rounded px-2 py-1 whitespace-nowrap">
+                                                <div className="bg-dark-bg-elevated text-dark-text-primary text-xs rounded px-2 py-1 whitespace-nowrap border border-dark-border-subtle shadow-lg">
                                                     {formatTime(point.timestamp)}: {point.value.toLocaleString()}
                                                 </div>
                                             </div>
                                         </div>
                                     ))}
                                 </div>
-                                <div className="flex justify-between mt-2 text-xs text-gray-400">
+                                <div className="flex justify-between mt-2 text-xs text-dark-text-muted">
                                     <span>{formatTime(timeSeries[0].timestamp)}</span>
                                     <span>{formatTime(timeSeries[timeSeries.length - 1].timestamp)}</span>
                                 </div>
                             </>
                         ) : (
-                            <p className="text-gray-500 text-sm">No time series data available</p>
+                            <p className="text-dark-text-muted text-sm">No time series data available</p>
                         )}
                     </Card>
                 </>
@@ -402,7 +404,7 @@ export default function Insights() {
     if (projectLoading) {
         return (
             <div className="flex items-center justify-center h-64">
-                <ArrowPathIcon className="h-8 w-8 text-gray-400 animate-spin" />
+                <ArrowPathIcon className="h-8 w-8 text-dark-text-muted animate-spin" />
             </div>
         );
     }
@@ -410,8 +412,8 @@ export default function Insights() {
     if (!selectedProject) {
         return (
             <div className="text-center py-12">
-                <h2 className="text-lg font-medium text-gray-900">No project selected</h2>
-                <p className="mt-2 text-sm text-gray-500">Please select a project to view analytics.</p>
+                <h2 className="text-lg font-medium text-dark-text-primary">No project selected</h2>
+                <p className="mt-2 text-sm text-dark-text-muted">Please select a project to view analytics.</p>
             </div>
         );
     }
@@ -420,8 +422,8 @@ export default function Insights() {
         <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-gray-900">Flag Analytics</h1>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <h1 className="text-2xl font-bold tracking-tight text-dark-text-primary font-mono">Flag Analytics</h1>
+                    <p className="mt-1 text-sm text-dark-text-secondary">
                         Monitor flag evaluations and user distribution for {selectedProject.name}
                     </p>
                 </div>
@@ -429,7 +431,7 @@ export default function Insights() {
                     <select
                         value={selectedEnvironment?.id ?? ''}
                         onChange={(e) => selectEnvironment(e.target.value)}
-                        className="px-3 py-1.5 text-sm border border-gray-200 rounded-md bg-white"
+                        className="px-3 py-1.5 text-sm border border-dark-border-subtle rounded-md bg-dark-bg-tertiary text-dark-text-primary focus:outline-none focus:border-dark-border-focus"
                     >
                         {environments.map((env) => (
                             <option key={env.id} value={env.id}>
@@ -438,25 +440,25 @@ export default function Insights() {
                         ))}
                     </select>
 
-                    <button
+                    <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={fetchAnalytics}
                         disabled={loading}
-                        className="p-2 text-gray-500 hover:text-gray-700 rounded-md hover:bg-gray-100 disabled:opacity-50"
-                        title="Refresh"
                     >
-                        <ArrowPathIcon className={clsx("h-5 w-5", loading && "animate-spin")} />
-                    </button>
+                        <ArrowPathIcon className={clsx("h-4 w-4", loading && "animate-spin")} />
+                    </Button>
 
-                    <div className="flex bg-white rounded-md shadow-sm border border-gray-200 p-1">
+                    <div className="flex bg-dark-bg-tertiary rounded-md p-1 border border-dark-border-subtle">
                         {(['1h', '24h', '7d', '30d'] as TimePeriod[]).map((p) => (
                             <button
                                 key={p}
                                 onClick={() => setPeriod(p)}
                                 className={clsx(
-                                    "px-3 py-1.5 text-sm font-medium rounded-md transition-all",
+                                    "px-3 py-1.5 text-xs font-medium rounded transition-all",
                                     period === p
-                                        ? "bg-primary-50 text-primary-700 shadow-sm"
-                                        : "text-gray-500 hover:text-gray-900"
+                                        ? "bg-dark-bg-secondary text-dark-text-primary"
+                                        : "text-dark-text-muted hover:text-dark-text-secondary"
                                 )}
                             >
                                 {p}
@@ -467,8 +469,8 @@ export default function Insights() {
             </div>
 
             {error && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-                    <p className="text-sm text-red-600">{error}</p>
+                <div className="bg-accent-red/10 border border-accent-red/20 rounded-md p-4">
+                    <p className="text-sm text-accent-red">{error}</p>
                 </div>
             )}
 
@@ -478,18 +480,21 @@ export default function Insights() {
                     label="Total Evaluations"
                     value={summary?.totalEvaluations ?? 0}
                     subtext={PERIOD_CONFIG[period].label}
+                    color="bg-accent-blue/10 text-accent-blue"
                 />
                 <StatCard
                     icon={UsersIcon}
                     label="Unique Users"
                     value={summary?.uniqueUsers ?? 0}
                     subtext={PERIOD_CONFIG[period].label}
+                    color="bg-accent-purple/10 text-accent-purple"
                 />
                 <StatCard
                     icon={FlagIcon}
                     label="Active Flags"
                     value={summary?.activeFlags ?? 0}
                     subtext="With evaluations"
+                    color="bg-accent-green/10 text-accent-green"
                 />
                 <StatCard
                     icon={ClockIcon}
@@ -500,19 +505,20 @@ export default function Insights() {
                             : 0
                     }
                     subtext="Evaluations"
+                    color="bg-accent-amber/10 text-accent-amber"
                 />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <Card className="lg:col-span-1 p-0 overflow-hidden">
-                    <div className="px-4 py-3 border-b border-gray-100 bg-gray-50">
-                        <h2 className="font-semibold text-gray-900">Flags by Usage</h2>
-                        <p className="text-xs text-gray-500">Click a flag to see detailed analytics</p>
+                    <div className="px-4 py-3 border-b border-dark-border-subtle bg-dark-bg-tertiary">
+                        <h2 className="font-medium text-dark-text-primary">Flags by Usage</h2>
+                        <p className="text-xs text-dark-text-muted">Click a flag to see detailed analytics</p>
                     </div>
                     <div className="max-h-[600px] overflow-y-auto">
                         {loading ? (
                             <div className="flex items-center justify-center py-12">
-                                <ArrowPathIcon className="h-6 w-6 text-gray-400 animate-spin" />
+                                <ArrowPathIcon className="h-6 w-6 text-dark-text-muted animate-spin" />
                             </div>
                         ) : flags.length > 0 ? (
                             flags.map((flag) => (
@@ -524,8 +530,8 @@ export default function Insights() {
                                 />
                             ))
                         ) : (
-                            <div className="text-center py-12 text-gray-500">
-                                <FlagIcon className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+                            <div className="text-center py-12 text-dark-text-muted">
+                                <FlagIcon className="h-8 w-8 mx-auto mb-2 opacity-50" />
                                 <p>No flag evaluations yet</p>
                                 <p className="text-sm">Evaluations will appear here when SDKs evaluate flags</p>
                             </div>
@@ -544,10 +550,12 @@ export default function Insights() {
                             onClose={() => setSelectedFlag(null)}
                         />
                     ) : (
-                        <div className="flex flex-col items-center justify-center h-full py-12 text-gray-500">
-                            <ChartBarIcon className="h-12 w-12 mb-4 text-gray-300" />
-                            <h3 className="text-lg font-medium text-gray-900">Select a Flag</h3>
-                            <p className="text-sm text-center mt-1">
+                        <div className="flex flex-col items-center justify-center h-full py-12 text-dark-text-muted">
+                            <div className="h-12 w-12 rounded-full bg-dark-bg-tertiary flex items-center justify-center mb-4">
+                                <ChartBarIcon className="h-6 w-6" />
+                            </div>
+                            <h3 className="text-lg font-medium text-dark-text-primary">Select a Flag</h3>
+                            <p className="text-sm text-center mt-1 max-w-sm">
                                 Click on a flag from the list to see detailed analytics including
                                 variation distribution, evaluation reasons, and trends over time.
                             </p>
