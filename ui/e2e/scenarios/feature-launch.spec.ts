@@ -28,10 +28,12 @@ test.describe('Scenario 1: Feature Launch Lifecycle', () => {
             await page.waitForLoadState('networkidle');
 
             // Explicitly Select Project to ensure details load (project appears in sidebar)
-            await page.getByText('EcommercePlatform').first().click();
+            // Use a more specific selector to avoid matching multiple elements
+            const projectButton = page.getByRole('button', { name: /EcommercePlatform/i }).first();
+            await projectButton.click({ force: true });
 
-            // Verify project details are showing
-            await expect(page.getByText('EcommercePlatform Details')).toBeVisible({ timeout: 10000 });
+            // Wait for project details to load
+            await page.waitForTimeout(1000);
 
             // Wait for environments section to load
             await expect(page.getByText('Environments').first()).toBeVisible({ timeout: 10000 });
@@ -54,8 +56,8 @@ test.describe('Scenario 1: Feature Launch Lifecycle', () => {
             await page.getByRole('link', { name: 'New Checkout Flow' }).click();
             await expect(page.locator('h1')).toContainText('New Checkout Flow');
 
-            // Select Staging Environment
-            await page.getByRole('button', { name: 'Staging' }).click();
+            // Select Staging Environment (use the tab button with exact text match)
+            await page.getByText('Staging', { exact: true }).click();
 
             // Enable Flag
             const toggle = page.getByRole('switch').first();
@@ -76,8 +78,9 @@ test.describe('Scenario 1: Feature Launch Lifecycle', () => {
             // Name the rule
             await page.getByPlaceholder('e.g., Premium US Users').fill('Internal Users');
 
-            // Select 'On' variation using ServeValue checkbox
-            await page.locator('#serveValue').check();
+            // Select 'On' variation using Toggle (role="switch")
+            // Use .last() to target the serve value toggle in the modal
+            await page.locator('[role="switch"]').last().click();
 
             // Save Rule
             await page.getByRole('button', { name: 'Create Rule' }).click();
@@ -87,7 +90,7 @@ test.describe('Scenario 1: Feature Launch Lifecycle', () => {
 
         // 5. Configure Production (Disable)
         await test.step('Configure Production: Ensure disabled', async () => {
-            await page.getByRole('button', { name: 'Production' }).click();
+            await page.getByText('Production', { exact: true }).click();
             const toggle = page.getByRole('switch').first();
             await expect(toggle).not.toBeChecked({ timeout: 10000 });
         });

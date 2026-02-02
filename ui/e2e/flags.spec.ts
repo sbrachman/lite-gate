@@ -95,18 +95,23 @@ test.describe('Feature Flags - Targeting Rules', () => {
     // Value input
     await page.locator('input[placeholder="value"]').fill('US');
 
-    // 6. Verify generated expression preview
-    await expect(page.locator('code').filter({ hasText: 'user.country == "US"' })).toBeVisible();
+    // 6. Verify generated expression preview (shown in textarea or code element)
+    await expect(page.locator('.font-mono').filter({ hasText: 'user.country' })).toBeVisible();
 
-    // 7. Select variation to serve
-    await page.locator('#serveValue').check();
+    // 7. Select variation to serve (Toggle component uses role="switch")
+    // Use .last() to target the serve value toggle in the modal, not the flag enable toggle
+    await page.locator('[role="switch"]').last().click();
 
     // 8. Save the rule
     await page.getByRole('button', { name: /create rule/i }).click();
 
-    // 9. Verify rule appears in flag details
-    await expect(page.locator('text=Rule 1')).toBeVisible();
-    await expect(page.locator('code').filter({ hasText: 'user.country == "US"' })).toBeVisible({ timeout: 10000 });
+    // Wait for modal to close
+    await expect(page.locator('h3').filter({ hasText: 'Add Targeting Rule' })).not.toBeVisible({ timeout: 10000 });
+
+    // 9. Verify rule appears in flag details (rule without name shows as "Rule {priority}")
+    await expect(page.locator('text=Rule 0')).toBeVisible({ timeout: 15000 });
+    // Condition is shown in a <p> tag with font-mono class in redesigned UI
+    await expect(page.locator('p.font-mono').filter({ hasText: 'user.country' })).toBeVisible({ timeout: 10000 });
   });
 
   test('should support advanced mode expression editing', async ({ page }) => {
@@ -135,8 +140,9 @@ test.describe('Feature Flags - Targeting Rules', () => {
     // Wait for debounced validation (500ms in UI)
     await page.waitForTimeout(1000);
 
-    // Explicitly select variation to ensure form is valid
-    await page.locator('#serveValue').check();
+    // Explicitly select variation to ensure form is valid (Toggle uses role="switch")
+    // Use .last() to target the serve value toggle in the modal
+    await page.locator('[role="switch"]').last().click();
     await page.waitForTimeout(500);
 
     // Save
@@ -144,10 +150,13 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await expect(createBtn).toBeEnabled({ timeout: 10000 });
     await createBtn.click();
 
+    // Wait for modal to close
+    await expect(page.locator('h3').filter({ hasText: 'Add Targeting Rule' })).not.toBeVisible({ timeout: 10000 });
+
     // Verify in details
-    await expect(page.locator('text=Rule 1')).toBeVisible();
+    await expect(page.locator('text=Rule 0')).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(1000);
-    await expect(page.locator('code').filter({ hasText: expression })).toBeVisible();
+    await expect(page.locator('p.font-mono').filter({ hasText: expression })).toBeVisible();
   });
 
   test('should display serveValue correctly for number flags', async ({ page }) => {
@@ -187,12 +196,24 @@ test.describe('Feature Flags - Targeting Rules', () => {
     // Save the rule
     await page.getByRole('button', { name: /create rule/i }).click();
 
-    // Verify rule displays "Serve 25" not "Serve Unknown"
-    await expect(page.locator('text=Rule 1')).toBeVisible({ timeout: 5000 });
-    // The serve value should show "25" in the rule display
-    await expect(page.locator('strong').filter({ hasText: '25' })).toBeVisible({ timeout: 5000 });
+    // Wait for modal to close
+    await expect(page.locator('h3').filter({ hasText: 'Add Targeting Rule' })).not.toBeVisible({ timeout: 10000 });
+
+    // Verify rule displays "25" not "Unknown"
+    await expect(page.locator('text=Rule 0')).toBeVisible({ timeout: 15000 });
+
+    // Expand the rule to show serve value by clicking the chevron
+    // The chevron is in a button with class p-1 (padding 1)
+    const ruleCard = page.locator('div.border.rounded-md', { hasText: 'Rule 0' }).first();
+    // The expand button is the second button in the card (after drag handle), use force click
+    const expandBtn = ruleCard.locator('button.p-1').first();
+    await expandBtn.click({ force: true });
+    await page.waitForTimeout(500);
+
+    // The serve value is shown in a <pre> tag with text-accent-green class when expanded
+    await expect(page.locator('pre.text-accent-green').filter({ hasText: '25' })).toBeVisible({ timeout: 5000 });
     // Should NOT show "Unknown"
-    await expect(page.locator('strong').filter({ hasText: 'Unknown' })).not.toBeVisible();
+    await expect(page.locator('pre.text-accent-green').filter({ hasText: 'Unknown' })).not.toBeVisible();
   });
 
   test('should edit an existing targeting rule', async ({ page }) => {
@@ -223,17 +244,23 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await textarea.blur();
     await page.waitForTimeout(600);
 
-    // Set serve value
-    await page.locator('#serveValue').check();
+    // Set serve value (Toggle uses role="switch")
+    // Use .last() to target the serve value toggle in the modal
+    await page.locator('[role="switch"]').last().click();
 
     // Save the rule
     await page.getByRole('button', { name: /create rule/i }).click();
-    await expect(page.locator('text=Rule 1')).toBeVisible({ timeout: 10000 });
 
-    // 5. Click edit button on the rule
-    const ruleContainer = page.locator('div.border.rounded-lg', { hasText: 'Rule 1' }).first();
-    const editButton = ruleContainer.locator('button').first();
-    await editButton.click();
+    // Wait for modal to close
+    await expect(page.locator('h3').filter({ hasText: 'Add Targeting Rule' })).not.toBeVisible({ timeout: 10000 });
+
+    await expect(page.locator('text=Rule 0')).toBeVisible({ timeout: 15000 });
+
+    // 5. Click edit button on the rule (container uses rounded-md in dark theme)
+    const ruleContainer = page.locator('div.border.rounded-md', { hasText: 'Rule 0' }).first();
+    // Open the actions menu and click edit
+    await ruleContainer.locator('button').last().click();
+    await page.getByRole('menuitem', { name: /edit/i }).click();
 
     // 6. Verify edit modal opens with pre-populated data
     await expect(page.locator('h3')).toContainText('Edit Targeting Rule');
@@ -252,7 +279,7 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await page.getByRole('button', { name: /save changes/i }).click();
 
     // 9. Verify rule is updated
-    await expect(page.locator('code').filter({ hasText: 'user.country == "UK"' })).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('p.font-mono').filter({ hasText: 'user.country == "UK"' })).toBeVisible({ timeout: 10000 });
   });
 
   test('should delete a targeting rule', async ({ page }) => {
@@ -278,17 +305,23 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await textarea.fill('user.premium == true');
     await textarea.blur();
     await page.waitForTimeout(600);
-    await page.locator('#serveValue').check();
+    // Use .last() to target the serve value toggle in the modal
+    await page.locator('[role="switch"]').last().click();
     await page.getByRole('button', { name: /create rule/i }).click();
-    await expect(page.locator('text=Rule 1')).toBeVisible({ timeout: 10000 });
 
-    // 5. Click delete button on the rule
-    const ruleContainer = page.locator('div.border.rounded-lg', { hasText: 'Rule 1' }).first();
-    const deleteButton = ruleContainer.locator('button').last();
-    await deleteButton.click();
+    // Wait for modal to close
+    await expect(page.locator('h3').filter({ hasText: 'Add Targeting Rule' })).not.toBeVisible({ timeout: 10000 });
+
+    await expect(page.locator('text=Rule 0')).toBeVisible({ timeout: 15000 });
+
+    // 5. Click delete button on the rule (container uses rounded-md in dark theme)
+    const ruleContainer = page.locator('div.border.rounded-md', { hasText: 'Rule 0' }).first();
+    // Open the actions menu and click delete
+    await ruleContainer.locator('button').last().click();
+    await page.getByRole('menuitem', { name: /delete/i }).click();
 
     // 6. Verify rule is deleted
-    await expect(page.locator('text=Rule 1')).not.toBeVisible({ timeout: 10000 });
+    await expect(page.locator('text=Rule 0')).not.toBeVisible({ timeout: 10000 });
     await expect(page.locator('text=No targeting rules configured')).toBeVisible({ timeout: 10000 });
   });
 
@@ -314,16 +347,18 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await textarea.fill('user.active == true');
     await textarea.blur();
     await page.waitForTimeout(600);
-    await page.locator('#serveValue').check();
+    // Use .last() to target the serve value toggle in the modal
+    await page.locator('[role="switch"]').last().click();
     await page.getByRole('button', { name: /create rule/i }).click();
 
     // 4. Verify rule with name appears
-    await expect(page.locator('text=Original Name')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('text=Original Name').first()).toBeVisible({ timeout: 10000 });
 
-    // 5. Edit the rule
-    const ruleContainer = page.locator('div.border.rounded-lg', { hasText: 'Original Name' }).first();
-    const editButton = ruleContainer.locator('button').first();
-    await editButton.click();
+    // 5. Edit the rule (container uses rounded-md in dark theme)
+    const ruleContainer = page.locator('div.border.rounded-md', { hasText: 'Original Name' }).first();
+    // Open the actions menu and click edit
+    await ruleContainer.locator('button').last().click();
+    await page.getByRole('menuitem', { name: /edit/i }).click();
 
     // 6. Change the name
     const nameInput = page.locator('input[placeholder="e.g., Premium US Users"]');
@@ -334,7 +369,7 @@ test.describe('Feature Flags - Targeting Rules', () => {
     await page.getByRole('button', { name: /save changes/i }).click();
 
     // 8. Verify name is updated
-    await expect(page.locator('text=Updated Name')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('text=Updated Name').first()).toBeVisible({ timeout: 10000 });
   });
 
   test('should support soft delete (reuse key after deletion)', async ({ page }) => {

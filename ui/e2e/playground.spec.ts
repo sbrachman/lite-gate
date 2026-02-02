@@ -15,7 +15,8 @@ test.describe('Evaluation Playground', () => {
         await navigateToPlayground(page);
 
         await expect(page.locator('h1')).toContainText('Evaluation Playground');
-        await expect(page.locator('text=No flags found')).toBeVisible();
+        // Redesigned empty state text
+        await expect(page.locator('text=No flags found matching your filter.')).toBeVisible();
     });
 
     test('should evaluate a flag in the playground', async ({ page }) => {
@@ -83,9 +84,9 @@ test.describe('Evaluation Playground', () => {
         await navigateToPlayground(page);
 
         await page.getByRole('button', { name: 'Segments' }).click();
-        await expect(page.locator('text=No segments found')).toBeVisible();
+        await expect(page.locator('text=No segments found matching your filter.')).toBeVisible();
 
         await page.getByRole('button', { name: 'Feature Flags' }).click();
-        await expect(page.locator('text=No flags found')).toBeVisible();
+        await expect(page.locator('text=No flags found matching your filter.')).toBeVisible();
     });
 });
