@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useMemo } from 'react';
 import { Transition } from '@headlessui/react';
 import {
   XMarkIcon,
@@ -8,6 +8,7 @@ import {
   TrashIcon,
   ArrowsUpDownIcon,
   CheckIcon,
+  ArrowLongRightIcon,
 } from '@heroicons/react/24/outline';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -63,44 +64,184 @@ const changeTypeConfig: Record<ChangeType, {
   },
 };
 
-function DiffDisplay({ original, updated }: { original?: unknown; updated?: unknown }) {
-  const formatValue = (value: unknown): string => {
-    if (value === undefined || value === null) return '';
-    if (typeof value === 'object') return JSON.stringify(value, null, 2);
-    return String(value);
-  };
+// Check if value looks like a UUID
+function isUUID(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
 
-  const originalStr = formatValue(original);
-  const updatedStr = formatValue(updated);
+// Format a rule or entity for display
+function formatEntity(value: unknown): string {
+  if (!value) return '';
 
-  if (!originalStr && !updatedStr) return null;
+  // If it's an object with a name, use that
+  if (typeof value === 'object' && value !== null) {
+    const obj = value as Record<string, unknown>;
+    if (obj.name && typeof obj.name === 'string') {
+      return obj.name;
+    }
+    // If it has a condition, show a summary
+    if (obj.condition && typeof obj.condition === 'string') {
+      const condition = obj.condition as string;
+      return condition.length > 40 ? condition.substring(0, 40) + '...' : condition;
+    }
+  }
 
-  return (
-    <div className="mt-2 text-xs font-mono bg-dark-bg-primary rounded p-2 space-y-1 overflow-x-auto">
-      {originalStr && (
-        <div className="text-accent-red">
-          <span className="select-none opacity-50">- </span>
-          {originalStr.split('\n').map((line, i) => (
-            <span key={i}>
-              {line}
-              {i < originalStr.split('\n').length - 1 && <br />}
-            </span>
-          ))}
+  // For simple strings that aren't UUIDs, return them
+  if (typeof value === 'string' && !isUUID(value)) {
+    return value;
+  }
+
+  return '';
+}
+
+// Extract names from an array of rules/objects
+function extractNames(arr: unknown[]): string[] {
+  return arr.map((item, index) => {
+    if (typeof item === 'object' && item !== null) {
+      const obj = item as Record<string, unknown>;
+      return obj.name as string || `Rule ${index + 1}`;
+    }
+    return `Rule ${index + 1}`;
+  });
+}
+
+interface DiffDisplayProps {
+  original?: unknown;
+  updated?: unknown;
+  changeType: ChangeType;
+}
+
+function DiffDisplay({ original, updated, changeType }: DiffDisplayProps) {
+  const content = useMemo(() => {
+    // Handle reordering - show order change visually
+    if (changeType === 'reordered' && Array.isArray(original) && Array.isArray(updated)) {
+      const originalNames = extractNames(original);
+      const updatedNames = extractNames(updated);
+
+      return (
+        <div className="mt-2 text-xs space-y-2">
+          <div className="flex items-center gap-2 text-dark-text-muted">
+            <span className="font-medium">Order changed:</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex-1 p-2 bg-dark-bg-primary rounded border border-dark-border-subtle">
+              {originalNames.map((name, i) => (
+                <div key={i} className="flex items-center gap-1.5 text-dark-text-secondary">
+                  <span className="text-dark-text-muted text-xxs w-4">{i + 1}.</span>
+                  {name}
+                </div>
+              ))}
+            </div>
+            <ArrowLongRightIcon className="h-4 w-4 text-dark-text-muted flex-shrink-0" />
+            <div className="flex-1 p-2 bg-dark-bg-primary rounded border border-accent-blue/30">
+              {updatedNames.map((name, i) => (
+                <div key={i} className="flex items-center gap-1.5 text-accent-blue">
+                  <span className="text-accent-blue/60 text-xxs w-4">{i + 1}.</span>
+                  {name}
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
-      )}
-      {updatedStr && (
-        <div className="text-accent-green">
-          <span className="select-none opacity-50">+ </span>
-          {updatedStr.split('\n').map((line, i) => (
-            <span key={i}>
-              {line}
-              {i < updatedStr.split('\n').length - 1 && <br />}
-            </span>
-          ))}
+      );
+    }
+
+    // For added items, show what was added
+    if (changeType === 'added' && updated) {
+      const entityStr = formatEntity(updated);
+      if (!entityStr) return null;
+
+      return (
+        <div className="mt-2 text-xs font-mono bg-dark-bg-primary rounded p-2">
+          <div className="text-accent-green flex items-start gap-1">
+            <PlusIcon className="h-3 w-3 mt-0.5 flex-shrink-0" />
+            <span>{entityStr}</span>
+          </div>
         </div>
-      )}
-    </div>
-  );
+      );
+    }
+
+    // For removed items, show what was removed
+    if (changeType === 'removed' && original) {
+      const entityStr = formatEntity(original);
+      if (!entityStr) return null;
+
+      return (
+        <div className="mt-2 text-xs font-mono bg-dark-bg-primary rounded p-2">
+          <div className="text-accent-red flex items-start gap-1">
+            <TrashIcon className="h-3 w-3 mt-0.5 flex-shrink-0" />
+            <span className="line-through opacity-75">{entityStr}</span>
+          </div>
+        </div>
+      );
+    }
+
+    // For modifications, show a summary of changes
+    if (changeType === 'modified' && original && updated) {
+      const origObj = original as Record<string, unknown>;
+      const updObj = updated as Record<string, unknown>;
+
+      // Find changed fields
+      const changedFields: { field: string; from: unknown; to: unknown }[] = [];
+
+      for (const key of Object.keys(updObj)) {
+        if (key === 'id' || key === 'createdAt' || key === 'updatedAt') continue;
+
+        const origVal = origObj[key];
+        const updVal = updObj[key];
+
+        if (JSON.stringify(origVal) !== JSON.stringify(updVal)) {
+          changedFields.push({ field: key, from: origVal, to: updVal });
+        }
+      }
+
+      if (changedFields.length === 0) return null;
+
+      return (
+        <div className="mt-2 text-xs space-y-1">
+          {changedFields.slice(0, 3).map(({ field, from, to }) => (
+            <div key={field} className="bg-dark-bg-primary rounded p-2 space-y-0.5">
+              <span className="text-dark-text-muted capitalize">{field.replace(/([A-Z])/g, ' $1').trim()}:</span>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-accent-red line-through opacity-75 truncate">
+                  {formatFieldValue(from)}
+                </span>
+                <span className="text-accent-green truncate">
+                  {formatFieldValue(to)}
+                </span>
+              </div>
+            </div>
+          ))}
+          {changedFields.length > 3 && (
+            <p className="text-dark-text-muted text-center">
+              +{changedFields.length - 3} more changes
+            </p>
+          )}
+        </div>
+      );
+    }
+
+    return null;
+  }, [original, updated, changeType]);
+
+  return content;
+}
+
+function formatFieldValue(value: unknown): string {
+  if (value === null || value === undefined) return 'empty';
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  if (typeof value === 'number') return String(value);
+  if (typeof value === 'string') {
+    if (isUUID(value)) return 'ID';
+    return value.length > 50 ? value.substring(0, 50) + '...' : value;
+  }
+  if (Array.isArray(value)) {
+    return `[${value.length} items]`;
+  }
+  if (typeof value === 'object') {
+    return JSON.stringify(value).substring(0, 50) + '...';
+  }
+  return String(value);
 }
 
 function ChangeCard({
@@ -132,10 +273,13 @@ function ChangeCard({
               <Icon className="h-3 w-3" />
               {config.label}
             </span>
+            <span className="text-xxs text-dark-text-muted capitalize">
+              {change.entityType}
+            </span>
           </div>
           <button
             onClick={onRevert}
-            className="text-dark-text-muted hover:text-dark-text-primary transition-colors p-1 -m-1"
+            className="text-dark-text-muted hover:text-dark-text-primary transition-colors p-1 -m-1 rounded hover:bg-dark-bg-elevated"
             title="Revert this change"
           >
             <ArrowUturnLeftIcon className="h-3.5 w-3.5" />
@@ -144,14 +288,15 @@ function ChangeCard({
 
         {/* Entity name */}
         <p className="text-sm text-dark-text-primary font-medium truncate">
-          {change.entityType === 'rule' ? 'Rule: ' : ''}
           {change.entityName}
         </p>
 
         {/* Diff */}
-        {(change.originalValue !== undefined || change.newValue !== undefined) && (
-          <DiffDisplay original={change.originalValue} updated={change.newValue} />
-        )}
+        <DiffDisplay
+          original={change.originalValue}
+          updated={change.newValue}
+          changeType={change.type}
+        />
       </div>
     </div>
   );
@@ -177,7 +322,7 @@ export default function ChangelogSidebar({
       leaveFrom="translate-x-0 opacity-100"
       leaveTo="translate-x-full opacity-0"
     >
-      <aside className="fixed right-0 top-0 bottom-0 w-80 bg-dark-bg-secondary border-l border-dark-border-subtle z-40 flex flex-col">
+      <aside className="fixed right-0 top-0 bottom-0 w-80 bg-dark-bg-secondary border-l border-dark-border-subtle z-40 flex flex-col shadow-xl">
         {/* Header */}
         <div className="flex-shrink-0 px-4 py-3 border-b border-dark-border-subtle">
           <div className="flex items-center gap-2 mb-3">

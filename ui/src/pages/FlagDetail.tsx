@@ -348,9 +348,9 @@ export default function FlagDetail() {
   const flagRules = flag.rules || [];
 
   return (
-    <div className="flex gap-6">
+    <div className={cn("transition-all duration-300", hasChanges && "pr-80")}>
       {/* Main Content */}
-      <div className="flex-1 space-y-6 min-w-0">
+      <div className="space-y-6">
         {/* Deleted Banner */}
         {flag.deletedAt && (
           <div className="bg-accent-red/10 border-l-4 border-accent-red p-4 rounded-r-md">
