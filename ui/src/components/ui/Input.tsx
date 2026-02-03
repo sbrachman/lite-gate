@@ -21,7 +21,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         return (
             <div className="w-full">
                 {label && (
-                    <label htmlFor={inputId} className="block text-sm font-medium leading-6 text-gray-900 mb-1.5">
+                    <label
+                        htmlFor={inputId}
+                        className="block text-xs font-medium text-dark-text-secondary mb-1.5"
+                    >
                         {label}
                     </label>
                 )}
@@ -30,18 +33,24 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
                         id={inputId}
                         ref={ref}
                         className={cn(
-                            'block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 transition-shadow',
-                            error && 'ring-red-300 focus:ring-red-500 text-red-900 placeholder:text-red-300',
+                            'block w-full h-9 px-3 rounded-md text-sm',
+                            'bg-dark-bg-tertiary text-dark-text-primary',
+                            'border border-dark-border-subtle',
+                            'placeholder:text-dark-text-muted',
+                            'focus:outline-none focus:border-dark-border-focus focus:ring-1 focus:ring-dark-border-focus',
+                            'transition-colors duration-fast',
+                            'disabled:opacity-50 disabled:cursor-not-allowed',
+                            error && 'border-accent-red focus:border-accent-red focus:ring-accent-red',
                             className
                         )}
                         {...props}
                     />
                 </div>
                 {helperText && !error && (
-                    <p className="mt-1 text-xs text-gray-500">{helperText}</p>
+                    <p className="mt-1.5 text-xs text-dark-text-muted">{helperText}</p>
                 )}
                 {error && (
-                    <p className="mt-1 text-xs text-red-600" role="alert">{error}</p>
+                    <p className="mt-1.5 text-xs text-accent-red" role="alert">{error}</p>
                 )}
             </div>
         );

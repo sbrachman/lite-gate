@@ -4,7 +4,8 @@ test.describe('OIDC Authentication', () => {
     test('should display SSO button on login page', async ({ page }) => {
         await page.goto('/login');
 
-        const ssoButton = page.getByText('Sign in with SSO (OIDC)');
+        // Redesigned login page uses "Sign in with SSO" text
+        const ssoButton = page.getByText('Sign in with SSO');
         await expect(ssoButton).toBeVisible();
         await expect(ssoButton).toHaveAttribute('href', '/auth/oidc/login');
     });

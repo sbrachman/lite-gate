@@ -112,8 +112,6 @@ export default function ConditionBuilder({
     onChange(cel, groups, segmentIds);
   }, [groups, onChange]);
 
-  // ... (rest of helper functions)
-
   const addGroup = () => {
     setGroups([
       ...groups,
@@ -222,15 +220,15 @@ export default function ConditionBuilder({
         <div key={group.id} className="relative">
           {groupIndex > 0 && (
             <div className="flex items-center justify-center mb-2">
-              <span className="px-3 py-1 text-xs font-medium bg-gray-200 text-gray-600 rounded-full">
+              <span className="px-3 py-1 text-xs font-medium bg-dark-bg-elevated text-dark-text-muted rounded-full border border-dark-border-subtle">
                 AND
               </span>
             </div>
           )}
-          <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+          <div className="border border-dark-border-subtle rounded-md p-4 bg-dark-bg-tertiary">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-gray-700">
+                <span className="text-sm font-medium text-dark-text-secondary">
                   Match
                 </span>
                 <select
@@ -239,7 +237,7 @@ export default function ConditionBuilder({
                   onChange={(e) =>
                     updateGroupLogic(group.id, e.target.value as 'AND' | 'OR')
                   }
-                  className="text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500"
+                  className="text-sm h-8 rounded-md border border-dark-border-subtle bg-dark-bg-secondary text-dark-text-primary px-2 focus:outline-none focus:border-dark-border-focus focus:ring-1 focus:ring-dark-border-focus"
                 >
                   <option value="AND">ALL of the following</option>
                   <option value="OR">ANY of the following</option>
@@ -249,7 +247,7 @@ export default function ConditionBuilder({
                 <button
                   type="button"
                   onClick={() => removeGroup(group.id)}
-                  className="text-gray-400 hover:text-red-500"
+                  className="text-dark-text-muted hover:text-accent-red transition-colors p-1 rounded hover:bg-accent-red/10"
                 >
                   <TrashIcon className="h-4 w-4" />
                 </button>
@@ -277,7 +275,7 @@ export default function ConditionBuilder({
               type="button"
               onClick={() => addCondition(group.id)}
               data-testid="add-condition-button"
-              className="mt-3 inline-flex items-center text-sm text-primary-600 hover:text-primary-700"
+              className="mt-3 inline-flex items-center text-sm text-accent-blue hover:text-accent-blue-hover transition-colors"
             >
               <PlusIcon className="h-4 w-4 mr-1" />
               Add condition
@@ -289,7 +287,7 @@ export default function ConditionBuilder({
       <button
         type="button"
         onClick={addGroup}
-        className="inline-flex items-center text-sm text-gray-600 hover:text-gray-800 border border-dashed border-gray-300 rounded-lg px-4 py-2 w-full justify-center hover:border-gray-400"
+        className="inline-flex items-center text-sm text-dark-text-muted hover:text-dark-text-secondary border border-dashed border-dark-border-subtle rounded-md px-4 py-2 w-full justify-center hover:border-dark-border-medium transition-colors bg-dark-bg-secondary/50"
       >
         <PlusIcon className="h-4 w-4 mr-1" />
         Add condition group
@@ -320,10 +318,13 @@ function ConditionRow({
   const attrType = getAttributeType(condition.attribute);
   const operators = OPERATORS[attrType as keyof typeof OPERATORS] || OPERATORS.custom;
 
+  const selectClasses = "text-sm h-8 rounded-md border border-dark-border-subtle bg-dark-bg-secondary text-dark-text-primary px-2 focus:outline-none focus:border-dark-border-focus focus:ring-1 focus:ring-dark-border-focus";
+  const inputClasses = "text-sm h-8 rounded-md border border-dark-border-subtle bg-dark-bg-secondary text-dark-text-primary px-2 focus:outline-none focus:border-dark-border-focus focus:ring-1 focus:ring-dark-border-focus placeholder:text-dark-text-muted";
+
   return (
-    <div className="flex items-center gap-2 bg-white p-2 rounded-md border border-gray-200">
+    <div className="flex items-center gap-2 bg-dark-bg-secondary p-2 rounded-md border border-dark-border-subtle">
       {showLogic && (
-        <span className="text-xs font-medium text-gray-500 w-8">
+        <span className="text-xs font-medium text-dark-text-muted w-8 text-center">
           {logicOperator}
         </span>
       )}
@@ -334,7 +335,7 @@ function ConditionRow({
         value={condition.attribute}
         name="attribute"
         onChange={(e) => onUpdate({ attribute: e.target.value })}
-        className="text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500 flex-1 min-w-0"
+        className={clsx(selectClasses, 'flex-1 min-w-0')}
       >
         {COMMON_ATTRIBUTES.map((attr) => (
           <option key={attr.value} value={attr.value}>
@@ -350,7 +351,7 @@ function ConditionRow({
           placeholder="attribute.path"
           value={condition.customAttribute || ''}
           onChange={(e) => onUpdate({ customAttribute: e.target.value })}
-          className="text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500 w-32"
+          className={clsx(inputClasses, 'w-32')}
         />
       )}
 
@@ -359,7 +360,7 @@ function ConditionRow({
         value={condition.operator}
         name="operator"
         onChange={(e) => onUpdate({ operator: e.target.value })}
-        className="text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500"
+        className={selectClasses}
       >
         {operators.map((op) => (
           <option key={op.value} value={op.value}>
@@ -373,7 +374,7 @@ function ConditionRow({
         <select
           value={condition.value}
           onChange={(e) => onUpdate({ value: e.target.value })}
-          className="text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500 flex-1 min-w-0"
+          className={clsx(selectClasses, 'flex-1 min-w-0')}
         >
           {segments && segments.length > 0 ? (
             segments.map((s) => (
@@ -391,14 +392,14 @@ function ConditionRow({
           placeholder="value1, value2, value3"
           value={condition.value}
           onChange={(e) => onUpdate({ value: e.target.value })}
-          className="text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500 flex-1 min-w-0"
+          className={clsx(inputClasses, 'flex-1 min-w-0')}
         />
       ) : attrType === 'number' ? (
         <input
           type="number"
           value={condition.value}
           onChange={(e) => onUpdate({ value: e.target.value, valueType: 'number' })}
-          className="text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500 w-24"
+          className={clsx(inputClasses, 'w-24')}
         />
       ) : (
         <input
@@ -406,7 +407,7 @@ function ConditionRow({
           placeholder="value"
           value={condition.value}
           onChange={(e) => onUpdate({ value: e.target.value })}
-          className="text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500 flex-1 min-w-0"
+          className={clsx(inputClasses, 'flex-1 min-w-0')}
         />
       )}
 
@@ -415,7 +416,7 @@ function ConditionRow({
         <button
           type="button"
           onClick={onDelete}
-          className="text-gray-400 hover:text-red-500 p-1"
+          className="text-dark-text-muted hover:text-accent-red p-1 rounded hover:bg-accent-red/10 transition-colors"
         >
           <TrashIcon className="h-4 w-4" />
         </button>

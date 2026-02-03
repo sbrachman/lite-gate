@@ -23,8 +23,8 @@ test.describe('Scenario 2: Advanced Segmentation Strategy', () => {
             // Default logic is Match ALL, change to ANY (OR)
             await page.locator('select').filter({ hasText: 'ALL of the following' }).selectOption('OR');
 
-            // Condition Row 1
-            const rows = page.locator('div.flex.items-center.gap-2.bg-white');
+            // Condition Row 1 (dark theme uses bg-dark-bg-secondary)
+            const rows = page.locator('div.flex.items-center.gap-2.bg-dark-bg-secondary');
             await rows.first().locator('select').first().selectOption({ label: 'User Email' });
             await rows.first().locator('select').last().selectOption({ label: 'ends with' });
             await rows.first().locator('input').fill('@beta.com');
@@ -80,16 +80,17 @@ test.describe('Scenario 2: Advanced Segmentation Strategy', () => {
             const conditionRow = attributeSelect.locator('xpath=..');
             await conditionRow.locator('select').last().selectOption({ label: 'Beta Testers' });
 
-            // Select 'On' variation using ServeValue checkbox
-            await page.locator('#serveValue').check();
+            // Select 'On' variation using Toggle (role="switch")
+            // Use .last() to target the serve value toggle in the modal
+            await page.locator('[role="switch"]').last().click();
 
-            // Debug: Check condition rows and generated CEL
-            const rowCount = await page.locator('.flex.items-center.gap-2.bg-white').count();
+            // Debug: Check condition rows and generated CEL (dark theme)
+            const rowCount = await page.locator('.flex.items-center.gap-2.bg-dark-bg-secondary').count();
             console.log(`Condition rows: ${rowCount}`);
 
             // The generated CEL should be empty (or at least not contain user.country)
             // But if segment-only, the code block might be hidden due to condition=""
-            const codeBlock = page.locator('code.text-primary-700');
+            const codeBlock = page.locator('code').first();
             if (await codeBlock.isVisible()) {
                 const cel = await codeBlock.textContent();
                 console.log(`Generated CEL: ${cel}`);

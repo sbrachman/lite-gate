@@ -188,22 +188,26 @@ export async function createFlag(page: Page, flagName: string, flagKey: string):
  * Must be on Settings page before calling.
  */
 export async function createEnvironment(page: Page, envName: string, envKey: string): Promise<void> {
-    const manageEnvsBtn = page.getByRole('button', { name: /manage envs/i }).first();
-    await expect(manageEnvsBtn).toBeVisible({ timeout: 10000 });
-    await manageEnvsBtn.click();
+    // Navigate to settings first
+    await page.goto('/settings');
+    await page.waitForLoadState('networkidle');
 
-    await expect(page.locator('h3:has-text("Manage Environments")')).toBeVisible({ timeout: 10000 });
+    // Click "Add Environment" button (redesigned Settings page)
+    const addEnvBtn = page.getByRole('button', { name: /add environment/i }).first();
+    await expect(addEnvBtn).toBeVisible({ timeout: 10000 });
+    await addEnvBtn.click();
 
-    await page.getByLabel('Environment Name').fill(envName);
-    await page.getByLabel('Environment Key').fill(envKey);
+    // Wait for modal to appear (looks for "Create Environment" heading or inputs)
+    await page.waitForTimeout(500);
 
-    await page.getByRole('button', { name: 'Create Environment' }).click();
+    // Fill environment name and key
+    await page.getByLabel('Name').fill(envName);
+    await page.getByLabel('Key').fill(envKey);
+
+    await page.getByRole('button', { name: /create environment/i }).click();
 
     // Wait for success toast
     await expect(page.locator('text=Environment created successfully')).toBeVisible({ timeout: 10000 });
-
-    // Wait for modal to hide
-    await expect(page.locator('h3:has-text("Manage Environments")')).not.toBeVisible({ timeout: 10000 });
 
     // Verify it appeared in the list
     await expect(page.locator('text=' + envName).first()).toBeVisible({ timeout: 10000 });

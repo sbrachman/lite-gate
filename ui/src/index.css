@@ -1,11 +1,209 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  body {
-    @apply bg-gray-50 text-gray-900 antialiased font-sans;
+  :root {
+    /* Backgrounds - Midnight Engineer */
+    --bg-primary: #0a0a0b;
+    --bg-secondary: #141417;
+    --bg-tertiary: #1c1c21;
+    --bg-elevated: #202025;
+
+    /* Borders */
+    --border-subtle: #27272a;
+    --border-medium: #3f3f46;
+    --border-focus: #3b82f6;
+
+    /* Text */
+    --text-primary: #fafafa;
+    --text-secondary: #a1a1aa;
+    --text-muted: #52525b;
+    --text-disabled: #3f3f46;
+
+    /* Accents */
+    --accent-blue: #3b82f6;
+    --accent-blue-hover: #2563eb;
+    --accent-blue-muted: #1d4ed8;
+    --accent-green: #22c55e;
+    --accent-green-muted: #16a34a;
+    --accent-amber: #f59e0b;
+    --accent-amber-muted: #d97706;
+    --accent-red: #ef4444;
+    --accent-red-muted: #dc2626;
+    --accent-purple: #a855f7;
+
+    /* Shadows */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5), 0 4px 6px -4px rgb(0 0 0 / 0.4);
+
+    /* Spacing */
+    --spacing-unit: 4px;
+
+    /* Radius */
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+
+    /* Transitions */
+    --transition-fast: 100ms ease;
+    --transition-normal: 150ms ease;
+    --transition-slow: 250ms ease-out;
   }
+
+  * {
+    @apply border-[var(--border-subtle)];
+  }
+
+  body {
+    @apply antialiased;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  }
+
+  /* Custom scrollbar for dark theme */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--bg-primary);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-medium);
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+  }
+
+  /* Focus visible for accessibility */
+  :focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+  }
+
+  /* Code/mono text */
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+  }
+}
+
+@layer components {
+  /* Skeleton loader animation */
+  .skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--bg-tertiary) 25%,
+      var(--bg-elevated) 50%,
+      var(--bg-tertiary) 75%
+    );
+    background-size: 200% 100%;
+    animation: skeleton-loading 1.5s ease-in-out infinite;
+  }
+
+  @keyframes skeleton-loading {
+    0% {
+      background-position: 200% 0;
+    }
+    100% {
+      background-position: -200% 0;
+    }
+  }
+
+  /* Shake animation for errors */
+  .shake {
+    animation: shake 0.2s ease-in-out;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+
+  /* Slide animations */
+  .slide-in-right {
+    animation: slideInRight var(--transition-slow) forwards;
+  }
+
+  .slide-out-right {
+    animation: slideOutRight 200ms ease-in forwards;
+  }
+
+  @keyframes slideInRight {
+    from {
+      transform: translateX(100%);
+      opacity: 0;
+    }
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes slideOutRight {
+    from {
+      transform: translateX(0);
+      opacity: 1;
+    }
+    to {
+      transform: translateX(100%);
+      opacity: 0;
+    }
+  }
+
+  /* Fade in with stagger support */
+  .fade-in {
+    animation: fadeIn var(--transition-normal) forwards;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Success flash */
+  .flash-success {
+    animation: flashSuccess 0.5s ease-out;
+  }
+
+  @keyframes flashSuccess {
+    0%, 100% { background-color: transparent; }
+    50% { background-color: rgba(34, 197, 94, 0.2); }
+  }
+}
+
+@layer utilities {
+  /* Text colors using CSS vars */
+  .text-primary { color: var(--text-primary); }
+  .text-secondary { color: var(--text-secondary); }
+  .text-muted { color: var(--text-muted); }
+
+  /* Background colors using CSS vars */
+  .bg-app { background-color: var(--bg-primary); }
+  .bg-surface { background-color: var(--bg-secondary); }
+  .bg-surface-elevated { background-color: var(--bg-tertiary); }
+
+  /* Border colors */
+  .border-subtle { border-color: var(--border-subtle); }
+  .border-focus { border-color: var(--border-focus); }
+
+  /* Accent utilities */
+  .text-accent { color: var(--accent-blue); }
+  .text-success { color: var(--accent-green); }
+  .text-warning { color: var(--accent-amber); }
+  .text-danger { color: var(--accent-red); }
+
+  .bg-accent { background-color: var(--accent-blue); }
+  .bg-success { background-color: var(--accent-green); }
+  .bg-warning { background-color: var(--accent-amber); }
+  .bg-danger { background-color: var(--accent-red); }
 }

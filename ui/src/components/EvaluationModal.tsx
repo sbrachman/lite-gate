@@ -75,33 +75,36 @@ export default function EvaluationModal({ isOpen, onClose, target }: EvaluationM
     return (
         <div className="fixed inset-0 z-50 overflow-y-auto">
             <div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-                <div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" onClick={onClose} />
+                <div className="fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity" onClick={onClose} />
 
-                <div className="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
-                    <div className="bg-white px-4 pb-4 pt-5 sm:p-6">
-                        <div className="flex items-center justify-between mb-4">
-                            <div className="flex items-center gap-2">
-                                <div className="p-2 bg-primary-50 rounded-lg">
-                                    <BeakerIcon className="h-6 w-6 text-primary-600" />
+                <div className="relative transform overflow-hidden rounded-md bg-dark-bg-secondary border border-dark-border-subtle text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
+                    <div className="px-6 py-5">
+                        <div className="flex items-center justify-between mb-6">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 bg-accent-purple/10 rounded-md">
+                                    <BeakerIcon className="h-6 w-6 text-accent-purple" />
                                 </div>
                                 <div>
-                                    <h3 className="text-lg font-semibold leading-6 text-gray-900">
+                                    <h3 className="text-lg font-bold text-dark-text-primary font-mono">
                                         Test Targeting: {target.name}
                                     </h3>
-                                    <p className="text-sm text-gray-500">
+                                    <p className="text-sm text-dark-text-muted">
                                         {target.type === 'flag' ? 'Evaluate flag targeting rules' : 'Test segment membership logic'}
                                     </p>
                                 </div>
                             </div>
-                            <button onClick={onClose} className="text-gray-400 hover:text-gray-500">
-                                <XMarkIcon className="h-6 w-6" />
+                            <button
+                                onClick={onClose}
+                                className="text-dark-text-muted hover:text-dark-text-primary transition-colors p-1 rounded hover:bg-dark-bg-tertiary"
+                            >
+                                <XMarkIcon className="h-5 w-5" />
                             </button>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    <label className="block text-xs font-medium text-dark-text-secondary mb-1.5 uppercase tracking-wider">
                                         Evaluation Context (JSON)
                                     </label>
                                     <textarea
@@ -109,16 +112,17 @@ export default function EvaluationModal({ isOpen, onClose, target }: EvaluationM
                                         value={context}
                                         onChange={(e) => setContext(e.target.value)}
                                         rows={12}
-                                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono bg-gray-50"
+                                        className="block w-full rounded-md border border-dark-border-subtle bg-dark-bg-tertiary px-3 py-2 text-sm text-dark-text-primary font-mono placeholder:text-dark-text-muted focus:outline-none focus:border-dark-border-focus focus:ring-1 focus:ring-dark-border-focus"
                                         placeholder="Enter context JSON..."
                                     />
-                                    <p className="mt-2 text-xs text-gray-500">
+                                    <p className="mt-2 text-xs text-dark-text-muted">
                                         Provide the user attributes to test against targeting rules.
                                     </p>
                                 </div>
                                 <Button
                                     onClick={handleEvaluate}
                                     disabled={loading}
+                                    isLoading={loading}
                                     className="w-full"
                                 >
                                     {loading ? 'Evaluating...' : 'Run Evaluation'}
@@ -126,35 +130,35 @@ export default function EvaluationModal({ isOpen, onClose, target }: EvaluationM
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                <label className="block text-xs font-medium text-dark-text-secondary mb-1.5 uppercase tracking-wider">
                                     Evaluation Result
                                 </label>
                                 {result ? (
-                                    <Card className="p-4 bg-gray-50 h-full">
+                                    <Card className="p-4 bg-dark-bg-tertiary h-full">
                                         {target.type === 'flag' ? (
                                             <div className="space-y-4">
                                                 <div className="flex items-center justify-between">
-                                                    <span className="text-sm text-gray-500">Value:</span>
-                                                    <span className="font-mono text-lg font-bold text-primary-600">
+                                                    <span className="text-sm text-dark-text-muted">Value:</span>
+                                                    <span className="font-mono text-lg font-bold text-accent-blue">
                                                         {JSON.stringify(result.value)}
                                                     </span>
                                                 </div>
                                                 {result.variationName && (
                                                     <div className="flex items-center justify-between">
-                                                        <span className="text-sm text-gray-500">Variation:</span>
+                                                        <span className="text-sm text-dark-text-muted">Variation:</span>
                                                         <Badge variant="neutral">{result.variationName}</Badge>
                                                     </div>
                                                 )}
                                                 <div className="flex items-center justify-between">
-                                                    <span className="text-sm text-gray-500">Reason:</span>
+                                                    <span className="text-sm text-dark-text-muted">Reason:</span>
                                                     <Badge variant={result.reason === 'rule_match' ? 'success' : 'neutral'}>
                                                         {result.reason}
                                                     </Badge>
                                                 </div>
                                                 {result.ruleId && (
-                                                    <div className="pt-2 border-t border-gray-200">
-                                                        <p className="text-xs text-gray-400">Matched Rule:</p>
-                                                        <p className="text-sm font-medium text-gray-700">
+                                                    <div className="pt-3 border-t border-dark-border-subtle">
+                                                        <p className="text-xs text-dark-text-muted uppercase tracking-wider mb-1">Matched Rule</p>
+                                                        <p className="text-sm font-medium text-dark-text-primary">
                                                             {result.ruleName || `Rule ${result.ruleId.slice(0, 8)}...`}
                                                         </p>
                                                     </div>
@@ -164,18 +168,18 @@ export default function EvaluationModal({ isOpen, onClose, target }: EvaluationM
                                             <div className="flex flex-col items-center justify-center h-full py-8 space-y-4">
                                                 {result.match ? (
                                                     <>
-                                                        <CheckCircleIcon className="h-16 w-16 text-green-500" />
+                                                        <CheckCircleIcon className="h-16 w-16 text-accent-green" />
                                                         <div className="text-center">
-                                                            <p className="text-lg font-bold text-green-600">Matched</p>
-                                                            <p className="text-sm text-gray-500">The context matches segment rules.</p>
+                                                            <p className="text-lg font-bold text-accent-green">Matched</p>
+                                                            <p className="text-sm text-dark-text-muted">The context matches segment rules.</p>
                                                         </div>
                                                     </>
                                                 ) : (
                                                     <>
-                                                        <XCircleIcon className="h-16 w-16 text-red-500" />
+                                                        <XCircleIcon className="h-16 w-16 text-accent-red" />
                                                         <div className="text-center">
-                                                            <p className="text-lg font-bold text-red-600">No Match</p>
-                                                            <p className="text-sm text-gray-500">The context does not match segment rules.</p>
+                                                            <p className="text-lg font-bold text-accent-red">No Match</p>
+                                                            <p className="text-sm text-dark-text-muted">The context does not match segment rules.</p>
                                                         </div>
                                                     </>
                                                 )}
@@ -183,12 +187,12 @@ export default function EvaluationModal({ isOpen, onClose, target }: EvaluationM
                                         )}
                                     </Card>
                                 ) : error ? (
-                                    <Card className="p-4 bg-red-50 border-red-200 h-full flex flex-col items-center justify-center text-red-600">
+                                    <Card className="p-4 bg-accent-red/10 border-accent-red/20 h-full flex flex-col items-center justify-center text-accent-red">
                                         <XCircleIcon className="h-12 w-12 mb-2" />
                                         <p className="text-sm font-medium">{error}</p>
                                     </Card>
                                 ) : (
-                                    <Card className="p-4 border-dashed border-2 bg-gray-50 h-[calc(100%-1.25rem)] flex flex-col items-center justify-center text-gray-400">
+                                    <Card className="p-4 border-dashed border-2 border-dark-border-subtle bg-dark-bg-tertiary h-[calc(100%-1.25rem)] flex flex-col items-center justify-center text-dark-text-muted">
                                         <BeakerIcon className="h-12 w-12 mb-2 opacity-20" />
                                         <p className="text-sm">Run evaluation to see results</p>
                                     </Card>
