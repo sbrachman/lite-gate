@@ -80,7 +80,7 @@ func (s *AuditService) LogFlagRestore(ctx context.Context, userID uuid.UUID, fla
 	s.log(ctx, domain.CreateAuditLogInput{
 		ProjectID:  &flag.ProjectID,
 		UserID:     &userID,
-		Action:     "restore",
+		Action:     domain.AuditActionRestore,
 		EntityType: domain.AuditEntityFlag,
 		EntityID:   flag.ID,
 		EntityName: flag.Name,
@@ -503,17 +503,6 @@ func (s *AuditService) diffRules(before, after *domain.Rule) domain.AuditChanges
 	}
 
 	return changes
-}
-
-// intPtrEqual compares two int pointers for equality
-func intPtrEqual(a, b *int) bool {
-	if a == nil && b == nil {
-		return true
-	}
-	if a == nil || b == nil {
-		return false
-	}
-	return *a == *b
 }
 
 // diffSegments returns changes between two segments

@@ -778,3 +778,71 @@ func (m *MockTransactor) Transaction(ctx context.Context, fn func(tx repository.
 	}
 	return fn(nil) // Default: call fn with nil (tests can mock tx if needed)
 }
+
+// MockAnalyticsRepository implements repository.AnalyticsRepository for testing
+type MockAnalyticsRepository struct {
+	UpsertSummaryFunc             func(ctx context.Context, flagID, envID uuid.UUID, periodStart time.Time, periodType domain.PeriodType, evaluations int64, variation string, reason string) error
+	BatchUpsertSummariesFunc      func(ctx context.Context, rows []domain.SummaryRow) error
+	GetFlagStatsFunc              func(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time) (*domain.EvaluationStats, error)
+	GetProjectSummaryFunc         func(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error)
+	GetTopFlagsFunc               func(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time, limit int) ([]domain.FlagUsage, error)
+	GetEvaluationTimeSeriesFunc   func(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time, granularity domain.PeriodType) ([]domain.TimeSeriesPoint, error)
+	DeleteOldSummariesFunc        func(ctx context.Context, before time.Time) (int64, error)
+	AggregateHourlyToDailyFunc    func(ctx context.Context, before time.Time) error
+}
+
+func (m *MockAnalyticsRepository) UpsertSummary(ctx context.Context, flagID, envID uuid.UUID, periodStart time.Time, periodType domain.PeriodType, evaluations int64, variation string, reason string) error {
+	if m.UpsertSummaryFunc != nil {
+		return m.UpsertSummaryFunc(ctx, flagID, envID, periodStart, periodType, evaluations, variation, reason)
+	}
+	return nil
+}
+
+func (m *MockAnalyticsRepository) BatchUpsertSummaries(ctx context.Context, rows []domain.SummaryRow) error {
+	if m.BatchUpsertSummariesFunc != nil {
+		return m.BatchUpsertSummariesFunc(ctx, rows)
+	}
+	return nil
+}
+
+func (m *MockAnalyticsRepository) GetFlagStats(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time) (*domain.EvaluationStats, error) {
+	if m.GetFlagStatsFunc != nil {
+		return m.GetFlagStatsFunc(ctx, flagID, envID, startTime, endTime)
+	}
+	return nil, nil
+}
+
+func (m *MockAnalyticsRepository) GetProjectSummary(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time) (*domain.AnalyticsSummary, error) {
+	if m.GetProjectSummaryFunc != nil {
+		return m.GetProjectSummaryFunc(ctx, projectID, envID, startTime, endTime)
+	}
+	return nil, nil
+}
+
+func (m *MockAnalyticsRepository) GetTopFlags(ctx context.Context, projectID uuid.UUID, envID *uuid.UUID, startTime, endTime time.Time, limit int) ([]domain.FlagUsage, error) {
+	if m.GetTopFlagsFunc != nil {
+		return m.GetTopFlagsFunc(ctx, projectID, envID, startTime, endTime, limit)
+	}
+	return nil, nil
+}
+
+func (m *MockAnalyticsRepository) GetEvaluationTimeSeries(ctx context.Context, flagID, envID uuid.UUID, startTime, endTime time.Time, granularity domain.PeriodType) ([]domain.TimeSeriesPoint, error) {
+	if m.GetEvaluationTimeSeriesFunc != nil {
+		return m.GetEvaluationTimeSeriesFunc(ctx, flagID, envID, startTime, endTime, granularity)
+	}
+	return nil, nil
+}
+
+func (m *MockAnalyticsRepository) DeleteOldSummaries(ctx context.Context, before time.Time) (int64, error) {
+	if m.DeleteOldSummariesFunc != nil {
+		return m.DeleteOldSummariesFunc(ctx, before)
+	}
+	return 0, nil
+}
+
+func (m *MockAnalyticsRepository) AggregateHourlyToDaily(ctx context.Context, before time.Time) error {
+	if m.AggregateHourlyToDailyFunc != nil {
+		return m.AggregateHourlyToDailyFunc(ctx, before)
+	}
+	return nil
+}

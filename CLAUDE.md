@@ -8,7 +8,7 @@ LiteGate is an enterprise-grade feature flag management platform with:
 - **Backend**: Go (Chi router, PostgreSQL with pgx/v5, Redis for caching)
 - **Frontend**: React/TypeScript (Vite, TailwindCSS, Headless UI)
 - **SDKs**: JavaScript/TypeScript, Python, Go
-- **Architecture**: Multi-tenant with Organizations, event-driven, plugin-extensible
+- **Architecture**: Multi-tenant with Organizations, event-driven
 
 ## Common Commands
 
@@ -67,7 +67,6 @@ npm run test:e2e        # Playwright E2E tests
 - **evaluation/** - Flag evaluation logic shared with SDKs
 - **events/** - Event bus with pub/sub for cache invalidation and streaming
 - **logger/** - Structured logging
-- **plugin/** - Plugin architecture (auth, storage, notifications, metrics)
 - **repository/postgres/** - PostgreSQL implementations
 - **service/** - Business logic (evaluation, audit, scheduling, webhooks)
 
@@ -107,15 +106,6 @@ Key relationships:
 - **L2 (Redis)**: Distributed cache for multi-instance deployments
 - **Write-through**: Updates go to both layers
 - **Event-driven invalidation**: Changes trigger cache purges
-
-### Plugin System
-Extensible via `internal/plugin/`:
-- Auth providers (custom OAuth, LDAP)
-- Storage backends
-- Notification channels (Slack, email)
-- Metrics exporters (Prometheus, StatsD)
-- Audit destinations
-- Evaluation hooks
 
 ### Authentication
 - JWT tokens (7-day expiry) stored in localStorage and httpOnly cookies

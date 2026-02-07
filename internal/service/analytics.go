@@ -78,6 +78,7 @@ func (s *AnalyticsService) ReceiveEvents(ctx context.Context, envID, projectID u
 	for k, st := range aggs {
 		f, err := s.flagRepo.GetByKey(ctx, projectID, k.f)
 		if err != nil {
+			logger.Warn("Skipping analytics for unknown flag", "flagKey", k.f, "projectId", projectID, "error", err)
 			continue
 		}
 		rows = append(rows, domain.SummaryRow{
