@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
 import FlagDetail from './FlagDetail';
-import { flags, rules, auditLogs, scheduledChanges, segments } from '../services/api';
+import { flags, auditLogs, scheduledChanges, segments } from '../services/api';
 import { ProjectProvider } from '../contexts/ProjectContext';
 import type { FlagWithEnv } from '../types';
 
