@@ -80,7 +80,7 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
         >
-          <div className="fixed inset-0 bg-gray-500 bg-opacity-25 transition-opacity" />
+          <div className="fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity" />
         </Transition.Child>
 
         <div className="fixed inset-0 z-10 overflow-y-auto p-4 sm:p-6 md:p-20">
@@ -93,15 +93,15 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
             leaveFrom="opacity-100 scale-100"
             leaveTo="opacity-0 scale-95"
           >
-            <Dialog.Panel className="mx-auto max-w-xl transform overflow-hidden rounded-xl bg-white shadow-2xl ring-1 ring-black ring-opacity-5 transition-all">
+            <Dialog.Panel className="mx-auto max-w-xl transform overflow-hidden rounded-md bg-dark-bg-secondary border border-dark-border-subtle shadow-2xl transition-all">
               <Combobox onChange={handleSelect}>
                 <div className="relative">
                   <MagnifyingGlassIcon
-                    className="pointer-events-none absolute left-4 top-3.5 h-5 w-5 text-gray-400"
+                    className="pointer-events-none absolute left-4 top-3.5 h-5 w-5 text-dark-text-muted"
                     aria-hidden="true"
                   />
                   <Combobox.Input
-                    className="h-12 w-full border-0 bg-transparent pl-11 pr-4 text-gray-900 placeholder:text-gray-400 focus:ring-0 sm:text-sm"
+                    className="h-12 w-full border-0 bg-transparent pl-11 pr-4 text-dark-text-primary placeholder:text-dark-text-muted focus:ring-0 sm:text-sm"
                     placeholder="Search flags..."
                     onChange={(event) => setQuery(event.target.value)}
                     autoComplete="off"
@@ -109,23 +109,23 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
                 </div>
 
                 {loading ? (
-                  <div className="border-t border-gray-100 px-6 py-14 text-center text-sm">
-                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600 mx-auto" />
-                    <p className="mt-2 text-gray-500">Loading flags...</p>
+                  <div className="border-t border-dark-border-subtle px-6 py-14 text-center text-sm">
+                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-accent-blue mx-auto" />
+                    <p className="mt-2 text-dark-text-muted">Loading flags...</p>
                   </div>
                 ) : !selectedProject ? (
-                  <div className="border-t border-gray-100 px-6 py-14 text-center text-sm">
-                    <p className="text-gray-500">Please select a project first</p>
+                  <div className="border-t border-dark-border-subtle px-6 py-14 text-center text-sm">
+                    <p className="text-dark-text-muted">Please select a project first</p>
                   </div>
                 ) : filteredFlags.length === 0 && query !== '' ? (
-                  <div className="border-t border-gray-100 px-6 py-14 text-center text-sm">
-                    <FlagIcon className="mx-auto h-6 w-6 text-gray-400" />
-                    <p className="mt-2 text-gray-500">No flags found for "{query}"</p>
+                  <div className="border-t border-dark-border-subtle px-6 py-14 text-center text-sm">
+                    <FlagIcon className="mx-auto h-6 w-6 text-dark-text-muted" />
+                    <p className="mt-2 text-dark-text-muted">No flags found for "{query}"</p>
                   </div>
                 ) : filteredFlags.length > 0 ? (
                   <Combobox.Options
                     static
-                    className="max-h-72 scroll-py-2 overflow-y-auto py-2 text-sm text-gray-800"
+                    className="max-h-72 scroll-py-2 overflow-y-auto py-2 text-sm text-dark-text-secondary border-t border-dark-border-subtle"
                   >
                     {filteredFlags.map((flag) => (
                       <Combobox.Option
@@ -134,7 +134,7 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
                         className={({ active }) =>
                           cn(
                             'cursor-pointer select-none px-4 py-2',
-                            active && 'bg-primary-600 text-white'
+                            active && 'bg-accent-blue text-white'
                           )
                         }
                       >
@@ -143,15 +143,17 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
                             <FlagIcon
                               className={cn(
                                 'h-5 w-5 flex-shrink-0',
-                                active ? 'text-white' : 'text-gray-400'
+                                active ? 'text-white' : 'text-dark-text-muted'
                               )}
                             />
                             <div className="ml-3 flex-auto truncate">
-                              <span className="font-medium">{flag.name}</span>
+                              <span className={cn('font-medium', active ? 'text-white' : 'text-dark-text-primary')}>
+                                {flag.name}
+                              </span>
                               <span
                                 className={cn(
                                   'ml-2 text-xs font-mono',
-                                  active ? 'text-primary-200' : 'text-gray-500'
+                                  active ? 'text-blue-200' : 'text-dark-text-muted'
                                 )}
                               >
                                 {flag.key}
@@ -159,8 +161,8 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
                             </div>
                             <span
                               className={cn(
-                                'ml-2 flex-none text-xs font-semibold uppercase',
-                                active ? 'text-primary-100' : 'text-gray-400'
+                                'ml-2 flex-none text-xs font-medium uppercase',
+                                active ? 'text-blue-100' : 'text-dark-text-muted'
                               )}
                             >
                               {flag.type}
@@ -171,29 +173,29 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
                     ))}
                   </Combobox.Options>
                 ) : (
-                  <div className="border-t border-gray-100 px-6 py-14 text-center text-sm">
-                    <FlagIcon className="mx-auto h-6 w-6 text-gray-400" />
-                    <p className="mt-2 text-gray-500">No flags in this project</p>
+                  <div className="border-t border-dark-border-subtle px-6 py-14 text-center text-sm">
+                    <FlagIcon className="mx-auto h-6 w-6 text-dark-text-muted" />
+                    <p className="mt-2 text-dark-text-muted">No flags in this project</p>
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center bg-gray-50 px-4 py-2.5 text-xs text-gray-700 border-t border-gray-100">
-                  <kbd className="mx-1 flex h-5 w-5 items-center justify-center rounded border border-gray-300 bg-white font-semibold text-gray-500">
+                <div className="flex flex-wrap items-center bg-dark-bg-primary px-4 py-2.5 text-xs text-dark-text-muted border-t border-dark-border-subtle">
+                  <kbd className="mx-1 flex h-5 w-5 items-center justify-center rounded border border-dark-border-subtle bg-dark-bg-tertiary font-medium text-dark-text-secondary">
                     <svg className="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                     </svg>
                   </kbd>
-                  <kbd className="mx-1 flex h-5 w-5 items-center justify-center rounded border border-gray-300 bg-white font-semibold text-gray-500">
+                  <kbd className="mx-1 flex h-5 w-5 items-center justify-center rounded border border-dark-border-subtle bg-dark-bg-tertiary font-medium text-dark-text-secondary">
                     <svg className="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
                     </svg>
                   </kbd>
                   <span className="ml-1">to navigate</span>
-                  <kbd className="mx-1 ml-4 flex h-5 w-8 items-center justify-center rounded border border-gray-300 bg-white font-semibold text-gray-500 text-[10px]">
+                  <kbd className="mx-1 ml-4 flex h-5 w-8 items-center justify-center rounded border border-dark-border-subtle bg-dark-bg-tertiary font-medium text-dark-text-secondary text-[10px]">
                     Enter
                   </kbd>
                   <span className="ml-1">to select</span>
-                  <kbd className="mx-1 ml-4 flex h-5 w-6 items-center justify-center rounded border border-gray-300 bg-white font-semibold text-gray-500 text-[10px]">
+                  <kbd className="mx-1 ml-4 flex h-5 w-6 items-center justify-center rounded border border-dark-border-subtle bg-dark-bg-tertiary font-medium text-dark-text-secondary text-[10px]">
                     Esc
                   </kbd>
                   <span className="ml-1">to close</span>

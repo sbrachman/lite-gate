@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PlusIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
+import { PlusIcon, MagnifyingGlassIcon, FlagIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import { flags } from '../services/api';
 import type { Flag } from '../types';
@@ -9,6 +9,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
+import { Toggle } from '../components/ui/Toggle';
 import { useProject } from '../contexts/ProjectContext';
 
 
@@ -51,7 +52,7 @@ export default function Flags() {
   if (projectLoading || loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent-blue" />
       </div>
     );
   }
@@ -60,49 +61,49 @@ export default function Flags() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">Feature Flags</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="text-2xl font-bold tracking-tight text-dark-text-primary font-mono">Feature Flags</h1>
+          <p className="mt-1 text-sm text-dark-text-secondary">
             Manage your feature flags and targeting rules
           </p>
         </div>
         <div className="flex items-center gap-3">
           <Button onClick={() => setShowCreateModal(true)}>
-            <PlusIcon className="-ml-1 mr-2 h-5 w-5" />
+            <PlusIcon className="-ml-1 mr-2 h-4 w-4" />
             New Flag
           </Button>
         </div>
       </div>
 
       <Card>
-        <div className="p-4 border-b border-gray-100 bg-gray-50/50 flex flex-col sm:flex-row gap-4 items-center justify-between">
+        <div className="p-4 border-b border-dark-border-subtle flex flex-col sm:flex-row gap-4 items-center justify-between">
           <div className="relative w-full sm:w-72">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <MagnifyingGlassIcon className="h-4 w-4 text-gray-400" />
+              <MagnifyingGlassIcon className="h-4 w-4 text-dark-text-muted" />
             </div>
             <input
               type="text"
               placeholder="Search flags..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="block w-full rounded-md border-0 py-1.5 pl-9 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6"
+              className="block w-full h-9 rounded-md border border-dark-border-subtle bg-dark-bg-tertiary pl-9 pr-3 text-sm text-dark-text-primary placeholder:text-dark-text-muted focus:outline-none focus:border-dark-border-focus focus:ring-1 focus:ring-dark-border-focus"
             />
           </div>
 
           {environments.length > 0 && (
-            <div className="flex space-x-1 bg-gray-200/50 p-1 rounded-lg">
+            <div className="flex space-x-1 bg-dark-bg-tertiary p-1 rounded-md">
               {environments.map((env) => (
                 <button
                   key={env.id}
                   onClick={() => selectEnvironment(env.id)}
                   className={clsx(
-                    'px-3 py-1.5 text-xs font-medium rounded-md transition-colors',
+                    'px-3 py-1.5 text-xs font-medium rounded transition-colors flex items-center gap-1.5',
                     selectedEnvironment?.id === env.id
-                      ? 'bg-white text-gray-900 shadow-sm'
-                      : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200/50'
+                      ? 'bg-dark-bg-secondary text-dark-text-primary'
+                      : 'text-dark-text-muted hover:text-dark-text-secondary'
                   )}
                 >
                   <span
-                    className={clsx("inline-block w-2 h-2 rounded-full mr-1.5")}
+                    className="w-2 h-2 rounded-full"
                     style={{ backgroundColor: env.color }}
                   />
                   {env.name}
@@ -111,64 +112,60 @@ export default function Flags() {
             </div>
           )}
 
-          <div className="flex items-center ml-2 border-l pl-4 border-gray-200">
-            <label className="inline-flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                className="sr-only peer"
-                checked={showDeleted}
-                onChange={(e) => setShowDeleted(e.target.checked)}
-              />
-              <div className="relative w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-600"></div>
-              <span className="ms-2 text-xs font-medium text-gray-500">Deleted</span>
-            </label>
+          <div className="flex items-center gap-2 border-l border-dark-border-subtle pl-4">
+            <Toggle
+              checked={showDeleted}
+              onChange={setShowDeleted}
+              size="sm"
+            />
+            <span className="text-xs text-dark-text-muted">Show deleted</span>
           </div>
         </div>
 
         {filteredFlags.length === 0 ? (
           <div className="text-center py-16 p-6">
-            <div className="mx-auto h-12 w-12 text-gray-400">
-              <PlusIcon className="h-full w-full opacity-20" />
+            <div className="mx-auto h-12 w-12 rounded-full bg-dark-bg-tertiary flex items-center justify-center mb-4">
+              <FlagIcon className="h-6 w-6 text-dark-text-muted" />
             </div>
-            <h3 className="mt-2 text-sm font-semibold text-gray-900">No flags found</h3>
-            <p className="mt-1 text-sm text-gray-500">
+            <h3 className="text-sm font-medium text-dark-text-primary">No flags found</h3>
+            <p className="mt-1 text-sm text-dark-text-muted">
               Get started by creating a new feature flag.
             </p>
             <div className="mt-6">
               <Button onClick={() => setShowCreateModal(true)} variant="secondary">
-                <PlusIcon className="-ml-1 mr-2 h-5 w-5" />
+                <PlusIcon className="-ml-1 mr-2 h-4 w-4" />
                 New Flag
               </Button>
             </div>
           </div>
         ) : (
-          <ul className="divide-y divide-gray-100">
+          <ul className="divide-y divide-dark-border-subtle">
             {filteredFlags.map((flag) => (
-              <li key={flag.id} className="group hover:bg-gray-50/50 transition-colors">
-                <div className="px-6 py-4 flex items-center justify-between">
+              <li key={flag.id} className="group hover:bg-dark-bg-tertiary transition-colors">
+                <div className="px-4 py-3 flex items-center justify-between">
                   <div className="flex-1 min-w-0 pr-4">
                     <div className="flex items-center gap-3">
                       <Link
                         to={`/flags/${flag.id}`}
-                        className="text-sm font-semibold text-gray-900 hover:text-primary-600"
+                        className="text-sm font-medium text-dark-text-primary hover:text-accent-blue transition-colors"
                       >
                         {flag.name}
                       </Link>
-                      <Badge variant="neutral" className="font-mono text-[10px] uppercase tracking-wider">
+                      <Badge variant="neutral" size="sm" className="font-mono">
                         {flag.key}
                       </Badge>
                       {flag.deletedAt && (
-                        <Badge variant="error" className="text-[10px] uppercase tracking-wider">Deleted</Badge>
+                        <Badge variant="error" size="sm">Deleted</Badge>
                       )}
                     </div>
                     {flag.description && (
-                      <p className="mt-1 text-sm text-gray-500 truncate max-w-2xl">
+                      <p className="mt-1 text-sm text-dark-text-muted truncate max-w-2xl">
                         {flag.description}
                       </p>
                     )}
                   </div>
-                  <div className="flex items-center gap-4">
-                    <Badge variant="neutral">{flag.type}</Badge>
+                  <div className="flex items-center gap-3">
+                    <Badge variant="neutral" size="sm" className="uppercase font-mono">{flag.type}</Badge>
                     <Button variant="ghost" size="sm" as={Link} to={`/flags/${flag.id}`}>
                       Manage
                     </Button>
@@ -267,11 +264,11 @@ function CreateFlagModal({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       <div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75" onClick={onClose} />
-        <div className="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-xl">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm" onClick={onClose} />
+        <div className="relative transform overflow-hidden rounded-md bg-dark-bg-secondary border border-dark-border-subtle text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-xl">
           <form onSubmit={handleSubmit}>
-            <div className="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
-              <h3 className="text-lg font-bold leading-6 text-gray-900 mb-6">
+            <div className="px-6 py-5">
+              <h3 className="text-lg font-bold text-dark-text-primary mb-6 font-mono">
                 Create Feature Flag
               </h3>
               <div className="space-y-4">
@@ -288,21 +285,23 @@ function CreateFlagModal({
                   name="key"
                   value={key}
                   onChange={(e) => setKey(e.target.value)}
-                  placeholder={name.toLowerCase().replace(/\s+/g, '-')}
+                  placeholder={name.toLowerCase().replace(/\s+/g, '-') || 'auto-generated-from-name'}
+                  helperText="URL-safe identifier. Auto-generated from name if empty."
                 />
-                <div className="space-y-1">
-                  <label className="block text-sm font-semibold text-gray-700">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-dark-text-secondary">
                     Description
                   </label>
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     rows={2}
-                    className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                    className="block w-full rounded-md border border-dark-border-subtle bg-dark-bg-tertiary px-3 py-2 text-sm text-dark-text-primary placeholder:text-dark-text-muted focus:outline-none focus:border-dark-border-focus focus:ring-1 focus:ring-dark-border-focus"
+                    placeholder="Optional description of this flag's purpose"
                   />
                 </div>
                 <div>
-                  <label htmlFor="flag-type" className="block text-sm font-semibold text-gray-700">
+                  <label htmlFor="flag-type" className="block text-xs font-medium text-dark-text-secondary mb-1.5">
                     Type
                   </label>
                   <select
@@ -310,7 +309,7 @@ function CreateFlagModal({
                     name="type"
                     value={type}
                     onChange={(e) => handleTypeChange(e.target.value as typeof type)}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                    className="block w-full h-9 rounded-md border border-dark-border-subtle bg-dark-bg-tertiary px-3 text-sm text-dark-text-primary focus:outline-none focus:border-dark-border-focus focus:ring-1 focus:ring-dark-border-focus"
                   >
                     <option value="boolean">Boolean</option>
                     <option value="string">String</option>
@@ -320,14 +319,14 @@ function CreateFlagModal({
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700">
+                  <label className="block text-xs font-medium text-dark-text-secondary mb-1.5">
                     Default Value
                   </label>
                   {type === 'boolean' ? (
                     <select
                       value={defaultValue}
                       onChange={(e) => setDefaultValue(e.target.value)}
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      className="block w-full h-9 rounded-md border border-dark-border-subtle bg-dark-bg-tertiary px-3 text-sm text-dark-text-primary focus:outline-none focus:border-dark-border-focus focus:ring-1 focus:ring-dark-border-focus"
                     >
                       <option value="true">true</option>
                       <option value="false">false</option>
@@ -338,7 +337,7 @@ function CreateFlagModal({
                       onChange={(e) => setDefaultValue(e.target.value)}
                       placeholder='{"key": "value"}'
                       rows={4}
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono"
+                      className="block w-full rounded-md border border-dark-border-subtle bg-dark-bg-tertiary px-3 py-2 text-sm text-dark-text-primary font-mono placeholder:text-dark-text-muted focus:outline-none focus:border-dark-border-focus focus:ring-1 focus:ring-dark-border-focus"
                     />
                   ) : (
                     <input
@@ -348,23 +347,22 @@ function CreateFlagModal({
                       onChange={(e) => setDefaultValue(e.target.value)}
                       placeholder={type === 'number' ? '0' : 'value'}
                       required
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      className="block w-full h-9 rounded-md border border-dark-border-subtle bg-dark-bg-tertiary px-3 text-sm text-dark-text-primary placeholder:text-dark-text-muted focus:outline-none focus:border-dark-border-focus focus:ring-1 focus:ring-dark-border-focus"
                     />
                   )}
                 </div>
               </div>
 
               {errorStatus && (
-                <div className="mt-4 p-3 bg-red-50 border border-red-100 rounded-md text-sm text-red-600">
+                <div className="mt-4 p-3 bg-accent-red/10 border border-accent-red/20 rounded-md text-sm text-accent-red">
                   {errorStatus}
                 </div>
               )}
             </div>
-            <div className="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+            <div className="bg-dark-bg-primary px-6 py-4 flex flex-row-reverse gap-3 border-t border-dark-border-subtle">
               <Button
                 type="submit"
                 isLoading={loading}
-                className="w-full sm:ml-3 sm:w-auto"
               >
                 Create Flag
               </Button>
@@ -372,7 +370,6 @@ function CreateFlagModal({
                 type="button"
                 variant="secondary"
                 onClick={onClose}
-                className="mt-3 w-full sm:mt-0 sm:w-auto"
               >
                 Cancel
               </Button>

@@ -12,20 +12,34 @@ interface ToggleProps {
     label?: string;
     description?: string;
     disabled?: boolean;
+    size?: 'sm' | 'md';
 }
 
-export function Toggle({ checked, onChange, label, description, disabled }: ToggleProps) {
+export function Toggle({ checked, onChange, label, description, disabled, size = 'md' }: ToggleProps) {
+    const sizes = {
+        sm: {
+            switch: 'h-5 w-9',
+            thumb: 'h-4 w-4',
+            translate: 'translate-x-4',
+        },
+        md: {
+            switch: 'h-6 w-11',
+            thumb: 'h-5 w-5',
+            translate: 'translate-x-5',
+        },
+    };
+
     return (
         <Switch.Group as="div" className="flex items-center justify-between">
             {(label || description) && (
                 <span className="flex flex-col flex-grow mr-4">
                     {label && (
-                        <Switch.Label as="span" className="text-sm font-medium leading-6 text-gray-900" passive>
+                        <Switch.Label as="span" className="text-sm font-medium text-dark-text-primary" passive>
                             {label}
                         </Switch.Label>
                     )}
                     {description && (
-                        <Switch.Description as="span" className="text-sm text-gray-500">
+                        <Switch.Description as="span" className="text-xs text-dark-text-secondary">
                             {description}
                         </Switch.Description>
                     )}
@@ -36,15 +50,21 @@ export function Toggle({ checked, onChange, label, description, disabled }: Togg
                 onChange={onChange}
                 disabled={disabled}
                 className={cn(
-                    checked ? 'bg-primary-600' : 'bg-gray-200',
-                    'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
+                    'relative inline-flex flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent',
+                    'transition-colors duration-normal ease-in-out',
+                    'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue focus-visible:ring-offset-2 focus-visible:ring-offset-dark-bg-primary',
+                    'disabled:opacity-50 disabled:cursor-not-allowed',
+                    checked ? 'bg-accent-green' : 'bg-dark-border-medium',
+                    sizes[size].switch
                 )}
             >
                 <span
                     aria-hidden="true"
                     className={cn(
-                        checked ? 'translate-x-5' : 'translate-x-0',
-                        'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                        'pointer-events-none inline-block transform rounded-full bg-white shadow-sm ring-0',
+                        'transition duration-normal ease-in-out',
+                        checked ? sizes[size].translate : 'translate-x-0',
+                        sizes[size].thumb
                     )}
                 />
             </Switch>

@@ -25,8 +25,8 @@ test.describe('Global Search', () => {
     await registerNewUser(page);
     await expect(page.locator('h1')).toContainText('Dashboard');
 
-    // Click search button in header
-    const searchButton = page.locator('button').filter({ hasText: 'Search flags...' });
+    // Click search button in header (redesigned button just says "Search...")
+    const searchButton = page.locator('button').filter({ hasText: /Search\.\.\./ });
     await expect(searchButton).toBeVisible({ timeout: 10000 });
     await searchButton.click();
 

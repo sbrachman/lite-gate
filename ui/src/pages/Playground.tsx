@@ -25,7 +25,6 @@ export default function Playground() {
 
     const [searchParams] = useSearchParams();
 
-    // Handle URL parameter overrides for deep-linking
     useEffect(() => {
         const paramFlag = searchParams.get('flag');
         if (paramFlag && flagList.length > 0) {
@@ -37,7 +36,6 @@ export default function Playground() {
         }
     }, [searchParams, flagList]);
 
-    // Load data when project changes
     useEffect(() => {
         if (!selectedProject) {
             setFlagList([]);
@@ -78,8 +76,8 @@ export default function Playground() {
         <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-gray-900">Evaluation Playground</h1>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <h1 className="text-2xl font-bold tracking-tight text-dark-text-primary font-mono">Evaluation Playground</h1>
+                    <p className="mt-1 text-sm text-dark-text-secondary">
                         Experiment with targeting rules and test your configurations with sample data.
                     </p>
                 </div>
@@ -89,14 +87,14 @@ export default function Playground() {
                 {/* Sidebar Controls */}
                 <Card className="lg:col-span-1 p-4 space-y-6 h-fit">
                     <div>
-                        <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Current Project</label>
-                        <div className="px-3 py-2 bg-gray-50 rounded-md border border-gray-200">
-                            <span className="text-sm font-medium text-gray-900">{selectedProject?.name || 'No project selected'}</span>
+                        <label className="block text-xs font-medium text-dark-text-muted uppercase tracking-wider mb-2">Current Project</label>
+                        <div className="px-3 py-2 bg-dark-bg-tertiary rounded-md border border-dark-border-subtle">
+                            <span className="text-sm font-medium text-dark-text-primary">{selectedProject?.name || 'No project selected'}</span>
                         </div>
                     </div>
 
                     <div>
-                        <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Environment</label>
+                        <label className="block text-xs font-medium text-dark-text-muted uppercase tracking-wider mb-2">Environment</label>
                         {environments.length > 0 ? (
                             <div className="flex flex-wrap gap-2">
                                 {environments.map((e) => (
@@ -106,8 +104,8 @@ export default function Playground() {
                                         className={clsx(
                                             "flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
                                             selectedEnvironment?.id === e.id
-                                                ? "bg-primary-50 text-primary-700 ring-1 ring-primary-200"
-                                                : "bg-gray-50 text-gray-600 hover:bg-gray-100"
+                                                ? "bg-dark-bg-secondary text-dark-text-primary ring-1 ring-accent-blue/30"
+                                                : "bg-dark-bg-tertiary text-dark-text-muted hover:text-dark-text-secondary"
                                         )}
                                     >
                                         <span
@@ -119,12 +117,12 @@ export default function Playground() {
                                 ))}
                             </div>
                         ) : (
-                            <p className="text-sm text-gray-500 italic">No environments available</p>
+                            <p className="text-sm text-dark-text-muted italic">No environments available</p>
                         )}
                     </div>
 
-                    <div className="pt-4 border-t border-gray-100">
-                        <p className="text-xs text-gray-500 italic">
+                    <div className="pt-4 border-t border-dark-border-subtle">
+                        <p className="text-xs text-dark-text-muted">
                             Select a flag or segment below to test evaluation with a custom context.
                         </p>
                     </div>
@@ -132,12 +130,12 @@ export default function Playground() {
 
                 {/* Main Selection Area */}
                 <div className="lg:col-span-3 space-y-4">
-                    <div className="flex items-center gap-4 bg-white p-1 rounded-lg shadow-sm border border-gray-200">
+                    <div className="flex items-center gap-1 bg-dark-bg-tertiary p-1 rounded-md border border-dark-border-subtle">
                         <button
                             onClick={() => setTab('flags')}
                             className={clsx(
-                                "flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded-md transition-all",
-                                tab === 'flags' ? "bg-primary-50 text-primary-600 shadow-sm" : "text-gray-500 hover:text-gray-700"
+                                "flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded transition-all",
+                                tab === 'flags' ? "bg-dark-bg-secondary text-dark-text-primary" : "text-dark-text-muted hover:text-dark-text-secondary"
                             )}
                         >
                             <Squares2X2Icon className="h-4 w-4" />
@@ -146,8 +144,8 @@ export default function Playground() {
                         <button
                             onClick={() => setTab('segments')}
                             className={clsx(
-                                "flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded-md transition-all",
-                                tab === 'segments' ? "bg-primary-50 text-primary-600 shadow-sm" : "text-gray-500 hover:text-gray-700"
+                                "flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded transition-all",
+                                tab === 'segments' ? "bg-dark-bg-secondary text-dark-text-primary" : "text-dark-text-muted hover:text-dark-text-secondary"
                             )}
                         >
                             <UsersIcon className="h-4 w-4" />
@@ -156,68 +154,78 @@ export default function Playground() {
                     </div>
 
                     <div className="relative">
-                        <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                        <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-dark-text-muted" />
                         <input
                             type="text"
                             placeholder={`Search ${tab}...`}
                             value={filter}
                             onChange={(e) => setFilter(e.target.value)}
-                            className="block w-full rounded-md border-0 py-2.5 pl-10 pr-3 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-primary-600 sm:text-sm shadow-sm"
+                            className="block w-full h-10 rounded-md border border-dark-border-subtle bg-dark-bg-tertiary pl-10 pr-3 text-sm text-dark-text-primary placeholder:text-dark-text-muted focus:outline-none focus:border-dark-border-focus focus:ring-1 focus:ring-dark-border-focus"
                         />
                     </div>
 
                     {projectLoading || loading ? (
                         <div className="flex items-center justify-center h-64">
-                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
+                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent-blue" />
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {tab === 'flags' ? (
                                 filteredFlags.map((flag) => (
-                                    <Card key={flag.id} className="p-4 hover:border-primary-300 transition-colors cursor-pointer group" onClick={() => setTestingTarget({ type: 'flag', id: flag.id, name: flag.name })}>
+                                    <Card
+                                        key={flag.id}
+                                        className="p-4 hover:border-accent-blue/30 transition-colors cursor-pointer group"
+                                        onClick={() => setTestingTarget({ type: 'flag', id: flag.id, name: flag.name })}
+                                    >
                                         <div className="flex items-center justify-between mb-2">
                                             <div className="flex items-center gap-2">
-                                                <span className="text-sm font-bold text-gray-900">{flag.name}</span>
-                                                <Badge variant="neutral" className="text-[10px]">{flag.key}</Badge>
+                                                <span className="text-sm font-medium text-dark-text-primary">{flag.name}</span>
+                                                <Badge variant="neutral" size="sm" className="font-mono">{flag.key}</Badge>
                                             </div>
-                                            <BeakerIcon className="h-5 w-5 text-gray-300 group-hover:text-primary-500 transition-colors" />
+                                            <BeakerIcon className="h-5 w-5 text-dark-text-muted group-hover:text-accent-purple transition-colors" />
                                         </div>
-                                        <p className="text-xs text-gray-500 line-clamp-2 h-8">{flag.description || 'No description provided.'}</p>
-                                        <div className="mt-4 pt-4 border-t border-gray-50 flex items-center justify-between">
+                                        <p className="text-xs text-dark-text-muted line-clamp-2 h-8">{flag.description || 'No description provided.'}</p>
+                                        <div className="mt-4 pt-4 border-t border-dark-border-subtle flex items-center justify-between">
                                             <div className="flex items-center gap-1">
-                                                <AdjustmentsHorizontalIcon className="h-3 w-3 text-gray-400" />
-                                                <span className="text-[10px] text-gray-400 font-medium">Click to evaluate</span>
+                                                <AdjustmentsHorizontalIcon className="h-3 w-3 text-dark-text-muted" />
+                                                <span className="text-[10px] text-dark-text-muted font-medium">Click to evaluate</span>
                                             </div>
-                                            <Badge variant="neutral" className="text-[10px]">{flag.type}</Badge>
+                                            <Badge variant="neutral" size="sm" className="font-mono uppercase">{flag.type}</Badge>
                                         </div>
                                     </Card>
                                 ))
                             ) : (
                                 filteredSegments.map((segment) => (
-                                    <Card key={segment.id} className="p-4 hover:border-primary-300 transition-colors cursor-pointer group" onClick={() => setTestingTarget({ type: 'segment', id: segment.id, name: segment.name })}>
+                                    <Card
+                                        key={segment.id}
+                                        className="p-4 hover:border-accent-purple/30 transition-colors cursor-pointer group"
+                                        onClick={() => setTestingTarget({ type: 'segment', id: segment.id, name: segment.name })}
+                                    >
                                         <div className="flex items-center justify-between mb-2">
                                             <div className="flex items-center gap-2">
-                                                <span className="text-sm font-bold text-gray-900">{segment.name}</span>
-                                                <Badge variant="neutral" className="text-[10px]">{segment.key}</Badge>
+                                                <span className="text-sm font-medium text-dark-text-primary">{segment.name}</span>
+                                                <Badge variant="neutral" size="sm" className="font-mono">{segment.key}</Badge>
                                             </div>
-                                            <BeakerIcon className="h-5 w-5 text-gray-300 group-hover:text-primary-500 transition-colors" />
+                                            <BeakerIcon className="h-5 w-5 text-dark-text-muted group-hover:text-accent-purple transition-colors" />
                                         </div>
-                                        <p className="text-xs text-gray-500 line-clamp-2 h-8">{segment.description || 'No description provided.'}</p>
-                                        <div className="mt-4 pt-4 border-t border-gray-50 flex items-center justify-between">
+                                        <p className="text-xs text-dark-text-muted line-clamp-2 h-8">{segment.description || 'No description provided.'}</p>
+                                        <div className="mt-4 pt-4 border-t border-dark-border-subtle flex items-center justify-between">
                                             <div className="flex items-center gap-1">
-                                                <AdjustmentsHorizontalIcon className="h-3 w-3 text-gray-400" />
-                                                <span className="text-[10px] text-gray-400 font-medium">Click to evaluate</span>
+                                                <AdjustmentsHorizontalIcon className="h-3 w-3 text-dark-text-muted" />
+                                                <span className="text-[10px] text-dark-text-muted font-medium">Click to evaluate</span>
                                             </div>
-                                            <Badge variant="neutral" className="text-[10px]">{(segment.rules || []).length} Rules</Badge>
+                                            <Badge variant="neutral" size="sm">{(segment.rules || []).length} Rules</Badge>
                                         </div>
                                     </Card>
                                 ))
                             )}
 
                             {(tab === 'flags' ? filteredFlags : filteredSegments).length === 0 && (
-                                <div className="col-span-full py-12 text-center text-gray-400">
-                                    <MagnifyingGlassIcon className="mx-auto h-12 w-12 opacity-20 mb-2" />
-                                    <p>No {tab} found matching your filter.</p>
+                                <div className="col-span-full py-12 text-center">
+                                    <div className="mx-auto h-12 w-12 rounded-full bg-dark-bg-tertiary flex items-center justify-center mb-4">
+                                        <MagnifyingGlassIcon className="h-6 w-6 text-dark-text-muted" />
+                                    </div>
+                                    <p className="text-dark-text-muted">No {tab} found matching your filter.</p>
                                 </div>
                             )}
                         </div>
