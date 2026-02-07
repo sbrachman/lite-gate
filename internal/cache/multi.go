@@ -3,6 +3,8 @@ package cache
 import (
 	"context"
 	"time"
+
+	"github.com/litegate/lite-gate/internal/logger"
 )
 
 // MultiLevelCache is a cache that uses multiple cache backends in order.
@@ -51,7 +53,9 @@ func (c *MultiLevelCache) Get(ctx context.Context, key string) (interface{}, boo
 	// Check L2
 	if value, ok := c.l2.Get(ctx, key); ok {
 		// Populate L1 with the value
-		_ = c.l1.Set(ctx, key, value, c.l1TTL)
+		if err := c.l1.Set(ctx, key, value, c.l1TTL); err != nil {
+			logger.Warn("Failed to repopulate L1 cache from L2 hit", "key", key, "error", err)
+		}
 		return value, true
 	}
 

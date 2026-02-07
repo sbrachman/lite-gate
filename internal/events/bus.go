@@ -2,7 +2,10 @@ package events
 
 import (
 	"context"
+	"fmt"
 	"sync"
+
+	"github.com/litegate/lite-gate/internal/logger"
 )
 
 // Handler is a function that handles an event.
@@ -131,8 +134,7 @@ func (b *InMemoryBus) dispatch(ctx context.Context, event Event) error {
 	// Call handlers (errors are logged but don't stop other handlers)
 	for _, sub := range handlers {
 		if err := sub.handler(ctx, event); err != nil {
-			// Log error but continue with other handlers
-			// In production, this would use a proper logger
+			logger.Error("Event handler failed", "eventType", event.Type, "subscriptionId", sub.id, "error", err)
 			continue
 		}
 	}
@@ -223,7 +225,7 @@ func (b *InMemoryBus) Close() error {
 }
 
 func generateSubscriptionID(n int) string {
-	return "sub_" + string(rune('0'+n%10))
+	return fmt.Sprintf("sub_%d", n)
 }
 
 func removeFromSlice(slice []string, item string) []string {

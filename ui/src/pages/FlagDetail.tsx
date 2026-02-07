@@ -110,16 +110,18 @@ export default function FlagDetail() {
 
   const handleDeleteRule = async (ruleId: string) => {
     if (!flag) return;
+    const previousRules = flag.rules || [];
     try {
       setFlag({
         ...flag,
-        rules: (flag.rules || []).filter((r) => r.id !== ruleId),
+        rules: previousRules.filter((r) => r.id !== ruleId),
       });
       await rules.delete(ruleId);
       toast.success('Rule deleted');
     } catch (err) {
+      // Revert optimistic update
+      setFlag({ ...flag, rules: previousRules });
       toast.error('Failed to delete rule');
-      // In a real app we'd refetch or revert
     }
   };
 

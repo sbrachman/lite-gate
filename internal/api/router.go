@@ -16,6 +16,7 @@ import (
 	"github.com/litegate/lite-gate/internal/cache"
 	"github.com/litegate/lite-gate/internal/config"
 	"github.com/litegate/lite-gate/internal/events"
+	"github.com/litegate/lite-gate/internal/logger"
 	"github.com/litegate/lite-gate/internal/repository/postgres"
 	"github.com/litegate/lite-gate/internal/service"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -83,12 +84,9 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 		cfg.GitHub.RedirectURL,
 	)
 
-	// OIDC Provider
-	// OIDC Provider
+	// OIDC Provider (optional — handlers return 501 when nil)
 	var oidcProvider auth.OAuthProvider
 	if cfg.OIDC.Issuer != "" && cfg.OIDC.ClientID != "" {
-		// Create context for OIDC provider initialization
-		// Note: In production code we might want to handle this differently or ensure context is cancelled
 		ctx := context.Background()
 		var err error
 		oidcProvider, err = auth.NewOIDCProvider(ctx, auth.OIDCProviderConfig{
@@ -98,10 +96,7 @@ func NewRouterWithDeps(cfg *config.Config, deps *Dependencies) *chi.Mux {
 			RedirectURL:  cfg.OIDC.RedirectURL,
 		})
 		if err != nil {
-			// Log error but don't fail startup if OIDC is optional or misconfigured
-			// logger.Error("Failed to initialize OIDC provider", "error", err)
-			// For now we'll just panic or return nil, but let's just leave it nil if it fails for now
-			// In a real app we'd probably want to log this.
+			logger.Error("Failed to initialize OIDC provider, OIDC login will be unavailable", "error", err, "issuer", cfg.OIDC.Issuer)
 		}
 	}
 
