@@ -25,14 +25,17 @@ describe('Login', () => {
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
+    // Multiple "Sign In" buttons exist (tab + submit), just check at least one exists
+    expect(screen.getAllByRole('button', { name: /sign in/i }).length).toBeGreaterThan(0);
   });
 
   it('renders Sign In tab by default', () => {
     render(<Login onSuccess={mockOnSuccess} />);
 
-    const signInButton = screen.getByRole('button', { name: /^sign in$/i });
-    expect(signInButton).toHaveClass('bg-white');
+    // Find the tab button (type="button") - not the submit button
+    const signInButtons = screen.getAllByRole('button', { name: /^sign in$/i });
+    const tabButton = signInButtons.find(btn => btn.getAttribute('type') === 'button');
+    expect(tabButton).toHaveClass('bg-dark-bg-secondary');
   });
 
   it('switches to Register tab when clicked', async () => {
@@ -42,7 +45,7 @@ describe('Login', () => {
     const registerTab = screen.getByRole('button', { name: /^register$/i });
     await user.click(registerTab);
 
-    expect(registerTab).toHaveClass('bg-white');
+    expect(registerTab).toHaveClass('bg-dark-bg-secondary');
     expect(screen.getByLabelText(/name/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument();
   });
@@ -72,7 +75,10 @@ describe('Login', () => {
 
     await user.type(screen.getByLabelText(/email address/i), 'test@example.com');
     await user.type(screen.getByLabelText(/password/i), 'password123');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    // Find the submit button (type="submit") not the tab button
+    const submitButtons = screen.getAllByRole('button', { name: /sign in/i });
+    const submitButton = submitButtons.find(btn => btn.getAttribute('type') === 'submit')!;
+    await user.click(submitButton);
 
     await waitFor(() => {
       expect(auth.login).toHaveBeenCalledWith('test@example.com', 'password123');
@@ -115,7 +121,10 @@ describe('Login', () => {
 
     await user.type(screen.getByLabelText(/email address/i), 'wrong@example.com');
     await user.type(screen.getByLabelText(/password/i), 'wrongpassword');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    // Find the submit button (type="submit") not the tab button
+    const submitButtons = screen.getAllByRole('button', { name: /sign in/i });
+    const submitButton = submitButtons.find(btn => btn.getAttribute('type') === 'submit')!;
+    await user.click(submitButton);
 
     await waitFor(() => {
       expect(screen.getByText(errorMessage)).toBeInTheDocument();
@@ -151,10 +160,12 @@ describe('Login', () => {
 
     render(<Login onSuccess={mockOnSuccess} />);
 
-    // Trigger login error
+    // Trigger login error - find submit button specifically
     await user.type(screen.getByLabelText(/email address/i), 'test@example.com');
     await user.type(screen.getByLabelText(/password/i), 'wrong');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    const submitButtons = screen.getAllByRole('button', { name: /sign in/i });
+    const submitButton = submitButtons.find(btn => btn.getAttribute('type') === 'submit')!;
+    await user.click(submitButton);
 
     await waitFor(() => {
       expect(screen.getByText('Login error')).toBeInTheDocument();
@@ -182,14 +193,17 @@ describe('Login', () => {
 
     await user.type(screen.getByLabelText(/email address/i), 'test@example.com');
     await user.type(screen.getByLabelText(/password/i), 'password123');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+
+    // Find the submit button specifically (it's inside the form)
+    const submitButtons = screen.getAllByRole('button', { name: /sign in/i });
+    const submitButton = submitButtons.find(btn => btn.getAttribute('type') === 'submit')!;
+    await user.click(submitButton);
 
     // Button should show loading state (the Button component handles this via isLoading prop)
-    const submitButton = screen.getByRole('button', { name: /sign in/i });
     expect(submitButton).toBeDisabled();
 
     // Resolve the promise
-    resolveLogin!({ token: 'test-token', user: { id: '1', email: 'test@example.com', name: 'Test' } });
+    resolveLogin!({ token: 'test-token', user: { id: '1', email: 'test@example.com', name: 'Test', avatarUrl: '', createdAt: new Date().toISOString() } });
 
     await waitFor(() => {
       expect(mockOnSuccess).toHaveBeenCalled();
@@ -206,11 +220,11 @@ describe('Login', () => {
     expect(githubLink).toHaveAttribute('href', '/auth/github');
   });
 
-  it('renders OIDC SSO button', () => {
+  it('renders SSO button', () => {
     render(<Login onSuccess={mockOnSuccess} />);
 
-    const oidcLink = screen.getByRole('link', { name: /sign in with sso \(oidc\)/i });
-    expect(oidcLink).toHaveAttribute('href', '/auth/oidc/login');
+    const ssoLink = screen.getByRole('link', { name: /sign in with sso/i });
+    expect(ssoLink).toHaveAttribute('href', '/auth/oidc/login');
   });
 
   it('displays demo credentials hint', () => {

@@ -94,7 +94,8 @@ describe('Flags', () => {
       </BrowserRouter>
     );
 
-    expect(screen.getByRole('status', { hidden: true })).toBeInTheDocument();
+    // The loading spinner is a div with animate-spin class
+    expect(document.querySelector('.animate-spin')).toBeInTheDocument();
   });
 
   it('should render flag list with mock data', async () => {
@@ -121,8 +122,8 @@ describe('Flags', () => {
     });
 
     expect(screen.getByText('Beta Testing')).toBeInTheDocument();
-    expect(screen.getByText('NEW-FEATURE')).toBeInTheDocument();
-    expect(screen.getByText('BETA-TESTING')).toBeInTheDocument();
+    expect(screen.getByText('new-feature')).toBeInTheDocument();
+    expect(screen.getByText('beta-testing')).toBeInTheDocument();
     expect(screen.getByText('A new feature flag')).toBeInTheDocument();
     expect(flags.list).toHaveBeenCalledWith('project-1', false);
   });

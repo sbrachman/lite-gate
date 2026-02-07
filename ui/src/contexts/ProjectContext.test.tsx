@@ -103,12 +103,13 @@ describe('ProjectContext', () => {
       wrapper: ProjectProvider,
     });
 
+    // Wait for environments to be actually loaded (not just loading state to change)
     await waitFor(() => {
-      expect(result.current.environmentsLoading).toBe(false);
+      expect(result.current.environments).toEqual(mockEnvironments);
     });
 
-    expect(result.current.environments).toEqual(mockEnvironments);
     expect(result.current.selectedEnvironment).toEqual(mockEnvironments[0]);
+    expect(result.current.environmentsLoading).toBe(false);
   });
 
   it('should update context when selecting a different project', async () => {

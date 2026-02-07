@@ -111,7 +111,8 @@ describe('Segments', () => {
       </BrowserRouter>
     );
 
-    expect(screen.getByRole('status', { hidden: true })).toBeInTheDocument();
+    // The loading spinner is a div with animate-spin class
+    expect(document.querySelector('.animate-spin')).toBeInTheDocument();
   });
 
   it('should render segment list with mock data', async () => {
@@ -134,8 +135,8 @@ describe('Segments', () => {
     });
 
     expect(screen.getByText('Beta Testers')).toBeInTheDocument();
-    expect(screen.getByText('PREMIUM-USERS')).toBeInTheDocument();
-    expect(screen.getByText('BETA-TESTERS')).toBeInTheDocument();
+    expect(screen.getByText('premium-users')).toBeInTheDocument();
+    expect(screen.getByText('beta-testers')).toBeInTheDocument();
     expect(screen.getByText('Users with premium plan')).toBeInTheDocument();
     expect(screen.getByText('Beta testing users')).toBeInTheDocument();
     expect(segments.list).toHaveBeenCalledWith('project-1');
