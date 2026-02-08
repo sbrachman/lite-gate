@@ -219,8 +219,6 @@ if client.bool_value("maintenance-mode", default=False, context=ctx):
 - **Real-time Sync**: SDKs can subscribe to `/sdk/v1/stream` (SSE) for instant flag updates without polling.
 - **Event-driven Cache**: Flag changes emit events that automatically invalidate stale cache entries across all layers.
 
-See [Architecture Overview](docs/architecture/overview.md) for deeper details.
-
 ## 🤝 Contributing
 
 We welcome contributions!
