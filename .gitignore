@@ -12,4 +12,6 @@ load-tests/results/
 .claude/settings.local.json
 server
 bin/
+.idea/
+.venv-test/
 .worktrees/

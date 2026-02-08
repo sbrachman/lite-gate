@@ -4,7 +4,7 @@ Get up and running with LiteGate in minutes.
 
 ## Prerequisites
 
-- Go 1.21 or later
+- Go 1.24 or later
 - PostgreSQL 14 or later
 - Node.js 18+ (for UI development)
 
