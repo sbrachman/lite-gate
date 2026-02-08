@@ -35,7 +35,7 @@ func TestSegmentsIntegration(t *testing.T) {
 		json.NewDecoder(resp.Body).Decode(&authResp)
 		return authResp.Token
 	}
-	token := register("Seg Admin", "seg@litegate.io")
+	token := register("Seg Admin", "seg@example.com")
 
 	getOrgID := func() uuid.UUID {
 		req, _ := http.NewRequest("GET", server.URL+"/api/v1/organizations", nil)

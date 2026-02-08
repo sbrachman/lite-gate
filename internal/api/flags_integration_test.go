@@ -37,7 +37,7 @@ func TestFlagsIntegration(t *testing.T) {
 		json.NewDecoder(resp.Body).Decode(&authResp)
 		return authResp.Token
 	}
-	token := register("Admin", "admin@litegate.io")
+	token := register("Admin", "admin@example.com")
 
 	getOrgID := func() uuid.UUID {
 		req, _ := http.NewRequest("GET", server.URL+"/api/v1/organizations", nil)

@@ -14,4 +14,5 @@ server
 bin/
 .idea/
 .venv-test/
+.playwright-mcp/
 .worktrees/

@@ -12,7 +12,7 @@ const p95Duration = new Trend('p95_duration', true);
 // Configuration
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const SDK_KEY = __ENV.SDK_KEY || 'sdk_staging_test123';
-const USER_EMAIL = __ENV.USER_EMAIL || 'loadtest@litegate.io';
+const USER_EMAIL = __ENV.USER_EMAIL || 'loadtest@example.com';
 const USER_PASSWORD = __ENV.USER_PASSWORD || 'LoadTest123!';
 
 // Realistic traffic distribution:
