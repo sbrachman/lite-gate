@@ -22,19 +22,36 @@ Built with **Go**, **PostgreSQL**, and **Redis** (optional), LiteGate fits seaml
 - **webhook Webhooks**: Trigger CI/CD pipelines or Slack notifications on flag changes.
 - **🏢 Multi-Tenancy**: Built-in support for Organizations, Projects, and Environments (Dev/Staging/Prod).
 
+## 🖥️ Screenshots
+
+### Dashboard & Navigation
+<p align="center">
+  <img src="docs/assets/demo-dashboard.gif" alt="Dashboard overview — login, home, and flags list" width="720" />
+</p>
+
+### Flag Management & Targeting Rules
+<p align="center">
+  <img src="docs/assets/demo-flag-management.gif" alt="Flag types (boolean, string, JSON) with targeting rules and CEL conditions" width="720" />
+</p>
+
+### Analytics & Insights
+<p align="center">
+  <img src="docs/assets/demo-analytics.gif" alt="Analytics dashboard with evaluation data and variation distribution" width="720" />
+</p>
+
 ## 🛠️ Quick Start
 
 You can get LiteGate up and running locally in minutes using Docker Compose.
 
 ### Prerequisites
 - Docker & Docker Compose
-- Go 1.21+ (if running without Docker)
+- Go 1.24+ (if running without Docker)
 
 ### Installation
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/sbrachman/lite-gate.git
+   git clone https://github.com/litegate/lite-gate.git
    cd lite-gate
    ```
 
@@ -52,14 +69,14 @@ You can get LiteGate up and running locally in minutes using Docker Compose.
    Open [http://localhost:5173](http://localhost:5173) in your browser.
    
    **Default Credentials:**
-   - Email: `admin@litegate.io`
+   - Email: `test@example.com`
    - Password: `password123`
 
 ## 📦 SDKs
 
 LiteGate provides SDKs to evaluate flags in your application.
 
-### JavaScript / React (Coming Soon)
+### JavaScript / React
 ```javascript
 import { useFlag } from '@litegate/react-sdk';
 
