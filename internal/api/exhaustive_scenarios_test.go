@@ -122,7 +122,7 @@ func TestExhaustiveScenarios(t *testing.T) {
 		}
 
 		betaTesters := createSegment("Beta Testers", "beta-testers", "user.beta == true")
-		internalUsers := createSegment("Internal Users", "internal-users", "user.email.endsWith('@litegate.com')")
+		internalUsers := createSegment("Internal Users", "internal-users", "user.email.endsWith('@example.com')")
 
 		// B. Create Flag
 		bodyFlag, _ := json.Marshal(map[string]interface{}{
@@ -193,7 +193,7 @@ func TestExhaustiveScenarios(t *testing.T) {
 		}
 
 		// 1. Internal user should ALWAYS be true
-		res1 := sdkVerify(stagingRawSDKKey, "user-int-1", map[string]interface{}{"email": "alice@litegate.com"})
+		res1 := sdkVerify(stagingRawSDKKey, "user-int-1", map[string]interface{}{"email": "alice@example.com"})
 		assert.Equal(t, true, res1.Value)
 		assert.Equal(t, "rule_match", res1.Reason)
 
@@ -207,7 +207,7 @@ func TestExhaustiveScenarios(t *testing.T) {
 		assert.Equal(t, "rule_match", resBeta.Reason)
 
 		// 4. Production should still be disabled
-		resProd := sdkVerify(prodRawSDKKey, "admin@litegate.com", map[string]interface{}{"email": "admin@litegate.com"})
+		resProd := sdkVerify(prodRawSDKKey, "admin@example.com", map[string]interface{}{"email": "admin@example.com"})
 		assert.Equal(t, false, resProd.Value)
 		assert.Equal(t, "disabled", resProd.Reason)
 	})

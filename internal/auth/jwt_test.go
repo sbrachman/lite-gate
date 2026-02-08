@@ -105,7 +105,7 @@ func TestJWTManager_WrongSecret(t *testing.T) {
 func TestJWTManager_Claims(t *testing.T) {
 	manager := NewJWTManager("test-secret", time.Hour*24)
 	userID := uuid.New()
-	email := "admin@litegate.io"
+	email := "admin@example.com"
 
 	token, err := manager.GenerateToken(userID, email)
 	require.NoError(t, err)

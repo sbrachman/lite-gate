@@ -38,7 +38,7 @@ func TestAuditIntegration(t *testing.T) {
 		json.NewDecoder(resp.Body).Decode(&authResp)
 		return authResp.Token
 	}
-	token := register("Auditor", "auditor@litegate.io")
+	token := register("Auditor", "auditor@example.com")
 
 	// Helper to get Org ID
 	getOrgID := func() uuid.UUID {
