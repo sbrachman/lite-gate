@@ -9,7 +9,7 @@ const crudDuration = new Trend('crud_duration', true);
 
 // Configuration
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
-const EMAIL = __ENV.USER_EMAIL || 'loadtest@litegate.io';
+const EMAIL = __ENV.USER_EMAIL || 'loadtest@example.com';
 const PASSWORD = __ENV.USER_PASSWORD || 'LoadTest123!';
 
 // Test options - lighter load for CRUD operations

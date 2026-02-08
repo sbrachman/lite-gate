@@ -4,7 +4,7 @@
 # Usage: ./seed-data.sh [base_url]
 
 BASE_URL="${1:-http://localhost:8080}"
-EMAIL="loadtest@litegate.io"
+EMAIL="loadtest@example.com"
 PASSWORD="LoadTest123!"
 
 echo "Seeding data for load tests at $BASE_URL"
@@ -105,7 +105,7 @@ for FLAG in "${FLAGS[@]}"; do
     curl -s -X POST "$BASE_URL/api/v1/flags/$FLAG_ID/environments/$STAGING_ENV_ID/rules" \
       -H "Authorization: Bearer $TOKEN" \
       -H "Content-Type: application/json" \
-      -d "{\"condition\": \"user.email.endsWith('@litegate.com')\", \"serveValue\": true, \"priority\": 1}" > /dev/null
+      -d "{\"condition\": \"user.email.endsWith('@example.com')\", \"serveValue\": true, \"priority\": 1}" > /dev/null
   fi
 done
 
@@ -113,7 +113,7 @@ done
 echo "Creating segments..."
 SEGMENTS=(
   "beta-testers|Beta Testers|user.beta == true"
-  "internal-users|Internal Users|user.email.endsWith('@litegate.com')"
+  "internal-users|Internal Users|user.email.endsWith('@example.com')"
   "enterprise-users|Enterprise Users|user.plan == 'enterprise'"
 )
 

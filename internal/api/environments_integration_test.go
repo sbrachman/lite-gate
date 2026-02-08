@@ -34,7 +34,7 @@ func TestEnvironmentsIntegration(t *testing.T) {
 		json.NewDecoder(resp.Body).Decode(&authResp)
 		return authResp.Token
 	}
-	token := register("Env Admin", "envadmin@litegate.io")
+	token := register("Env Admin", "envadmin@example.com")
 
 	// Get First Project & Staging Env
 	reqProjects, _ := http.NewRequest("GET", server.URL+"/api/v1/projects", nil)
